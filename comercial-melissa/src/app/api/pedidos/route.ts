@@ -27,6 +27,15 @@ export async function POST(request: Request) {
   const r = validarPedido(cuerpo, obtenerProducto);
   if (!r.ok) return Response.json({ errores: r.errores }, { status: 422 });
 
+  // En producción, sin base de datos los pedidos se perderían al reiniciar el servidor: no se aceptan.
+  if (process.env.NODE_ENV === "production" && repoPedidos().modo === "memoria") {
+    console.error("Pedido rechazado: falta configurar SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY");
+    return Response.json(
+      { error: "Los pedidos todavía no están activados. Escríbenos por WhatsApp." },
+      { status: 503 },
+    );
+  }
+
   const pedidos = totalesPorProducto(r.pedido.lineas);
   const catalogo = repoCatalogo();
 
