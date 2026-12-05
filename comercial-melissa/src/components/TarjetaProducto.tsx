@@ -28,24 +28,24 @@ export function TarjetaProducto({ producto, indice }: { producto: Producto; indi
           sizes="(min-width: 1024px) 280px, (min-width: 768px) 33vw, 50vw"
           className="h-[104px] md:h-[150px]"
         />
-        <span className="absolute left-2 top-2 rounded-[10px] bg-vino px-2 py-[3px] text-[11px] font-bold text-white">
+        <span className="absolute left-2 top-2 rounded-[10px] bg-vino px-2 py-[3px] text-[12px] font-bold text-white">
           {ETIQUETA_UNIDAD[producto.unidadVenta]}
         </span>
         {agotado && (
-          <span className="absolute right-2 top-2 rounded-[10px] bg-tinta px-2 py-[3px] text-[11px] font-bold text-fondo">
+          <span className="absolute right-2 top-2 rounded-[10px] bg-tinta px-2 py-[3px] text-[12px] font-bold text-fondo">
             Agotado
           </span>
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-2.5">
         {(marca || gama) && (
-          <p className="etiqueta !text-[10.5px] text-vino">{[marca, gama].filter(Boolean).join(" · ")}</p>
+          <p className="etiqueta !text-[12px] text-vino">{[marca, gama].filter(Boolean).join(" · ")}</p>
         )}
         <h2 className="line-clamp-2 break-words font-display text-[21px] leading-[1.05]">{nombre}</h2>
-        <p className="line-clamp-2 text-[12.5px] leading-snug text-suave">{producto.detalle}</p>
-        <p className="text-[13px] font-bold">
+        <p className="line-clamp-2 text-[13px] leading-snug text-suave">{producto.detalle}</p>
+        <p className="text-base font-bold">
           {precio}
-          {porDocena ? <span className="font-semibold text-suave"> por docena</span> : null}
+          {porDocena ? <span className="block text-[13px] font-semibold text-suave">por docena</span> : null}
         </p>
         {agotado ? (
           <p className="btn btn-suave mt-auto !px-3 !font-bold text-suave">

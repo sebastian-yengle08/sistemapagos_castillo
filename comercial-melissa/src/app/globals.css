@@ -48,6 +48,11 @@
     letter-spacing: -0.02em;
     text-wrap: balance;
   }
+  /* evita una palabra sola en la última línea */
+  p,
+  li {
+    text-wrap: pretty;
+  }
   h1,
   h2,
   h3 {
@@ -225,7 +230,7 @@
   }
 
   .etiqueta {
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;

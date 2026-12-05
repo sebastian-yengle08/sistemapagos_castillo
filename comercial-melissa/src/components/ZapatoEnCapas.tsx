@@ -158,7 +158,7 @@ export function ZapatoEnCapas() {
                 />
                 <span>
                   <span className="block font-display text-xl leading-none">{c.nombre}</span>
-                  <span className={`mt-0.5 block text-[12.5px] ${on ? "text-white/85" : "text-suave"}`}>
+                  <span className={`mt-0.5 block text-[13px] ${on ? "text-white/85" : "text-suave"}`}>
                     {c.vende}
                   </span>
                 </span>

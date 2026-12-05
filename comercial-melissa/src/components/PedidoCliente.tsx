@@ -237,7 +237,7 @@ export function PedidoCliente() {
                     </button>
                     <div className="min-w-14 text-center leading-none">
                       <div className="font-display text-[26px] tabular-nums">{n}</div>
-                      <div className="mt-0.5 text-[12.5px] text-suave">{palabra}</div>
+                      <div className="mt-0.5 text-[13px] text-suave">{palabra}</div>
                     </div>
                     <button
                       type="button"

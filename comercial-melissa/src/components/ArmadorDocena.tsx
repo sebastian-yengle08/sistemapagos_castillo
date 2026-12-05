@@ -116,7 +116,7 @@ export function ArmadorDocena({ producto }: { producto: Producto }) {
             glifo={56}
             etiqueta={`Aquí va la foto ${esTaco ? "del taco" : "de la falsa"}`}
             prioridad
-            className="-mx-5 mt-4 h-[38svh] min-h-[240px] md:mx-0 md:h-[400px] md:rounded-2xl"
+            className="-mx-5 mt-4 h-[28svh] min-h-[180px] md:mx-0 md:h-[400px] md:rounded-2xl"
           />
 
           <div
@@ -233,7 +233,7 @@ export function ArmadorDocena({ producto }: { producto: Producto }) {
                     </button>
                     <div className="min-w-12 text-center">
                       <div className="font-display text-[28px] leading-none tabular-nums">{n}</div>
-                      <div className="text-[11.5px] text-suave">pares</div>
+                      <div className="text-[13px] text-suave">pares</div>
                     </div>
                     <button
                       type="button"
@@ -292,7 +292,7 @@ export function ArmadorDocena({ producto }: { producto: Producto }) {
           className="sticky bottom-0 mt-5 border-t border-linea bg-tarjeta px-5 pb-3 pt-2.5 md:static md:mt-5 md:rounded-[22px] md:border md:px-5"
         >
           <div className="mb-2 flex items-center justify-between gap-3">
-            <p className="flex-1 text-[12.5px] leading-snug text-suave">
+            <p className="flex-1 text-[13px] leading-snug text-suave">
               {total > 0 ? `1 docena: ${resumen}` : "Elige cómo armar tu docena"}
             </p>
             <p className="whitespace-nowrap font-display text-[22px] leading-none">
