@@ -1,0 +1,309 @@
+@import "tailwindcss";
+
+/* Sistema visual "vino": editorial y cálido. Ver DESIGN.md */
+@theme {
+  --color-fondo: #faf8f4;
+  --color-tinta: #1f1b16;
+  --color-vino: #6e1f2f;
+  --color-vino-oscuro: #5a1826;
+  --color-beige: #d9b382;
+  --color-tarjeta: #ffffff;
+  --color-linea: #e4ddd0;
+  --color-suave: #6b645a;
+  --color-ilustracion: #f1ebdf;
+  --color-vino-10: #f6e6e8;
+  --color-vino-20: #f0d5d9;
+  --color-exito: #2e7d4f;
+  --color-base4: #c9a27a;
+  --color-carton: #c9a878;
+  --color-carton-lado: #9c7c4f;
+  --color-vino-lado: #4a1220;
+  --color-borde-campo: #bdb4a4;
+
+  --font-display: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-instrument), system-ui, sans-serif;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@layer base {
+  html {
+    /* las barras fijas de abajo no deben tapar lo que recibe el foco */
+    scroll-padding-bottom: 200px;
+    /* la barra de vidrio de escritorio flota arriba: los enlaces internos no quedan debajo */
+    scroll-padding-top: 88px;
+    background: var(--color-fondo);
+    color: var(--color-tinta);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
+  }
+  .font-display {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-vino);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  input {
+    font-size: 16px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 1.5rem;
+    border-radius: 9999px;
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1;
+    white-space: nowrap;
+    transition:
+      transform 160ms var(--ease-out),
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      opacity 160ms ease;
+    touch-action: manipulation;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn-lg {
+    min-height: 56px;
+    font-size: 16px;
+  }
+  .btn-vino {
+    background: var(--color-vino);
+    color: #fff;
+  }
+  .btn-borde {
+    border: 1.5px solid var(--color-vino);
+    color: var(--color-vino);
+    background: transparent;
+  }
+  .btn-suave {
+    border: 1.5px solid var(--color-linea);
+    background: #fff;
+    color: var(--color-tinta);
+    font-weight: 600;
+  }
+  .btn-suave:disabled {
+    color: var(--color-suave);
+  }
+
+  .chip {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 1.1rem;
+    border-radius: 9999px;
+    font-size: 14.5px;
+    font-weight: 600;
+    border: 1px solid var(--color-linea);
+    background: #fff;
+    color: var(--color-tinta);
+    transition:
+      transform 160ms var(--ease-out),
+      background-color 160ms ease,
+      border-color 160ms ease;
+    touch-action: manipulation;
+  }
+  .chip:active {
+    transform: scale(0.97);
+  }
+  .chip[aria-pressed="true"] {
+    background: var(--color-tinta);
+    border-color: var(--color-tinta);
+    color: var(--color-fondo);
+  }
+
+  .tarjeta {
+    background: var(--color-tarjeta);
+    border: 1px solid var(--color-linea);
+    border-radius: 22px;
+  }
+
+  .contador-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    border: 1.5px solid var(--color-linea);
+    background: #fff;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition:
+      transform 160ms var(--ease-out),
+      background-color 160ms ease,
+      border-color 160ms ease,
+      opacity 160ms ease;
+    touch-action: manipulation;
+  }
+  .contador-btn:active:not(:disabled):not([aria-disabled="true"]) {
+    transform: scale(0.95);
+  }
+  .contador-btn:disabled {
+    opacity: 0.35;
+  }
+  .contador-btn.mas {
+    background: var(--color-vino);
+    border-color: var(--color-vino);
+    color: #fff;
+  }
+
+  .caja {
+    width: 100%;
+    min-height: 52px;
+    padding: 0 1rem;
+    border-radius: 14px;
+    border: 1.5px solid var(--color-borde-campo);
+    background: #fff;
+    color: var(--color-tinta);
+    transition: border-color 160ms ease;
+  }
+  .caja:focus {
+    border-color: var(--color-vino);
+    outline: 2px solid var(--color-vino);
+    outline-offset: 1px;
+  }
+  .caja[aria-invalid="true"] {
+    border-color: var(--color-vino);
+    background: var(--color-vino-10);
+  }
+
+  /* Enlace para saltar la barra: solo se ve con el teclado */
+  .saltar {
+    position: absolute;
+    left: 12px;
+    top: -64px;
+    z-index: 60;
+    border-radius: 999px;
+    background: var(--color-tinta);
+    padding: 12px 18px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .saltar:focus {
+    top: 12px;
+  }
+
+  .etiqueta {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  /* Botones "deshabilitados" que conservan el foco y se pueden leer */
+  .contador-btn[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .contador-btn.mas[aria-disabled="true"] {
+    background: var(--color-linea);
+    border-color: var(--color-linea);
+    color: var(--color-suave);
+    opacity: 1;
+  }
+  .contador-btn[aria-disabled="true"]:active,
+  .btn[aria-disabled="true"]:active {
+    transform: none;
+  }
+  .btn[aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  .tarjeta-enlace {
+    transition:
+      transform 200ms var(--ease-out),
+      border-color 160ms ease;
+  }
+  .tarjeta-enlace:active {
+    transform: scale(0.985);
+  }
+
+  .entra {
+    /* backwards: tras terminar no retiene transform, así :active puede escalar */
+    animation: sube 300ms var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * 45ms);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-vino:hover:not(:disabled) {
+    background: var(--color-vino-oscuro);
+  }
+  .btn-borde:hover {
+    background: var(--color-vino-10);
+  }
+  .btn-suave:hover:not(:disabled) {
+    border-color: var(--color-tinta);
+  }
+  .chip:hover {
+    border-color: var(--color-tinta);
+  }
+  .tarjeta-enlace:hover {
+    border-color: var(--color-beige);
+  }
+}
+
+@keyframes sube {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+.sin-barra {
+  scrollbar-width: none;
+}
+.sin-barra::-webkit-scrollbar {
+  display: none;
+}
