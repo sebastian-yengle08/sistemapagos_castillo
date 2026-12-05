@@ -7,7 +7,7 @@ import { ZapatoEnCapas } from "@/components/ZapatoEnCapas";
 const PASOS = [
   { n: "1", titulo: "Elige", texto: "Modelo, medida y precio a la vista." },
   { n: "2", titulo: "Arma tu docena", texto: "Serie normal con un toque, o par por par." },
-  { n: "3", titulo: "Paga y recoge", texto: "Yape o tarjeta. Te avisamos cuando esté listo." },
+  { n: "3", titulo: "Paga y recoge", texto: "Yape o transferencia. Te avisamos cuando esté listo." },
 ] as const;
 
 export default function Inicio() {
@@ -27,7 +27,7 @@ export default function Inicio() {
               </h1>
               <p className="mt-4 max-w-[460px] text-[16.5px] leading-relaxed text-tinta/85">
                 Falsas, microporoso, cartón, tacos y pegamento en un solo lugar. Arma tu serie,
-                paga con Yape o tarjeta y recoge en tienda.
+                paga con Yape o transferencia y recoge en tienda.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link href="/catalogo" className="btn btn-vino btn-lg">

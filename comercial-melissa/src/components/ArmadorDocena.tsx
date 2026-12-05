@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { nombreProducto, type Producto } from "@/data/muestras";
 import {
   DOCENAS_ARMADAS_TACOS,
@@ -34,7 +33,6 @@ const COLOR_BASE: Record<number, string> = {
 };
 
 export function ArmadorDocena({ producto }: { producto: Producto }) {
-  const router = useRouter();
   const { marca, gama, agotado } = useDisponibilidad(producto.slug);
   const eje = producto.eje ?? "base";
   const esTaco = eje === "base";
@@ -43,6 +41,8 @@ export function ArmadorDocena({ producto }: { producto: Producto }) {
 
   const [c, setC] = useState<Composicion>({});
   const [enviando, setEnviando] = useState(false);
+  const [agregada, setAgregada] = useState(false);
+  const avisoRef = useRef<HTMLDivElement>(null);
   const [tapilla, setTapilla] = useState<(typeof TAPILLAS)[number]["id"]>("camel");
 
   const total = totalPares(c);
@@ -62,7 +62,16 @@ export function ArmadorDocena({ producto }: { producto: Producto }) {
       composicion: c,
       tapilla: esTaco ? tapilla : undefined,
     });
-    router.push("/pedido");
+    setAgregada(true);
+    // el botón pulsado desaparece: el foco pasa al aviso para no perderse
+    setTimeout(() => avisoRef.current?.focus(), 0);
+  }
+
+  function armarOtra() {
+    setC({});
+    setAgregada(false);
+    setEnviando(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
@@ -272,7 +281,21 @@ export function ArmadorDocena({ producto }: { producto: Producto }) {
               {formatearSoles(producto.precioCentimos, "[S/ total]")}
             </p>
           </div>
-          {agotado ? (
+          {agregada ? (
+            <div ref={avisoRef} tabIndex={-1} role="status" className="outline-none">
+              <p className="mb-2 flex items-center gap-2 text-[15px] font-bold" style={{ color: "var(--color-exito)" }}>
+                <IconoCheck size={18} />1 docena agregada a tu pedido
+              </p>
+              <div className="flex gap-2">
+                <button type="button" onClick={armarOtra} className="btn btn-borde flex-1">
+                  Armar otra
+                </button>
+                <Link href="/pedido" className="btn btn-vino flex-1">
+                  Ir a mi pedido
+                </Link>
+              </div>
+            </div>
+          ) : agotado ? (
             <button type="button" aria-disabled="true" className="btn btn-suave btn-lg w-full">
               Agotado por ahora
             </button>

@@ -15,8 +15,16 @@ import {
   type Pago,
 } from "@/domain/pedido";
 import { formatearSoles, subtotalLinea, totalPedido } from "@/domain/precios";
-import { quitarDelCarrito, useCarrito, vaciarCarrito } from "@/lib/carrito";
+import {
+  agregarAlCarrito,
+  cambiarCantidad,
+  quitarDelCarrito,
+  useCarrito,
+  vaciarCarrito,
+  type LineaCarrito,
+} from "@/lib/carrito";
 import { CUENTA_TRANSFERENCIA, YAPE_NUMERO } from "@/lib/config";
+import { IconoMas, IconoMenos } from "./Iconos";
 import { ImagenProducto } from "./ImagenProducto";
 
 type Confirmado = { codigo: string; pago: Pago; entrega: Entrega; telefono: string };
@@ -51,8 +59,8 @@ export function PedidoCliente() {
   const [confirmado, setConfirmado] = useState<Confirmado | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
 
-  function quitar(id: string, nombreProd: string) {
-    quitarDelCarrito(id);
+  function quitar(ids: string[], nombreProd: string) {
+    ids.forEach(quitarDelCarrito);
     setAnuncio(`${nombreProd} quitado del pedido.`);
     // el botón pulsado desaparece: el foco pasa al resumen para no perderse
     setTimeout(() => foco.current?.focus(), 0);
@@ -143,14 +151,60 @@ export function PedidoCliente() {
   });
   const total = totalPedido(items.map(({ l, p }) => subtotalLinea(p.precioCentimos, l.cantidad)));
 
+  // Las docenas armadas iguales (mismo producto, tapilla y composición) se agrupan para mostrarlas.
+  const grupos: { clave: string; p: (typeof items)[number]["p"]; lineas: LineaCarrito[] }[] = [];
+  for (const { l, p } of items) {
+    const clave = l.composicion
+      ? `${l.slug}|${l.tapilla ?? ""}|${JSON.stringify(Object.entries(l.composicion).sort())}`
+      : l.id;
+    const existente = grupos.find((g) => g.clave === clave);
+    if (existente) existente.lineas.push(l);
+    else grupos.push({ clave, p, lineas: [l] });
+  }
+
   return (
     <div className="flex flex-col gap-4">
       {estado}
       <ul role="list" className="flex flex-col gap-3">
-        {items.map(({ l, p }) => {
+        {grupos.map(({ clave, p, lineas: ls }) => {
           const nombreProd = nombreProducto(p);
+          const l = ls[0];
+          const esDocena = !!l.composicion && !!p.eje;
+          // cada docena es su propia línea en el carrito; aquí las iguales se muestran juntas
+          const n = esDocena ? ls.length : l.cantidad;
+          const palabra = esDocena
+            ? n === 1 ? "docena" : "docenas"
+            : p.unidadVenta === "plancha"
+              ? n === 1 ? "plancha" : "planchas"
+              : n === 1 ? "unidad" : "unidades";
+          const singular = esDocena ? "docena" : p.unidadVenta === "plancha" ? "plancha" : "unidad";
+          const detalle =
+            esDocena && l.composicion && p.eje
+              ? `${n === 1 ? "1 docena" : `${n} docenas, cada una`}: ${fraseComposicion(l.composicion, p.eje, { conTotal: p.eje === "talla" })}${
+                  l.tapilla ? ` · tapilla ${etiquetaTapilla(l.tapilla)}` : ""
+                }`
+              : null;
+
+          function menos() {
+            if (esDocena) {
+              if (n === 1) return quitar(ls.map((x) => x.id), nombreProd);
+              quitarDelCarrito(ls[n - 1].id);
+            } else {
+              cambiarCantidad(l.id, -1);
+            }
+            setAnuncio(`${n - 1} ${palabra} de ${nombreProd}.`);
+          }
+          function mas() {
+            if (esDocena) {
+              agregarAlCarrito({ slug: l.slug, cantidad: 1, composicion: l.composicion, tapilla: l.tapilla });
+            } else {
+              cambiarCantidad(l.id, 1);
+            }
+            setAnuncio(`${n + 1} ${palabra} de ${nombreProd}.`);
+          }
+
           return (
-            <li key={l.id} className="tarjeta flex gap-3 p-3">
+            <li key={clave} className="tarjeta flex gap-3 p-3">
               <ImagenProducto
                 src={p.fotoUrl}
                 alt={nombreProd}
@@ -162,20 +216,41 @@ export function PedidoCliente() {
               />
               <div className="min-w-0 flex-1">
                 <p className="break-words font-display text-xl leading-tight">{nombreProd}</p>
-                <p className="mt-0.5 text-[13px] text-suave">
-                  {l.composicion && p.eje
-                    ? `1 docena: ${fraseComposicion(l.composicion, p.eje, { conTotal: p.eje === "talla" })}${
-                        l.tapilla ? ` · tapilla ${etiquetaTapilla(l.tapilla)}` : ""
-                      }`
-                    : `${l.cantidad} ${p.unidadVenta === "plancha" ? (l.cantidad === 1 ? "plancha" : "planchas") : l.cantidad === 1 ? "unidad" : "unidades"}`}
+                {detalle && <p className="mt-0.5 text-[13px] text-suave">{detalle}</p>}
+                <p className="mt-1 text-sm font-bold">
+                  {formatearSoles(subtotalLinea(p.precioCentimos, n))}
                 </p>
-                <div className="mt-1 flex items-center justify-between gap-2">
-                  <p className="text-sm font-bold">
-                    {formatearSoles(subtotalLinea(p.precioCentimos, l.cantidad))}
-                  </p>
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2" role="group" aria-label={`Cantidad de ${nombreProd}`}>
+                    <button
+                      type="button"
+                      className="contador-btn"
+                      onClick={menos}
+                      aria-label={
+                        esDocena && n === 1
+                          ? `Quitar ${nombreProd} del pedido`
+                          : `Una ${singular} menos de ${nombreProd}`
+                      }
+                      aria-disabled={!esDocena && n === 1}
+                    >
+                      <IconoMenos />
+                    </button>
+                    <div className="min-w-14 text-center leading-none">
+                      <div className="font-display text-[26px] tabular-nums">{n}</div>
+                      <div className="mt-0.5 text-[12.5px] text-suave">{palabra}</div>
+                    </div>
+                    <button
+                      type="button"
+                      className="contador-btn mas"
+                      onClick={mas}
+                      aria-label={`Una ${singular} más de ${nombreProd}`}
+                    >
+                      <IconoMas />
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => quitar(l.id, nombreProd)}
+                    onClick={() => quitar(ls.map((x) => x.id), nombreProd)}
                     className="min-h-11 px-2 text-sm font-semibold text-vino underline-offset-4 hover:underline"
                     aria-label={`Quitar ${nombreProd} del pedido`}
                   >
@@ -295,6 +370,11 @@ export function PedidoCliente() {
         )}
 
         <div>
+          {/* el total se repite aquí: se ve cuánto es justo antes de confirmar */}
+          <div className="mb-3 flex items-baseline justify-between px-1">
+            <span className="text-sm font-semibold text-suave">Total a pagar</span>
+            <span className="font-display text-[28px] leading-none">{formatearSoles(total, "[S/ total]")}</span>
+          </div>
           <button
             type="submit"
             aria-disabled={enviando}

@@ -117,6 +117,17 @@ export function agregarAlCarrito(linea: Omit<LineaCarrito, "id">) {
   guardar([...actuales, { ...linea, id }]);
 }
 
+/** Sube o baja la cantidad de una línea de planchas o unidades (nunca por debajo de 1). */
+export function cambiarCantidad(id: string, delta: number) {
+  guardar(
+    leer().map((l) =>
+      l.id === id && !l.composicion
+        ? { ...l, cantidad: Math.max(1, Math.min(CANTIDAD_MAXIMA, l.cantidad + delta)) }
+        : l,
+    ),
+  );
+}
+
 export function quitarDelCarrito(id: string) {
   guardar(leer().filter((l) => l.id !== id));
 }
