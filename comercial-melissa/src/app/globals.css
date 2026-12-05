@@ -14,6 +14,9 @@
   --color-vino-10: #f6e6e8;
   --color-vino-20: #f0d5d9;
   --color-exito: #2e7d4f;
+  /* error: un rojo propio, distinto del vino de marca y de la selección */
+  --color-error: #b3261e;
+  --color-error-fondo: #fbeceb;
   --color-base4: #c9a27a;
   --color-carton: #c9a878;
   --color-carton-lado: #9c7c4f;
@@ -199,8 +202,9 @@
     outline-offset: 1px;
   }
   .caja[aria-invalid="true"] {
-    border-color: var(--color-vino);
-    background: var(--color-vino-10);
+    /* borde rojo grueso y fondo blanco: no se confunde con la opción elegida (rosa) */
+    border-color: var(--color-error);
+    border-width: 2px;
   }
 
   /* Enlace para saltar la barra: solo se ve con el teclado */

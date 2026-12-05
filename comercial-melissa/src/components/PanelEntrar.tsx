@@ -51,7 +51,7 @@ export function PanelEntrar() {
           className="caja"
         />
         {error && (
-          <p id="error-clave" role="alert" className="mt-1.5 text-sm font-semibold text-vino">
+          <p id="error-clave" role="alert" className="mt-1.5 text-sm font-semibold text-error">
             {error}
           </p>
         )}

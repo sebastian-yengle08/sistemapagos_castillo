@@ -10,6 +10,14 @@ const PASOS = [
   { n: "3", titulo: "Paga y recoge", texto: "Yape o transferencia. Te avisamos cuando esté listo." },
 ] as const;
 
+const ATAJOS = [
+  { cat: "tacos", texto: "Tacos" },
+  { cat: "falsas", texto: "Falsas" },
+  { cat: "microporoso", texto: "Microporoso" },
+  { cat: "cartones", texto: "Cartones" },
+  { cat: "pegamentos", texto: "Pegamentos" },
+] as const;
+
 export default function Inicio() {
   return (
     <>
@@ -37,6 +45,14 @@ export default function Inicio() {
                   Elegir mi docena
                 </Link>
               </div>
+              {/* acceso directo a cada producto: en el celular se ve sin bajar */}
+              <nav aria-label="Ir a un producto" className="mt-5 flex flex-wrap gap-2">
+                {ATAJOS.map((a) => (
+                  <Link key={a.cat} href={`/catalogo?cat=${a.cat}`} className="chip">
+                    {a.texto}
+                  </Link>
+                ))}
+              </nav>
             </div>
             <div className="entra" style={{ "--i": 2 } as React.CSSProperties}>
               <ZapatoEnCapas />

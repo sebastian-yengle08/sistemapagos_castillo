@@ -95,3 +95,12 @@ export function IconoCheck({ size = 18, className }: P) {
     </svg>
   );
 }
+
+export function IconoAviso({ size = 18, className }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} {...base} strokeWidth={2.2}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5v5.5M12 16.4v.1" />
+    </svg>
+  );
+}

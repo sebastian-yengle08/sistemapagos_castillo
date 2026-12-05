@@ -24,7 +24,7 @@ import {
   type LineaCarrito,
 } from "@/lib/carrito";
 import { CUENTA_TRANSFERENCIA, YAPE_NUMERO } from "@/lib/config";
-import { IconoMas, IconoMenos } from "./Iconos";
+import { IconoAviso, IconoMas, IconoMenos } from "./Iconos";
 import { ImagenProducto } from "./ImagenProducto";
 
 type Confirmado = { codigo: string; pago: Pago; entrega: Entrega; telefono: string };
@@ -357,14 +357,16 @@ export function PedidoCliente() {
             ))}
           </div>
           {errores.pago && (
-            <p id="error-pago" className="text-sm font-semibold text-vino">
+            <p id="error-pago" className="flex items-start gap-1.5 text-sm font-semibold text-error">
+              <IconoAviso className="mt-0.5 flex-none" />
               {errores.pago}
             </p>
           )}
         </fieldset>
 
         {(fallo || errores.lineas) && (
-          <p role="alert" className="rounded-2xl bg-vino-10 px-4 py-3 text-sm font-semibold text-vino">
+          <p role="alert" className="flex items-start gap-2 rounded-2xl bg-error-fondo px-4 py-3 text-sm font-semibold text-error">
+            <IconoAviso className="mt-0.5 flex-none" />
             {fallo || errores.lineas}
           </p>
         )}
@@ -409,7 +411,8 @@ function Campo({
       </label>
       {children}
       {error && (
-        <p id={`error-${id}`} className="mt-1.5 text-sm font-semibold text-vino">
+        <p id={`error-${id}`} className="mt-1.5 flex items-start gap-1.5 text-sm font-semibold text-error">
+          <IconoAviso className="mt-0.5 flex-none" />
           {error}
         </p>
       )}

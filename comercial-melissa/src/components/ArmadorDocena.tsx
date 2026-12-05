@@ -21,6 +21,7 @@ import {
 import { fraseComposicion } from "@/domain/frases";
 import { formatearSoles } from "@/domain/precios";
 import { agregarAlCarrito } from "@/lib/carrito";
+import { urlWhatsApp } from "@/lib/config";
 import { useDisponibilidad } from "@/lib/disponibilidad";
 import { ContadorCarrito } from "./ContadorCarrito";
 import { IconoAtras, IconoCheck, IconoMas, IconoMenos } from "./Iconos";
@@ -45,6 +46,8 @@ export function ArmadorDocena({ producto }: { producto: Producto }) {
   const avisoRef = useRef<HTMLDivElement>(null);
   const [tapilla, setTapilla] = useState<(typeof TAPILLAS)[number]["id"]>("camel");
 
+  const serieAplicada = mismaComposicion(c, serieNormal);
+  const urlDudas = urlWhatsApp(`Hola, tengo dudas para armar mi docena de ${nombre}.`);
   const total = totalPares(c);
   const completa = esDocenaCompleta(c);
   const falta = faltan(c);
@@ -148,16 +151,31 @@ export function ArmadorDocena({ producto }: { producto: Producto }) {
 
         {/* Controles */}
         <section aria-label="Arma tu docena" className="px-5 pt-4 md:px-0 md:pt-0">
+          {/* una vez elegida, la serie normal baja de peso: el botón lleno queda para "Agregar a mi pedido" */}
           <button
             type="button"
             onClick={() => setC(serieNormal)}
-            className="btn btn-vino btn-lg w-full"
+            className={`btn btn-lg w-full ${serieAplicada ? "btn-borde" : "btn-vino"}`}
           >
-            Usar serie normal (un toque)
+            {serieAplicada ? (
+              <>
+                <IconoCheck size={18} />
+                Serie normal elegida
+              </>
+            ) : (
+              "Usar serie normal (un toque)"
+            )}
           </button>
-          <p className="mt-1.5 text-center text-[12.5px] text-suave">
+          <p className="mt-1.5 text-center text-[13px] text-suave">
             {fraseComposicion(serieNormal, eje, { conTotal: !esTaco })}
           </p>
+          {urlDudas && (
+            <p className="mt-1 text-center text-[13px]">
+              <a href={urlDudas} className="inline-flex min-h-11 items-center font-semibold text-vino underline underline-offset-4">
+                ¿Dudas de qué serie pedir? Escríbenos
+              </a>
+            </p>
+          )}
 
           {esTaco ? (
             <div className="mt-4">
@@ -306,7 +324,7 @@ export function ArmadorDocena({ producto }: { producto: Producto }) {
               disabled={enviando}
               className="btn btn-vino btn-lg w-full"
             >
-              Agregar a mi pedido
+              Agregar a mi pedido{esTaco ? ` · tapilla ${tapillaNombre}` : ""}
             </button>
           ) : (
             <button type="button" aria-disabled="true" className="btn btn-suave btn-lg w-full">
