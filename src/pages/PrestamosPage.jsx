@@ -16,12 +16,11 @@ export default function PrestamosPage() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-suave">Cuentas por pagar</p>
-          <h1 className="mt-1 text-4xl leading-none sm:text-5xl">Préstamos</h1>
+          <h1 className="text-4xl leading-none sm:text-6xl">Préstamos</h1>
           <p className="mt-2 text-suave">Cada cuota se convierte en un recibo que el asistente paga.</p>
         </div>
         {perfil === 'asistente' && (
-          <Link to="/prestamos/nuevo" className="press inline-flex min-h-12 items-center gap-2 rounded-xl bg-brand px-5 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(11,13,16,.3)] hover:bg-brand-dark sm:min-h-11">
+          <Link to="/prestamos/nuevo" className="press inline-flex min-h-12 items-center gap-2 rounded-[4px] border border-borde-fuerte px-5 font-medium text-white hover:bg-white/5 sm:min-h-11">
             <Plus size={20} aria-hidden="true" /> Nuevo préstamo
           </Link>
         )}

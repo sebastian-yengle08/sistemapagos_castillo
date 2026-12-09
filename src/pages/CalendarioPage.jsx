@@ -175,8 +175,7 @@ export default function CalendarioPage() {
         {/* Navegación de mes */}
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-suave">Calendario</p>
-            <h1 className="mt-1 text-[1.9rem] leading-none sm:text-5xl">
+            <h1 className="text-[1.9rem] leading-none sm:text-6xl">
               {nombreMes(vista.m)} <span className="font-normal text-suave">{vista.a}</span>
             </h1>
           </div>

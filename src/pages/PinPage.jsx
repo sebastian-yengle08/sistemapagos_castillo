@@ -111,15 +111,15 @@ export default function PinPage() {
   return (
     <div className="min-h-dvh bg-fondo lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {/* Panel de marca: solo escritorio */}
-      <aside className="hidden flex-col justify-between bg-brand-darker bg-[radial-gradient(60%_50%_at_15%_10%,rgba(120,140,170,.22),transparent),radial-gradient(50%_40%_at_95%_100%,rgba(255,255,255,.06),transparent)] p-12 text-white lg:flex xl:p-16">
+      <aside className="hidden flex-col justify-between bg-fondo border-r border-borde p-12 text-white lg:flex xl:p-16">
         <div className="flex items-center gap-3">
-          <span className="grid h-12 w-12 place-items-center rounded-xl bg-white/15 text-white">
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-obra text-white">
             <Building2 size={26} aria-hidden="true" />
           </span>
-          <span className="text-2xl text-white"><span className="font-semibold">Pagos </span><span className="font-display font-semibold">Castillo</span></span>
+          <span className="text-2xl text-white"><span className="font-semibold">Pagos </span><span className="font-semibold">Castillo</span></span>
         </div>
         <div>
-          <h2 className="max-w-md font-display text-4xl font-semibold leading-tight xl:text-5xl">Todos los pagos de la empresa, en orden y a la vista.</h2>
+          <h2 className="max-w-md text-5xl font-bold leading-[0.95] tracking-[-0.021em] xl:text-7xl">Todos los pagos de la empresa, en orden y a la vista.</h2>
           <ul className="mt-8 flex max-w-md flex-col gap-4 text-lg text-white/90">
             <li className="flex items-center gap-3"><CalendarCheck size={24} aria-hidden="true" /> Calendario con cada fecha de vencimiento</li>
             <li className="flex items-center gap-3"><BellRing size={24} aria-hidden="true" /> Avisos de lo que vence hoy y lo vencido</li>
@@ -135,7 +135,7 @@ export default function PinPage() {
             <span className="grid h-12 w-12 place-items-center rounded-xl bg-brand text-white">
               <Building2 size={26} aria-hidden="true" />
             </span>
-            <p className="text-2xl"><span className="font-semibold">Pagos </span><span className="font-display font-semibold">Castillo</span></p>
+            <p className="text-2xl"><span className="font-semibold">Pagos </span><span className="font-semibold">Castillo</span></p>
           </div>
           <h1 className="mt-5 text-3xl font-bold lg:mt-0">Ingresa tu PIN</h1>
           <p className="mt-1 text-center text-suave">Código personal de 4 dígitos</p>

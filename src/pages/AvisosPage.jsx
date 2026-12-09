@@ -69,8 +69,7 @@ export default function AvisosPage() {
     <div className="mx-auto max-w-3xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-suave">Avisos</p>
-          <h1 className="mt-1 text-4xl leading-none sm:text-5xl">{f ? (filtro === 'Vencido' ? 'Vencidos' : 'Pendientes') : 'Lo que necesita atención'}</h1>
+          <h1 className="text-4xl leading-none sm:text-6xl">{f ? (filtro === 'Vencido' ? 'Vencidos' : 'Pendientes') : 'Lo que necesita atención'}</h1>
           <p className="mt-2 text-suave">{f ? 'Todos los recibos del sistema, separados por mes.' : 'Recibos que vencen hoy, pronto o que ya vencieron.'}</p>
         </div>
         <select

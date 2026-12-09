@@ -159,8 +159,7 @@ export default function ReciboFormPage() {
       <Link to={editando ? `/recibos/${id}` : '/'} replace state={{ origen }} className="press -ml-2 mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-semibold text-suave hover:bg-tinta/5 hover:text-tinta">
         <ArrowLeft size={20} aria-hidden="true" /> Volver
       </Link>
-      <p className="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-suave">{editando ? 'Corrección' : 'Registro'}</p>
-      <h1 className="mt-1 text-4xl leading-none sm:text-5xl">{editando ? 'Editar recibo' : 'Nuevo recibo'}</h1>
+      <h1 className="text-4xl leading-none sm:text-6xl">{editando ? 'Editar recibo' : 'Nuevo recibo'}</h1>
 
       <form
         noValidate

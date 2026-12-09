@@ -40,8 +40,7 @@ export default function HistorialPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <p className="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-suave">Registro</p>
-      <h1 className="mt-1 text-4xl leading-none sm:text-5xl">Historial</h1>
+      <h1 className="text-4xl leading-none sm:text-6xl">Historial</h1>
       <p className="mt-2 text-suave">Todo lo que se hizo en el sistema, de lo más reciente a lo más antiguo.</p>
 
       <div className="mt-5">

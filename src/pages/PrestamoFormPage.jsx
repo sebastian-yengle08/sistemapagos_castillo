@@ -116,8 +116,7 @@ export default function PrestamoFormPage() {
       <Link to={volverA} replace className="press -ml-2 mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-semibold text-suave hover:bg-tinta/5 hover:text-tinta">
         <ArrowLeft size={20} aria-hidden="true" /> Volver
       </Link>
-      <p className="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-suave">{editando ? 'Corrección' : 'Registro'}</p>
-      <h1 className="mt-1 text-4xl leading-none sm:text-5xl">{editando ? 'Editar préstamo' : 'Nuevo préstamo'}</h1>
+      <h1 className="text-4xl leading-none sm:text-6xl">{editando ? 'Editar préstamo' : 'Nuevo préstamo'}</h1>
       <p className="mt-1 text-suave">Escribe la cuota tal como la cobra el banco: el sistema no calcula intereses, solo suma las cuotas para obtener el monto total. La mora o interés se agrega al registrar cada pago.</p>
       {editando && (
         <p className={`mt-2 rounded-xl px-4 py-2 text-sm font-semibold ${hayPagos ? 'bg-pend-bg text-pend-tx' : 'bg-tinta/10 text-tinta'}`}>
