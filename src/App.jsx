@@ -4,6 +4,7 @@ import { useAuth } from './context/AuthContext'
 import Layout from './components/Layout'
 import AvisoError from './components/AvisoError'
 import PinPage from './pages/PinPage'
+import PlazosPage from './pages/PlazosPage'
 import CalendarioPage from './pages/CalendarioPage'
 import AvisosPage from './pages/AvisosPage'
 import ReciboFormPage from './pages/ReciboFormPage'
@@ -28,7 +29,8 @@ export default function App() {
     <AvisoError />
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<CalendarioPage />} />
+        <Route index element={<PlazosPage />} />
+        <Route path="calendario" element={<CalendarioPage />} />
         <Route path="avisos" element={<AvisosPage />} />
         <Route path="recibos/:id" element={<ReciboDetallePage />} />
         {/* Solo asistente (recibos y préstamos) */}

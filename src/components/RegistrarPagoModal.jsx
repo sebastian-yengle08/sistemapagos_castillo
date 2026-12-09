@@ -142,8 +142,8 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
     return (
       <Ventana abierta={!cerrando} onCerrar={onCerrar} titulo={corrigiendo ? 'Pago corregido' : 'Pago registrado'}>
         <div className="flex flex-col items-center justify-center gap-4 py-6 text-center">
-          <span className="grid h-20 w-20 place-items-center rounded-3xl bg-pag-bg text-pag-tx">
-            <CheckCircle2 size={48} aria-hidden="true" />
+          <span className="sello grid place-items-center border-4 border-pag-tx px-5 py-2 text-pag-tx" role="img" aria-label="Sello: pagado">
+            <span className="font-display text-5xl font-black uppercase leading-none tracking-wide">Pagado</span>
           </span>
           <h2 className="font-display text-3xl font-semibold">{corrigiendo ? 'Pago corregido' : 'Pago registrado'}</h2>
           {corrigiendo && (

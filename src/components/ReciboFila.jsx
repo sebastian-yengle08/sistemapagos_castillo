@@ -21,9 +21,24 @@ function cuando(estado, dias, fecha) {
   return `Vence el ${formatoFecha(fecha)}`
 }
 
+/** Cuenta regresiva: la cifra grande que se lee de lejos (días que faltan o de atraso). */
+function Cuenta({ estado, dias }) {
+  const vencido = estado === 'Vencido'
+  const hoy = dias === 0
+  const cifra = hoy ? 'HOY' : Math.abs(dias)
+  const rotulo = hoy ? 'vence' : vencido ? (dias === -1 ? 'día de atraso' : 'días de atraso') : dias === 1 ? 'día' : 'días'
+  return (
+    <span className={`relative flex w-[3.8rem] shrink-0 flex-col items-center justify-center self-stretch px-1 text-center sm:w-[5.4rem] ${vencido ? 'bg-venc-tx text-white' : hoy ? 'bg-obra text-brand' : 'bg-sup3 text-tinta'}`}>
+      {vencido && <span className="peligro-fino absolute inset-x-0 top-0 h-1.5 opacity-60" aria-hidden="true" />}
+      <span className="font-display text-[2.1rem] font-extrabold leading-none sm:text-[2.5rem]">{cifra}</span>
+      <span className="mt-0.5 text-[0.62rem] font-bold uppercase leading-tight tracking-[0.06em]">{rotulo}</span>
+    </span>
+  )
+}
+
 /**
- * Fila de una deuda: empresa, código (en mono), cuándo vence, monto y sello de estado. Al tocarla abre el detalle.
- * indice: posición en la lista; si se da, la fila entra con un pequeño escalonado (solo la primera vez que se ve la pantalla).
+ * Fila de una deuda, como un talón de obra: cuenta regresiva a la izquierda, empresa y código, monto y sello.
+ * indice: posición en la lista; si se da, entra con un pequeño escalonado (solo la primera vez que se ve la pantalla).
  */
 export default function ReciboFila({ recibo, hoy, indice }) {
   const { pathname } = useLocation()
@@ -35,24 +50,24 @@ export default function ReciboFila({ recibo, hoy, indice }) {
       to={`/recibos/${recibo.id}`}
       state={{ origen: pathname }}
       style={indice != null ? { '--i': indice } : undefined}
-      className={`press press-suave relative flex items-center gap-3 overflow-hidden rounded-2xl border bg-sup py-3 pl-5 pr-3 shadow-[0_1px_0_rgba(11,13,16,.03)] hover:bg-sup3 sm:gap-4 sm:py-3.5 sm:pl-6 sm:pr-4 ${
-        estado === 'Vencido' ? 'border-venc-bd' : 'border-borde'
-      } ${indice != null ? 'entra' : ''}`}
+      className={`press press-suave relative flex items-stretch overflow-hidden rounded-[4px] border bg-sup hover:bg-white ${estado === 'Vencido' ? 'border-venc-tx' : 'border-borde-fuerte'} ${indice != null ? 'entra' : ''}`}
     >
-      <span className={`absolute inset-y-0 left-0 w-1.5 ${BARRA[estado]}`} aria-hidden="true" />
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sup3 text-suave">
-        <Icono size={20} aria-hidden="true" />
+      <Cuenta estado={estado} dias={dias} />
+      <span className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 pr-2.5 sm:pl-5 sm:pr-4">
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5 text-suave">
+            <Icono size={14} aria-hidden="true" />
+            <span className="truncate text-[0.72rem] font-semibold uppercase tracking-[0.06em]">{recibo.tipo}</span>
+          </span>
+          <span className="block truncate text-[1.05rem] font-bold leading-snug">{recibo.empresa}</span>
+          <span className="block truncate font-mono text-[0.72rem] leading-snug text-terc">{cuando(estado, dias, recibo.fechaLimite)} · {recibo.codigo}</span>
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <span className="font-display text-[1.3rem] font-bold leading-none sm:text-[1.6rem]">{formatoSoles(recibo.monto)}</span>
+          <Insignia estado={estado} />
+        </span>
+        <ChevronRight size={18} className="hidden shrink-0 text-terc sm:block" aria-hidden="true" />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold leading-snug">{recibo.empresa}</span>
-        <span className={`block truncate text-[0.82rem] leading-snug ${estado === 'Vencido' ? 'font-semibold text-venc-tx' : 'text-suave'}`}>{cuando(estado, dias, recibo.fechaLimite)}</span>
-        <span className="block truncate font-mono text-[0.72rem] leading-snug text-terc">{recibo.codigo}</span>
-      </span>
-      <span className="flex shrink-0 flex-col items-end gap-1">
-        <span className="text-[1.02rem] font-semibold">{formatoSoles(recibo.monto)}</span>
-        <Insignia estado={estado} />
-      </span>
-      <ChevronRight size={18} className="hidden shrink-0 text-terc sm:block" aria-hidden="true" />
     </Link>
   )
 }

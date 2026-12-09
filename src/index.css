@@ -6,27 +6,28 @@
   Títulos y cifras en Space Grotesk, interfaz en Inter, códigos en JetBrains Mono.
 */
 @theme {
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-sans: "Public Sans", system-ui, sans-serif;
+  --font-display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Marca */
-  --color-brand: #15181d;
-  --color-brand-dark: #2a3039;
-  --color-brand-darker: #0b0d10;
-  --color-marino: #0b0d10;
+  --color-brand: #141517;
+  --color-obra: #f5c400;
+  --color-brand-dark: #34363b;
+  --color-brand-darker: #0c0d0e;
+  --color-marino: #0c0d0e;
 
   /* Papel y tinta */
-  --color-fondo: #f6f7f9;
-  --color-lienzo2: #ffffff;
-  --color-sup: #ffffff;
-  --color-sup2: #ffffff;
-  --color-sup3: #eceef2;
-  --color-borde: #e2e5ea;
-  --color-borde-fuerte: #c9ced6;
-  --color-tinta: #0b0d10;
-  --color-suave: #55606e;
-  --color-terc: #737d8a;
+  --color-fondo: #e7e5e0;
+  --color-lienzo2: #f4f3ef;
+  --color-sup: #f4f3ef;
+  --color-sup2: #f4f3ef;
+  --color-sup3: #dddbd5;
+  --color-borde: #cfccc4;
+  --color-borde-fuerte: #b3afa5;
+  --color-tinta: #141517;
+  --color-suave: #54524c;
+  --color-terc: #66635b;
 
   /* Estados (siempre color + palabra, nunca solo color) */
   --color-pend-bg: #fbf0d4;
@@ -41,10 +42,10 @@
 
   /* Curvas de movimiento: salida fuerte para lo que entra, curva tipo iOS para hojas */
   /* Esquinas casi rectas */
-  --radius-lg: 0.375rem;
-  --radius-xl: 0.5rem;
-  --radius-2xl: 0.625rem;
-  --radius-3xl: 0.75rem;
+  --radius-lg: 0.25rem;
+  --radius-xl: 0.25rem;
+  --radius-2xl: 0.3125rem;
+  --radius-3xl: 0.375rem;
 
   --ease-salida: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-hoja: cubic-bezier(0.32, 0.72, 0, 1);
@@ -67,7 +68,9 @@ body {
 h1 {
   font-family: var(--font-display);
   font-weight: 600;
-  letter-spacing: -0.03em;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  line-height: 0.95;
 }
 
 ::selection { background: rgba(21, 24, 29, 0.16); }
@@ -146,3 +149,21 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 
 /* Filas grandes (listas): el feedback al toque es más suave que en un botón */
 .press-suave:active:not(:disabled) { transform: scale(0.985); }
+
+
+/* ── Obra: franja de peligro (solo para lo vencido), línea de tiempo y sello ── */
+.peligro { background-image: repeating-linear-gradient(-45deg, #f5c400 0 9px, #141517 9px 18px); }
+.peligro-fino { background-image: repeating-linear-gradient(-45deg, #c8372a 0 5px, transparent 5px 10px); }
+@keyframes riel { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.riel { transform-origin: top; animation: riel 1000ms var(--ease-hoja) both; }
+@keyframes sello {
+  0% { opacity: 0; transform: scale(2.2) rotate(-16deg); }
+  55% { opacity: 1; transform: scale(0.94) rotate(-6deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-6deg); }
+}
+.sello { animation: sello 460ms var(--ease-salida) 120ms both; }
+@keyframes cuenta { from { opacity: 0; transform: translateY(0.35em); } to { opacity: 1; transform: none; } }
+.cuenta { animation: cuenta 520ms var(--ease-salida) both; }
+@media (prefers-reduced-motion: reduce) {
+  .riel, .sello, .cuenta { animation: velo-entra 150ms ease-out both !important; }
+}
