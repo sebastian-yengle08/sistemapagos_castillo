@@ -1,6 +1,7 @@
 // Tarjeta del gerente: pide que se envíe por correo el reporte mensual de pagos en PDF.
 // El envío automático (día 1 de cada mes) lo hace el servidor; este botón sirve para pedirlo cuando se quiera.
 import { useState } from 'react'
+import { tokenNube } from '../data/persistencia'
 import { AlertCircle, CheckCircle2, Loader2, Mail } from 'lucide-react'
 import { Boton, Tarjeta, claseInput } from './ui'
 import { FECHA_MINIMA, hoyISO, nombreMes, partes } from '../utils/fechas'
@@ -28,7 +29,8 @@ export default function ReporteMensual() {
     setEnviando(true)
     setResultado(null)
     try {
-      const r = await fetch('/api/reporte-mensual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mes }) })
+      const token = await tokenNube()
+      const r = await fetch('/api/reporte-mensual', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ mes }) })
       let datos = null
       try {
         datos = await r.json()

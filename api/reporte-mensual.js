@@ -2,12 +2,12 @@
 //  - Automático: Vercel Cron lo llama el día 1 de cada mes y envía el reporte del mes anterior.
 //  - Manual: el botón "Enviar reporte ahora" del gerente (Historial) lo pide para el mes que elija.
 // Variables de entorno (en Vercel): GMAIL_USER, GMAIL_APP_PASSWORD, REPORT_TO, CRON_SECRET,
-// VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY (ya existen). Opcional: REPORTE_ORIGENES.
+// VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY (nueva, secreta). Opcional: REPORTE_ORIGENES.
 import { createClient } from '@supabase/supabase-js'
 import nodemailer from 'nodemailer'
 import { crearPdf, datosDelMes, dinero, hoyLima, mesAnterior, mesValido, nombreDelMes } from './_lib/reporte.js'
 
-const NECESARIAS = ['GMAIL_USER', 'GMAIL_APP_PASSWORD', 'REPORT_TO', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY']
+const NECESARIAS = ['GMAIL_USER', 'GMAIL_APP_PASSWORD', 'REPORT_TO', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY']
 const MAX_ENVIOS_MANUALES = 3 // por ventana
 const VENTANA_MIN = 10
 
@@ -95,7 +95,14 @@ export default async function handler(req, res) {
     const faltan = NECESARIAS.filter((k) => !process.env[k])
     if (faltan.length) return res.status(500).json({ ok: false, error: 'Falta configurar el envío de correos en el servidor.', faltan })
 
-    const db = createClient(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_ANON_KEY, { auth: { persistSession: false } })
+    // Con el acceso por cuenta, las tablas ya no se leen sin sesión: el servidor usa la llave de servicio (nunca va al navegador)
+    const db = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+    if (origen === 'manual') {
+      // Solo una sesión abierta de gerente puede pedir el envío manual
+      const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
+      const { data: sesion } = token ? await db.auth.getUser(token) : { data: null }
+      if (sesion?.user?.app_metadata?.rol !== 'gerente') return res.status(401).json({ ok: false, error: 'Inicia sesión como gerente para enviar el reporte.' })
+    }
     if (origen === 'manual' && (await demasiadosEnvios(db))) {
       return res.status(429).json({ ok: false, error: `Ya se enviaron ${MAX_ENVIOS_MANUALES} reportes hace poco. Espera unos ${VENTANA_MIN} minutos.` })
     }

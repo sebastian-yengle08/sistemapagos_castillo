@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import Layout from './components/Layout'
 import AvisoError from './components/AvisoError'
-import PinPage from './pages/PinPage'
+import LoginPage from './pages/LoginPage'
 import PlazosPage from './pages/PlazosPage'
 import CalendarioPage from './pages/CalendarioPage'
 import AvisosPage from './pages/AvisosPage'
@@ -21,8 +21,9 @@ function Solo({ perfil: permitido, children }) {
 }
 
 export default function App() {
-  const { perfil } = useAuth()
-  if (!perfil) return <><PinPage /><AvisoError /></>
+  const { perfil, cargando } = useAuth()
+  if (cargando) return <p className="grid min-h-screen place-items-center text-suave" role="status">Cargando Pagos Castillo…</p>
+  if (!perfil) return <><LoginPage /><AvisoError /></>
 
   return (
     <>

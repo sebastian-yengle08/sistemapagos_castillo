@@ -14,16 +14,21 @@ npm run build    # compilación de producción en /dist
 
 Variables de entorno (`.env.local`, ver `.env.example`): `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
 
-## PIN de prueba
+## Acceso con correo y contraseña
 
-El PIN identifica a la persona (no hay selección de perfil).
+Cada persona entra con su cuenta (Supabase Auth). El perfil sale de la cuenta, no de un PIN:
 
-| Perfil    | PIN    | Qué puede hacer |
-|-----------|--------|-----------------|
-| Asistente | `1234` | Calendario, Avisos, Nuevo recibo, Registrar y corregir pagos, Editar/Eliminar recibos pendientes, **crear y editar préstamos** |
-| Gerente   | `4321` | Calendario, Avisos, Préstamos (solo consulta) e Historial |
+| Perfil    | Qué puede hacer |
+|-----------|-----------------|
+| Asistente | Plazos, Calendario, Avisos, Nuevo recibo, Registrar y corregir pagos, Editar/Eliminar recibos pendientes, **crear y editar préstamos** |
+| Gerente   | Plazos, Calendario, Avisos, Préstamos (solo consulta), Historial y el reporte mensual por correo |
 
-Los PIN están en `src/config/pins.js` como hash SHA-256 (`SHA-256("pagos-castillo:" + PIN)`), nunca en texto plano. El botón **Cerrar sesión** (o **Salir** en celular) vuelve a la pantalla de PIN.
+**Puesta en marcha (una sola vez):**
+1. En Supabase: *Authentication > Users > Add user* y crea dos cuentas (asistente y gerente) con *Auto Confirm User*.
+2. Abre `supabase/acceso.sql`, cambia los dos correos y ejecútalo en el *SQL Editor*. Asigna el perfil y cierra las tablas a quien no inició sesión.
+3. En Vercel agrega la variable secreta `SUPABASE_SERVICE_ROLE_KEY` (Supabase > Project Settings > API > `service_role`). La usa el servidor para el reporte mensual; nunca va al navegador. Vuelve a desplegar.
+
+La sesión dura mientras la pestaña esté abierta y se cierra sola tras 15 minutos sin usar la app. En desarrollo sin Supabase (`npm run dev` sin variables) cualquier correo entra como asistente y uno que empiece con `gerente` entra como gerente.
 
 ## Estructura
 
@@ -61,7 +66,7 @@ supabase/schema.sql   tablas, índice único del código de recibo, Realtime y b
 - **Pagos**: el monto pagado es el monto del recibo; en las cuotas de préstamo se puede sumar mora/interés. La mora no puede superar el monto de la cuota. La foto del voucher es obligatoria (hasta 25 MB, al menos 200 px de lado) y no puede ser la misma foto de otro pago ni la que ya tiene ese pago al corregirlo. La fecha de pago va desde el 1 de enero de 2026 hasta hoy; en las cuotas de préstamo se pagan en orden (la cuota 2 después de la 1) y su fecha no puede ser anterior al pago de la cuota anterior. Un pago se **puede corregir** (fecha, medio y foto) pero **no anular**; un recibo pagado no se edita ni se elimina.
 - **Préstamos**: los crea y edita el asistente. La fecha de la primera cuota (o de la primera cuota pendiente al editar) puede ir desde el 1 de enero de 2026; las cuotas que queden con fecha pasada figuran como Vencidas. Cada cuota se crea como un recibo Pendiente de tipo Préstamo. Al editar, el número de cuotas no se puede cambiar; la fecha editable es la de la primera cuota pendiente (si la primera ya se pagó, se muestra la cuota 2 o la que siga) y desde ahí se reprograman las pendientes. Si ya hay cuotas pagadas, el monto de cada cuota queda bloqueado, las cuotas pagadas no cambian y las pendientes no pueden vencer antes que ellas. No se puede registrar dos veces el mismo préstamo (mismo banco, cuotas, monto y primera fecha).
 
-- **Sesión y PIN**: tras 5 PIN incorrectos el teclado se bloquea 30 segundos (el doble en cada nuevo bloqueo) y la sesión se cierra sola tras 15 minutos sin usar la app. El almacén de datos también comprueba el perfil: solo el asistente registra o modifica datos.
+- **Sesión**: se cierra sola tras 15 minutos sin usar la app. El almacén de datos también comprueba el perfil: solo el asistente registra o modifica datos.
 - **Varios dispositivos**: cada fila de recibos y préstamos tiene una `version` (la sube la base sola). Si otro dispositivo cambió la misma fila a la vez, el cambio local no se guarda, se muestra lo último y se avisa. La lectura es por páginas (sin límite de filas) y la hora del historial la pone el servidor.
 
 ## Voucher (foto del comprobante)
@@ -72,7 +77,7 @@ Al registrar o corregir un pago, el asistente **debe subir la foto del voucher**
 
 - Ejecutar `supabase/schema.sql` en el SQL Editor de Supabase (se puede repetir): crea las tablas, los índices únicos, el control de versiones, el Realtime y el bucket `vouchers`.
 - En Vercel, configurar el proyecto con **Root Directory = `pagos-castillo`** y las dos variables `VITE_SUPABASE_*`. `vercel.json` ya incluye la reescritura de rutas.
-- **Seguridad (importante antes de usar datos reales):** el acceso con la clave pública queda abierto (las políticas permiten todo al rol `anon`), el PIN se valida en el navegador y el bucket de fotos es público con nombres aleatorios. Hay que reemplazarlo por autenticación de Supabase con políticas por usuario y un bucket privado.
+- **Seguridad:** el acceso es con cuenta de Supabase (correo y contraseña) y las tablas y vouchers solo se abren a quien inició sesión (`supabase/acceso.sql`). El bucket de fotos sigue siendo público con nombres aleatorios: para datos muy sensibles conviene hacerlo privado con URLs firmadas.
 
 ## Reporte mensual por correo (PDF)
 
@@ -87,7 +92,7 @@ Las deudas pagadas no se ven en el calendario ni en Avisos: solo aparecen en el 
 
 ## Guion de demo (3 minutos)
 
-**Asistente (PIN 1234)**
+**Asistente**
 1. *Calendario*: por defecto muestra solo las **deudas por pagar**: las del mes que se mira más las de meses anteriores que siguen sin pagarse (separadas en "De meses anteriores" y "De este mes"), con contadores de Pendientes y Vencidos y filtro Todos/Pendientes/Vencidos. Las deudas ya pagadas no se ven (irán en el reporte mensual). Tocar un día → panel con "Ver detalle".
 2. *Avisos*: Vence hoy, Vence en 3 días, Vencidos.
 3. *Nuevo recibo*: dejar vacío y guardar (mensajes claros); escribir un código que ya existe → **"Este código ya está registrado"**.
@@ -96,7 +101,7 @@ Las deudas pagadas no se ven en el calendario ni en Avisos: solo aparecen en el 
 6. *Préstamos*: **Nuevo préstamo** → número de cuotas y monto → el total se calcula solo → vista previa → Guardar. Pagar una cuota con mora/interés.
 7. **Cerrar sesión**.
 
-**Gerente (PIN 4321)**
+**Gerente**
 1. Calendario y Avisos (misma información, sin botones de edición).
 2. *Préstamos*: tarjetas con progreso, saldo y próximo vencimiento; detalle con tabla de cuotas, interés y total pagado (solo consulta).
 3. *Historial*: registro, pago, corrección y préstamo, agrupado por día.
