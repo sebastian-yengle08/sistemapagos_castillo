@@ -1,34 +1,50 @@
 @import "tailwindcss";
 
-/* Paleta y tipografía de Pagos Castillo (sistema de diseño "Clarity") */
+/*
+  Pagos Castillo — identidad "libro de cuentas":
+  papel cálido, tinta casi negra y un solo color de marca (verde petróleo).
+  Títulos y cifras grandes en Fraunces, interfaz en IBM Plex Sans, códigos en IBM Plex Mono.
+*/
 @theme {
-  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
-  /* Tema claro: barra superior azul marino, fondo gris muy claro, tarjetas blancas */
-  --color-brand: #1f4e8c;
-  --color-brand-dark: #163b6b;
-  --color-brand-darker: #0f2a4d;
-  --color-marino: #0f1f3d;
-  --color-fondo: #f5f6f8;
-  --color-lienzo2: #ffffff;
-  --color-sup: #ffffff;
-  --color-sup2: #ffffff;
-  --color-sup3: #f1f5f9;
-  --color-borde: #e2e8f0;
-  --color-tinta: #0f172a;
-  --color-suave: #64748b;
-  --color-terc: #94a3b8;
-  --color-pend-bg: #fef3c7;
-  --color-pend-tx: #b45309;
-  --color-pend-bd: #fde68a;
-  --color-pag-bg: #d1fae5;
-  --color-pag-tx: #047857;
-  --color-pag-bd: #a7f3d0;
-  --color-venc-bg: #fee2e2;
-  --color-venc-tx: #b91c1c;
-  --color-venc-bd: #fecaca;
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Marca */
+  --color-brand: #0e5a55;
+  --color-brand-dark: #0a4642;
+  --color-brand-darker: #07322f;
+  --color-marino: #10312e;
+
+  /* Papel y tinta */
+  --color-fondo: #f4f1ea;
+  --color-lienzo2: #fffdf9;
+  --color-sup: #fffdf9;
+  --color-sup2: #fffdf9;
+  --color-sup3: #efebe2;
+  --color-borde: #e4ded1;
+  --color-borde-fuerte: #cfc7b6;
+  --color-tinta: #1c1b18;
+  --color-suave: #5f5b52;
+  --color-terc: #8b867a;
+
+  /* Estados (siempre color + palabra, nunca solo color) */
+  --color-pend-bg: #fbf0d4;
+  --color-pend-tx: #8a5a0b;
+  --color-pend-bd: #ecd49b;
+  --color-pag-bg: #dff0e3;
+  --color-pag-tx: #1f6b3b;
+  --color-pag-bd: #b6dbc0;
+  --color-venc-bg: #fbe3df;
+  --color-venc-tx: #a52a1d;
+  --color-venc-bd: #efbdb5;
+
+  /* Curvas de movimiento: salida fuerte para lo que entra, curva tipo iOS para hojas */
+  --ease-salida: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-hoja: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-html { color-scheme: light; }
+html { color-scheme: light; -webkit-tap-highlight-color: transparent; }
 html, body, #root { min-height: 100%; }
 body {
   background: var(--color-fondo);
@@ -37,11 +53,23 @@ body {
   font-size: 16px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
+
+/* Los títulos de página van en la serif de la marca */
+h1 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-variation-settings: "opsz" 72;
+}
+
+::selection { background: rgba(14, 90, 85, 0.22); }
 
 /* Foco visible para accesibilidad */
 :focus-visible {
-  outline: 2px solid rgba(31, 78, 140, 0.55);
+  outline: 2px solid rgba(14, 90, 85, 0.7);
   outline-offset: 2px;
 }
 
@@ -56,8 +84,43 @@ body {
 }
 
 button { cursor: pointer; }
-button:disabled { cursor: not-allowed; opacity: .55; }
+button:disabled { cursor: not-allowed; opacity: .5; }
 
+/* ── Movimiento ─────────────────────────────────────────────────────────────
+   Respuesta al toque en todo lo pulsable (nunca "transition: all"). */
+.press {
+  transition: transform 160ms var(--ease-salida), background-color 160ms ease, border-color 160ms ease,
+    color 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
+}
+.press:active:not(:disabled) { transform: scale(0.97); }
+
+/* Entrada escalonada de listas: solo la primera vez que se ve la pantalla (--i = posición, máx. 7) */
+@keyframes entra {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.entra {
+  animation: entra 280ms var(--ease-salida) both;
+  animation-delay: calc(min(var(--i, 0), 7) * 45ms);
+}
+
+/* Ventanas: velo + hoja que sube en celular, centrada y escalada en escritorio. La salida es más rápida que la entrada. */
+@keyframes velo-entra { from { opacity: 0; } to { opacity: 1; } }
+@keyframes velo-sale { from { opacity: 1; } to { opacity: 0; } }
+@keyframes hoja-sube { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes hoja-baja { from { transform: none; } to { transform: translateY(100%); } }
+@keyframes hoja-centro { from { opacity: 0; transform: scale(0.96) translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes hoja-centro-sale { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.98); } }
+.velo { animation: velo-entra 200ms ease-out both; }
+.velo[data-saliendo] { animation: velo-sale 150ms ease-out both; }
+.hoja { animation: hoja-sube 320ms var(--ease-hoja) both; }
+.hoja[data-saliendo] { animation: hoja-baja 200ms var(--ease-hoja) both; }
+@media (min-width: 640px) {
+  .hoja { animation: hoja-centro 200ms var(--ease-salida) both; }
+  .hoja[data-saliendo] { animation: hoja-centro-sale 150ms var(--ease-salida) both; }
+}
+
+/* PIN incorrecto */
 @keyframes sacudir {
   0%, 100% { transform: translateX(0); }
   20%, 60% { transform: translateX(-8px); }
@@ -65,8 +128,16 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 }
 .sacudir { animation: sacudir .4s; }
 
-@keyframes subir {
-  from { transform: translateY(40px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
+/* Compatibilidad con pantallas que aún usan .subir */
+.subir { animation: entra 240ms var(--ease-salida) both; }
+
+/* Reducir movimiento: se quita el desplazamiento y la escala, pero se conservan los fundidos que ayudan a entender */
+@media (prefers-reduced-motion: reduce) {
+  .entra, .subir, .hoja, .velo { animation: velo-entra 150ms ease-out both !important; animation-delay: 0ms !important; }
+  .hoja[data-saliendo], .velo[data-saliendo] { animation: velo-sale 120ms ease-out both !important; }
+  .press:active:not(:disabled) { transform: none; }
+  .sacudir { animation: none; }
 }
-.subir { animation: subir .2s ease-out; }
+
+/* Filas grandes (listas): el feedback al toque es más suave que en un botón */
+.press-suave:active:not(:disabled) { transform: scale(0.985); }

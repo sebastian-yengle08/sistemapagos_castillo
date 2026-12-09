@@ -13,14 +13,15 @@ import RegistrarPagoModal from '../components/RegistrarPagoModal'
 import { iconoDeTipo } from '../components/ReciboFila'
 import { estadoVisible } from '../utils/estado'
 import { diasEntre, formatoFecha, hoyISO } from '../utils/fechas'
+import { useMontadoConSalida } from '../utils/movimiento'
 import { formatoSoles } from '../utils/dinero'
 import { interesCuota } from '../utils/prestamos'
 
 function Dato({ etiqueta, children }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-borde py-3 last:border-0">
-      <dt className="text-suave">{etiqueta}</dt>
-      <dd className="text-right font-semibold">{children}</dd>
+    <div className="flex items-baseline justify-between gap-4 border-b border-borde/70 py-2.5 last:border-0">
+      <dt className="text-[0.92rem] text-suave">{etiqueta}</dt>
+      <dd className="text-right font-medium">{children}</dd>
     </div>
   )
 }
@@ -35,6 +36,9 @@ export default function ReciboDetallePage() {
   const [corrigiendo, setCorrigiendo] = useState(false)
   const [eliminando, setEliminando] = useState(false)
   const [verFoto, setVerFoto] = useState(false) // foto del voucher en grande
+  // La ventana de pago se mantiene montada un instante al cerrar, para que su animación de salida se vea
+  const montadaPago = useMontadoConSalida(pagando)
+  const montadaCorregir = useMontadoConSalida(corrigiendo)
 
   // Pantalla de la que se vino (calendario, avisos, préstamo, historial); por defecto el calendario
   const origen = state?.origen ?? '/'
@@ -47,7 +51,7 @@ export default function ReciboDetallePage() {
     return (
       <div className="mx-auto max-w-lg">
         <Vacio icono={FileX} titulo="No encontramos este recibo" texto="Es posible que ya haya sido eliminado.">
-          <Link to="/" replace className="mt-3 inline-flex min-h-12 items-center rounded-full bg-brand px-5 font-semibold text-white">
+          <Link to="/" replace className="press mt-3 inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-white hover:bg-brand-dark">
             Ir al calendario
           </Link>
         </Vacio>
@@ -68,7 +72,7 @@ export default function ReciboDetallePage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <button type="button" onClick={volver} className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
+      <button type="button" onClick={volver} className="press -ml-2 mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-semibold text-suave hover:bg-tinta/5 hover:text-tinta">
         <ArrowLeft size={20} aria-hidden="true" /> Volver
       </button>
 
@@ -84,18 +88,25 @@ export default function ReciboDetallePage() {
             <Icono size={28} aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-bold">{r.empresa}</h1>
-            <p className="text-suave">
-              {r.tipo} · {r.codigo}
+            <h1 className="text-3xl leading-tight sm:text-4xl">{r.empresa}</h1>
+            <p className="mt-1 text-suave">
+              {r.tipo} · <span className="font-mono text-[0.9em]">{r.codigo}</span>
             </p>
           </div>
           <Insignia estado={estado} />
         </div>
 
-        <p className="mt-5 text-4xl font-bold tracking-tight">{formatoSoles(r.monto)}</p>
+        <p className="mt-6 font-display text-5xl font-semibold tracking-tight">{formatoSoles(r.monto)}</p>
         {nota && <p className={`mt-1 font-semibold ${estado === 'Vencido' ? 'text-venc-tx' : 'text-pend-tx'}`}>{nota}</p>}
 
-        <dl className="mt-4">
+        {/* Línea de corte, como en un talonario */}
+        <div className="relative -mx-5 my-5 sm:-mx-6" aria-hidden="true">
+          <div className="mx-5 border-t border-dashed border-borde-fuerte sm:mx-6" />
+          <span className="absolute -left-2.5 -top-2.5 h-5 w-5 rounded-full border border-borde bg-fondo" />
+          <span className="absolute -right-2.5 -top-2.5 h-5 w-5 rounded-full border border-borde bg-fondo" />
+        </div>
+
+        <dl>
           <Dato etiqueta="Fecha límite">{formatoFecha(r.fechaLimite)}</Dato>
           {r.titular && <Dato etiqueta="Titular">{r.titular}</Dato>}
           <Dato etiqueta="Tipo">{r.tipo}</Dato>
@@ -106,7 +117,7 @@ export default function ReciboDetallePage() {
       {/* Pago realizado (con la fecha real de pago) */}
       {r.pago && (
         <Tarjeta className="mt-4 border-pag-bd bg-pag-bg/40 p-5">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-pag-tx">
+          <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-pag-tx">
             <CheckCircle2 size={22} aria-hidden="true" /> Pago realizado
           </h2>
           <dl className="mt-2">
@@ -122,12 +133,12 @@ export default function ReciboDetallePage() {
             {r.pago.foto && urlFotoValida(r.pago.foto) ? (
               <button type="button" onClick={() => setVerFoto(true)} className="group relative block overflow-hidden rounded-2xl border border-borde" aria-label="Ver la foto del voucher en grande">
                 <img src={r.pago.foto} alt="Voucher del pago" loading="lazy" className="h-40 w-full max-w-xs object-cover transition group-hover:opacity-90" />
-                <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-slate-900/60 py-1 text-sm font-semibold text-white">
+                <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-tinta/60 py-1 text-sm font-semibold text-white">
                   <ZoomIn size={16} aria-hidden="true" /> Ver en grande
                 </span>
               </button>
             ) : (
-              <p className="rounded-xl bg-slate-900/[.04] p-3 text-sm text-suave">{r.pago.foto ? 'La dirección de la foto no es válida.' : 'Este pago se registró sin foto del voucher.'}</p>
+              <p className="rounded-xl bg-tinta/[.04] p-3 text-sm text-suave">{r.pago.foto ? 'La dirección de la foto no es válida.' : 'Este pago se registró sin foto del voucher.'}</p>
             )}
           </div>
         </Tarjeta>
@@ -165,7 +176,7 @@ export default function ReciboDetallePage() {
           )}
 
           {esCuota && (
-            <p className="flex items-center gap-2 rounded-xl bg-slate-900/[.05] p-3 text-sm text-suave">
+            <p className="flex items-center gap-2 rounded-xl bg-tinta/5 p-3 text-sm text-suave">
               <Banknote size={18} aria-hidden="true" /> Esta cuota viene de un préstamo: solo se puede pagar o corregir su pago.
             </p>
           )}
@@ -173,18 +184,20 @@ export default function ReciboDetallePage() {
         </div>
       )}
 
-      {pagando && (
+      {montadaPago && (
         <RegistrarPagoModal
           recibo={r}
+          cerrando={!pagando}
           onCerrar={() => {
             setPagando(false)
             recargarDetalle()
           }}
         />
       )}
-      {corrigiendo && (
+      {montadaCorregir && (
         <RegistrarPagoModal
           recibo={r}
+          cerrando={!corrigiendo}
           modo="corregir"
           onCerrar={() => {
             setCorrigiendo(false)
@@ -195,7 +208,7 @@ export default function ReciboDetallePage() {
 
       {r.pago?.foto && urlFotoValida(r.pago.foto) && (
         <Ventana abierta={verFoto} onCerrar={() => setVerFoto(false)} titulo="Foto del voucher" ancho="max-w-2xl">
-          <h2 className="mb-3 pr-10 text-xl font-bold">Voucher de {r.empresa}</h2>
+          <h2 className="mb-3 pr-10 font-display text-2xl font-semibold">Voucher de {r.empresa}</h2>
           <img src={r.pago.foto} alt="Voucher del pago" className="max-h-[70vh] w-full rounded-2xl object-contain" />
           <a href={r.pago.foto} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand underline">
             Abrir imagen en otra pestaña
@@ -204,7 +217,7 @@ export default function ReciboDetallePage() {
       )}
 
       <Ventana abierta={eliminando} onCerrar={() => setEliminando(false)} titulo="Eliminar recibo">
-        <h2 className="text-xl font-bold">¿Está seguro de eliminar este recibo?</h2>
+        <h2 className="font-display text-2xl font-semibold">¿Está seguro de eliminar este recibo?</h2>
         <p className="mt-2 text-suave">
           Se eliminará el recibo de <b className="text-tinta">{r.empresa}</b> por {formatoSoles(r.monto)}. Esta acción no se puede deshacer.
         </p>

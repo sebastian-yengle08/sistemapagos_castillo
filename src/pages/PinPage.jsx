@@ -106,20 +106,20 @@ export default function PinPage() {
     return () => window.removeEventListener('keydown', alTecla)
   }, [agregar, borrar])
 
-  const tecla = 'grid h-16 w-16 place-items-center rounded-full border border-slate-300 bg-slate-900/[.05] text-3xl font-semibold text-tinta transition-colors hover:bg-slate-900/10 active:bg-brand/25 sm:h-20 sm:w-20 lg:h-[84px] lg:w-[84px]'
+  const tecla = 'press grid h-16 w-16 place-items-center rounded-2xl border border-borde-fuerte bg-sup text-3xl font-semibold text-tinta shadow-[0_1px_0_rgba(28,27,24,.04)] hover:bg-sup3 sm:h-20 sm:w-20 lg:h-[84px] lg:w-[84px]'
 
   return (
     <div className="min-h-dvh bg-fondo lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {/* Panel de marca: solo escritorio */}
-      <aside className="hidden flex-col justify-between bg-marino bg-[radial-gradient(60%_50%_at_20%_15%,rgba(80,130,220,.35),transparent),radial-gradient(50%_40%_at_90%_95%,rgba(80,130,220,.2),transparent)] p-12 text-white lg:flex xl:p-16">
+      <aside className="hidden flex-col justify-between bg-brand-darker bg-[radial-gradient(60%_50%_at_15%_10%,rgba(46,160,150,.28),transparent),radial-gradient(50%_40%_at_95%_100%,rgba(217,146,28,.12),transparent)] p-12 text-white lg:flex xl:p-16">
         <div className="flex items-center gap-3">
           <span className="grid h-12 w-12 place-items-center rounded-xl bg-white/15 text-white">
             <Building2 size={26} aria-hidden="true" />
           </span>
-          <span className="text-2xl font-bold">Pagos Castillo</span>
+          <span className="text-2xl text-white"><span className="font-semibold">Pagos </span><span className="font-display font-semibold">Castillo</span></span>
         </div>
         <div>
-          <h2 className="max-w-md text-4xl font-bold leading-tight xl:text-5xl">Todos los pagos de la empresa, en orden y a la vista.</h2>
+          <h2 className="max-w-md font-display text-4xl font-semibold leading-tight xl:text-5xl">Todos los pagos de la empresa, en orden y a la vista.</h2>
           <ul className="mt-8 flex max-w-md flex-col gap-4 text-lg text-white/90">
             <li className="flex items-center gap-3"><CalendarCheck size={24} aria-hidden="true" /> Calendario con cada fecha de vencimiento</li>
             <li className="flex items-center gap-3"><BellRing size={24} aria-hidden="true" /> Avisos de lo que vence hoy y lo vencido</li>
@@ -130,19 +130,19 @@ export default function PinPage() {
       </aside>
 
       <div className="flex min-h-dvh flex-col items-center px-4 py-5 lg:justify-center lg:py-8">
-        <main className="flex w-full max-w-sm flex-1 flex-col items-center justify-center lg:max-w-md lg:flex-none lg:rounded-3xl lg:border lg:border-borde lg:bg-sup lg:px-10 lg:py-10 lg:shadow-[0_20px_25px_-5px_rgba(15,23,42,.08)]">
+        <main className="flex w-full max-w-sm flex-1 flex-col items-center justify-center lg:max-w-md lg:flex-none lg:rounded-3xl lg:border lg:border-borde lg:bg-sup lg:px-10 lg:py-10 lg:shadow-[0_24px_48px_-24px_rgba(28,27,24,.25)]">
           <div className="flex items-center gap-3 lg:hidden">
-            <span className="grid h-12 w-12 place-items-center rounded-xl bg-white/15 text-white">
+            <span className="grid h-12 w-12 place-items-center rounded-xl bg-brand text-white">
               <Building2 size={26} aria-hidden="true" />
             </span>
-            <p className="text-2xl font-bold">Pagos Castillo</p>
+            <p className="text-2xl"><span className="font-semibold">Pagos </span><span className="font-display font-semibold">Castillo</span></p>
           </div>
           <h1 className="mt-5 text-3xl font-bold lg:mt-0">Ingresa tu PIN</h1>
           <p className="mt-1 text-center text-suave">Código personal de 4 dígitos</p>
 
           <div className={`mt-6 flex gap-4 ${error ? 'sacudir' : ''}`} role="img" aria-label={`${pin.length} de 4 dígitos ingresados`}>
             {[0, 1, 2, 3].map((i) => (
-              <span key={i} className={`h-5 w-5 rounded-full border-2 transition-colors ${error ? 'border-[#dc2626] bg-[#dc2626]' : i < pin.length ? 'border-brand bg-brand' : 'border-slate-300 bg-transparent'}`} />
+              <span key={i} className={`h-4 w-4 rounded-full border-2 transition-[background-color,border-color,transform] duration-150 ease-salida ${error ? 'border-[#c8372a] bg-[#c8372a]' : i < pin.length ? 'scale-110 border-brand bg-brand' : 'border-borde-fuerte bg-transparent'}`} />
             ))}
           </div>
 

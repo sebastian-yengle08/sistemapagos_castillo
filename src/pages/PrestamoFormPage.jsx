@@ -61,7 +61,7 @@ export default function PrestamoFormPage() {
   if (editando && !original) {
     return (
       <Vacio icono={Landmark} titulo="No encontramos este préstamo">
-        <Link to="/prestamos" replace className="mt-3 inline-flex min-h-12 items-center rounded-full bg-brand px-5 font-semibold text-white">
+        <Link to="/prestamos" replace className="mt-3 press inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-white hover:bg-brand-dark">
           Ver préstamos
         </Link>
       </Vacio>
@@ -113,10 +113,11 @@ export default function PrestamoFormPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link to={volverA} replace className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
+      <Link to={volverA} replace className="press -ml-2 mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-semibold text-suave hover:bg-tinta/5 hover:text-tinta">
         <ArrowLeft size={20} aria-hidden="true" /> Volver
       </Link>
-      <h1 className="text-2xl font-bold sm:text-3xl">{editando ? 'Editar préstamo' : 'Nuevo préstamo'}</h1>
+      <p className="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-suave">{editando ? 'Corrección' : 'Registro'}</p>
+      <h1 className="mt-1 text-4xl leading-none sm:text-5xl">{editando ? 'Editar préstamo' : 'Nuevo préstamo'}</h1>
       <p className="mt-1 text-suave">Escribe la cuota tal como la cobra el banco: el sistema no calcula intereses, solo suma las cuotas para obtener el monto total. La mora o interés se agrega al registrar cada pago.</p>
       {editando && (
         <p className={`mt-2 rounded-xl px-4 py-2 text-sm font-semibold ${hayPagos ? 'bg-pend-bg text-pend-tx' : 'bg-brand/10 text-brand'}`}>
@@ -157,7 +158,7 @@ export default function PrestamoFormPage() {
               }}
               disabled={editando}
               placeholder="Ej.: 12"
-              className={`${claseInput(errores.num)} disabled:cursor-not-allowed disabled:bg-slate-900/[.05] disabled:text-suave`}
+              className={`${claseInput(errores.num)} disabled:cursor-not-allowed disabled:bg-tinta/5 disabled:text-suave`}
             />
           </Campo>
           <Campo etiqueta="Monto de cada cuota" id="p-cuo" error={errores.cuota} ayuda={cuotaBloqueada ? 'Bloqueado: ya hay cuotas pagadas. Solo se puede cambiar si no hay ningún pago.' : 'Máximo 10 dígitos. Se aplica a las cuotas pendientes.'}>
@@ -171,7 +172,7 @@ export default function PrestamoFormPage() {
                 onChange={(e) => setCuota(soloMontoCuota(e.target.value))}
                 disabled={cuotaBloqueada}
                 placeholder="0.00"
-                className={`${claseInput(errores.cuota)} pl-11 disabled:cursor-not-allowed disabled:bg-slate-900/[.05] disabled:text-suave`}
+                className={`${claseInput(errores.cuota)} pl-11 disabled:cursor-not-allowed disabled:bg-tinta/5 disabled:text-suave`}
               />
             </div>
           </Campo>
@@ -195,7 +196,7 @@ export default function PrestamoFormPage() {
               value={primera}
               onChange={(e) => setPrimeraManual(e.target.value)}
               disabled={todasPagadas}
-              className={`${claseInput(errores.primera)} disabled:cursor-not-allowed disabled:bg-slate-900/[.05] disabled:text-suave`}
+              className={`${claseInput(errores.primera)} disabled:cursor-not-allowed disabled:bg-tinta/5 disabled:text-suave`}
             />
           </Campo>
         </div>
@@ -206,20 +207,20 @@ export default function PrestamoFormPage() {
             <p className="font-semibold">Monto total del préstamo</p>
             <p className="text-sm text-suave">{montoTotal > 0 ? `${plan.cuotas.length} cuotas` : 'Se calcula con el número de cuotas y el monto de cada cuota'}</p>
           </div>
-          <p className="text-2xl font-bold text-brand">{formatoSoles(montoTotal)}</p>
+          <p className="font-display text-3xl font-semibold text-brand">{formatoSoles(montoTotal)}</p>
         </div>
 
         {/* Vista previa de las cuotas */}
         <section aria-labelledby="vp">
-          <h2 id="vp" className="text-lg font-bold">
+          <h2 id="vp" className="font-display text-xl font-semibold">
             Vista previa de cuotas
           </h2>
           {plan.cuotas.length === 0 ? (
-            <p className="mt-2 rounded-xl bg-slate-900/[.04] p-4 text-suave">Llena el número de cuotas, el monto y la fecha de la primera cuota para ver aquí cómo quedarán.</p>
+            <p className="mt-2 rounded-xl bg-tinta/[.04] p-4 text-suave">Llena el número de cuotas, el monto y la fecha de la primera cuota para ver aquí cómo quedarán.</p>
           ) : (
             <Tarjeta className="mt-2 max-h-72 overflow-y-auto">
               <table className="w-full text-left">
-                <thead className="sticky top-0 bg-slate-100 text-sm text-suave">
+                <thead className="sticky top-0 bg-sup3 text-sm text-suave">
                   <tr>
                     <th className="px-4 py-2 font-semibold">Cuota</th>
                     <th className="px-4 py-2 font-semibold">Vence</th>

@@ -8,13 +8,14 @@ import { Vacio } from '../components/ui'
 import ReciboFila from '../components/ReciboFila'
 import { agruparAvisos } from '../utils/avisos'
 import { estadoVisible } from '../utils/estado'
+import { usePrimeraVez } from '../utils/movimiento'
 import { hoyISO, nombreMes, partes } from '../utils/fechas'
 
 const GRUPOS = [
-  { k: 'hoy', t: 'Vence hoy', punto: 'bg-[#f59e0b]', acento: 'border-l-[#f59e0b]', titulo: 'text-tinta' },
-  { k: 'tresDias', t: 'Vence en 3 días', punto: 'bg-brand', acento: 'border-l-brand', titulo: 'text-tinta' },
-  { k: 'vencidos', t: 'Vencidos', punto: 'bg-[#dc2626]', acento: 'border-l-[#dc2626]', titulo: 'text-venc-tx' },
-  { k: 'mes', t: 'Pendientes del mes', punto: 'bg-zinc-500', acento: 'border-l-zinc-500', titulo: 'text-tinta' },
+  { k: 'hoy', t: 'Vence hoy', punto: 'bg-[#d9921c]', titulo: 'text-tinta' },
+  { k: 'tresDias', t: 'Vence en 3 días', punto: 'bg-brand', titulo: 'text-tinta' },
+  { k: 'vencidos', t: 'Vencidos', punto: 'bg-[#c8372a]', titulo: 'text-venc-tx' },
+  { k: 'mes', t: 'Pendientes del mes', punto: 'bg-terc', titulo: 'text-tinta' },
 ]
 
 // Filtro → estado que se busca y textos de "no hay". Los pagados no se muestran: solo van en el reporte mensual.
@@ -38,8 +39,20 @@ function agruparPorMes(lista) {
   return grupos
 }
 
+/** Cabecera de una sección: nombre y cantidad. */
+function Encabezado({ id, children, cantidad, punto, clase = 'text-tinta' }) {
+  return (
+    <h2 id={id} className={`mb-2.5 flex items-center gap-2.5 font-display text-xl font-semibold ${clase}`}>
+      {punto && <span className={`h-2.5 w-2.5 rounded-full ${punto}`} aria-hidden="true" />}
+      {children}
+      <span className="rounded-md bg-tinta/5 px-1.5 py-0.5 font-sans text-[0.72rem] font-bold text-suave">{cantidad}</span>
+    </h2>
+  )
+}
+
 export default function AvisosPage() {
   const { recibos } = useDatos()
+  const primeraVez = usePrimeraVez()
   const hoy = hoyISO()
   const [filtro, setFiltro] = useState('Todos') // Todos | Pendiente | Vencido
   const g = agruparAvisos(recibos, hoy)
@@ -48,18 +61,23 @@ export default function AvisosPage() {
   const meses = useMemo(() => (f ? agruparPorMes(recibos.filter((r) => estadoVisible(r, hoy) === f.estado)) : []), [recibos, hoy, f])
   const cantidad = meses.reduce((n, m) => n + m.recibos.length, 0)
 
+  // Posición global de cada fila para el escalonado de entrada (solo la primera vez que se ve la pantalla)
+  let contador = 0
+  const indice = () => (primeraVez ? contador++ : undefined)
+
   return (
     <div className="mx-auto max-w-3xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold sm:text-3xl">Avisos</h1>
-          <p className="mt-1 text-suave">{f ? 'Todos los recibos del sistema, separados por mes.' : 'Recibos que necesitan tu atención.'}</p>
+          <p className="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-suave">Avisos</p>
+          <h1 className="mt-1 text-4xl leading-none sm:text-5xl">{f ? (filtro === 'Vencido' ? 'Vencidos' : 'Pendientes') : 'Lo que necesita atención'}</h1>
+          <p className="mt-2 text-suave">{f ? 'Todos los recibos del sistema, separados por mes.' : 'Recibos que vencen hoy, pronto o que ya vencieron.'}</p>
         </div>
         <select
           value={filtro}
           onChange={(e) => setFiltro(e.target.value)}
           aria-label="Filtrar avisos por estado"
-          className="h-11 rounded-xl border border-borde bg-sup px-3 text-sm font-semibold text-tinta outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/25"
+          className="h-11 rounded-xl border border-borde-fuerte bg-sup px-3 text-sm font-semibold text-tinta outline-none transition-[border-color,box-shadow] duration-150 focus:border-brand focus:ring-4 focus:ring-brand/15"
         >
           <option value="Todos">Todos</option>
           <option value="Pendiente">Pendientes</option>
@@ -73,16 +91,15 @@ export default function AvisosPage() {
             <Vacio icono={f.icono} titulo={f.vacio} texto={f.texto} />
           </div>
         ) : (
-          <div className="mt-6 flex flex-col gap-7">
+          <div className="mt-7 flex flex-col gap-8">
             {meses.map((m) => (
               <section key={m.clave} aria-labelledby={`m-${m.clave}`}>
-                <h2 id={`m-${m.clave}`} className="mb-2 flex items-center gap-2 text-lg font-bold">
+                <Encabezado id={`m-${m.clave}`} cantidad={m.recibos.length}>
                   {m.titulo}
-                  <span className="rounded-full bg-slate-900/[.05] px-2 text-sm font-semibold text-suave">{m.recibos.length}</span>
-                </h2>
+                </Encabezado>
                 <div className="flex flex-col gap-2">
                   {m.recibos.map((r) => (
-                    <ReciboFila key={r.id} recibo={r} hoy={hoy} />
+                    <ReciboFila key={r.id} recibo={r} hoy={hoy} indice={indice()} />
                   ))}
                 </div>
               </section>
@@ -94,17 +111,15 @@ export default function AvisosPage() {
           <Vacio icono={PartyPopper} titulo="Estás al día" texto="No hay avisos" />
         </div>
       ) : (
-        <div className="mt-6 flex flex-col gap-7">
-          {GRUPOS.filter(({ k }) => g[k].length > 0).map(({ k, t, punto, acento, titulo }) => (
+        <div className="mt-7 flex flex-col gap-8">
+          {GRUPOS.filter(({ k }) => g[k].length > 0).map(({ k, t, punto, titulo }) => (
             <section key={k} aria-labelledby={`g-${k}`}>
-              <h2 id={`g-${k}`} className={`mb-2 flex items-center gap-2 text-lg font-bold ${titulo}`}>
-                <span className={`h-3 w-3 rounded-full ${punto}`} aria-hidden="true" />
+              <Encabezado id={`g-${k}`} cantidad={g[k].length} punto={punto} clase={titulo}>
                 {t}
-                <span className="rounded-full bg-slate-900/[.05] px-2 text-sm font-semibold text-suave">{g[k].length}</span>
-              </h2>
+              </Encabezado>
               <div className="flex flex-col gap-2">
                 {g[k].map((r) => (
-                  <ReciboFila key={r.id} recibo={r} hoy={hoy} acento={acento} />
+                  <ReciboFila key={r.id} recibo={r} hoy={hoy} indice={indice()} />
                 ))}
               </div>
             </section>

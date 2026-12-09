@@ -13,7 +13,7 @@ const ICONOS = {
   pago: [Wallet, 'bg-pag-bg text-pag-tx'],
   prestamo: [Landmark, 'bg-brand/10 text-brand'],
   'corregir-pago': [Pencil, 'bg-pend-bg text-pend-tx'],
-  otro: [History, 'bg-slate-900/[.05] text-suave'],
+  otro: [History, 'bg-tinta/5 text-suave'],
 }
 
 function tituloDia(fecha, hoy) {
@@ -40,8 +40,9 @@ export default function HistorialPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-2xl font-bold sm:text-3xl">Historial</h1>
-      <p className="mt-1 text-suave">Todo lo que se hizo en el sistema, de lo más reciente a lo más antiguo.</p>
+      <p className="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-suave">Registro</p>
+      <h1 className="mt-1 text-4xl leading-none sm:text-5xl">Historial</h1>
+      <p className="mt-2 text-suave">Todo lo que se hizo en el sistema, de lo más reciente a lo más antiguo.</p>
 
       <div className="mt-5">
         <ReporteMensual />
@@ -55,20 +56,20 @@ export default function HistorialPage() {
         <div className="mt-6 flex flex-col gap-6">
           {grupos.map(([fecha, lista]) => (
             <section key={fecha} aria-label={tituloDia(fecha, hoy)}>
-              <h2 className="mb-2 text-lg font-bold">{tituloDia(fecha, hoy)}</h2>
+              <h2 className="mb-2.5 font-display text-xl font-semibold">{tituloDia(fecha, hoy)}</h2>
               <Tarjeta className="divide-y divide-borde">
                 {lista.map((e) => {
                   const [Icono, clase] = ICONOS[e.accion] ?? ICONOS.otro
                   return (
                     <div key={e.id} className="flex items-center gap-3 p-3 sm:p-4">
-                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${clase}`}>
+                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${clase}`}>
                         <Icono size={20} aria-hidden="true" />
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold">{e.texto}</p>
                         <p className="text-sm text-suave">{horaLima(e.ts)}</p>
                       </div>
-                      <span className={`rounded-full px-3 py-0.5 text-sm font-semibold ${e.perfil === 'Gerente' ? 'bg-brand text-white' : 'bg-slate-900/[.05] text-tinta'}`}>{e.perfil}</span>
+                      <span className={`rounded-md px-2 py-0.5 text-[0.68rem] font-bold uppercase tracking-[0.08em] ${e.perfil === 'Gerente' ? 'bg-brand text-white' : 'border border-borde-fuerte bg-sup text-suave'}`}>{e.perfil}</span>
                     </div>
                   )
                 })}

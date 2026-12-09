@@ -1,34 +1,35 @@
-// Piezas visuales básicas reutilizables: botones, chips, insignias, ventanas, etc.
-import { useEffect } from 'react'
+// Piezas visuales básicas reutilizables: botones, chips, sellos de estado, ventanas, etc.
+import { useEffect, useState } from 'react'
 import { Check, AlertCircle, X } from 'lucide-react'
 
-/** Botón. variante: primario | secundario | peligro. Mínimo 48 px de alto. */
+/** Botón. variante: primario | secundario | peligro | fantasma. Mínimo 48 px de alto en celular, 44 en escritorio. */
 export function Boton({ variante = 'secundario', className = '', grande, children, ...props }) {
-  const base = 'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-all min-h-12 px-5 active:scale-[0.98] '
+  const base = 'press inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-[0.95rem] font-semibold sm:min-h-11 '
   const v = {
-    primario: 'bg-brand text-white shadow-sm hover:brightness-110',
-    secundario: 'bg-slate-900/[.05] text-tinta border border-borde hover:bg-slate-900/10',
+    primario: 'bg-brand text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(7,50,47,.3)] hover:bg-brand-dark',
+    secundario: 'border border-borde-fuerte bg-sup text-tinta hover:bg-sup3',
     peligro: 'bg-venc-tx text-white hover:brightness-110',
+    fantasma: 'text-suave hover:bg-tinta/5 hover:text-tinta',
   }[variante]
   return (
-    <button type="button" className={`${base}${v} ${grande ? 'min-h-14 text-lg w-full' : ''} ${className}`} {...props}>
+    <button type="button" className={`${base}${v} ${grande ? 'min-h-14 w-full text-base sm:min-h-14' : ''} ${className}`} {...props}>
       {children}
     </button>
   )
 }
 
 const ESTILOS_ESTADO = {
-  Pendiente: { cls: 'bg-pend-bg text-pend-tx border-pend-bd', dot: 'bg-[#f59e0b]' },
-  Pagado: { cls: 'bg-pag-bg text-pag-tx border-pag-bd', dot: 'bg-[#16a34a]' },
-  Vencido: { cls: 'bg-venc-bg text-venc-tx border-venc-bd', dot: 'bg-[#dc2626]' },
+  Pendiente: { cls: 'bg-pend-bg text-pend-tx border-pend-bd', dot: 'bg-[#d9921c]' },
+  Pagado: { cls: 'bg-pag-bg text-pag-tx border-pag-bd', dot: 'bg-[#2f8a4f]' },
+  Vencido: { cls: 'bg-venc-bg text-venc-tx border-venc-bd', dot: 'bg-[#c8372a]' },
 }
 
-/** Insignia de estado: color + punto + palabra. */
+/** Sello de estado: color + punto + palabra en mayúsculas pequeñas. */
 export function Insignia({ estado }) {
   const s = ESTILOS_ESTADO[estado]
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-sm font-semibold ${s.cls}`}>
-      <span className={`h-2 w-2 rounded-full ${s.dot}`} aria-hidden="true" />
+    <span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[0.7rem] font-bold uppercase tracking-[0.07em] ${s.cls}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} aria-hidden="true" />
       {estado}
     </span>
   )
@@ -42,8 +43,8 @@ export function Chip({ activo, onClick, children, nota }) {
       role="radio"
       aria-checked={!!activo}
       onClick={onClick}
-      className={`inline-flex min-h-12 items-center gap-1.5 rounded-full px-4 text-base transition-colors ${
-        activo ? 'border-[1.5px] border-brand bg-brand/15 font-bold text-brand' : 'border border-borde bg-slate-900/[.04] text-tinta hover:bg-slate-900/10'
+      className={`press inline-flex min-h-12 items-center gap-1.5 rounded-xl px-4 text-base sm:min-h-11 ${
+        activo ? 'border border-brand bg-brand/10 font-semibold text-brand ring-1 ring-brand' : 'border border-borde-fuerte bg-sup text-tinta hover:bg-sup3'
       }`}
     >
       {activo && <Check size={18} aria-hidden="true" />}
@@ -59,14 +60,14 @@ export function Chip({ activo, onClick, children, nota }) {
 export function Campo({ etiqueta, id, error, ayuda, children }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-base font-semibold">
+      <label htmlFor={id} className="mb-1.5 block text-[0.9rem] font-semibold text-tinta">
         {etiqueta}
       </label>
       {children}
-      {ayuda && !error && <p className="mt-1 text-sm text-suave">{ayuda}</p>}
+      {ayuda && !error && <p className="mt-1.5 text-sm text-suave">{ayuda}</p>}
       {error && (
-        <p role="alert" className="mt-1 flex items-center gap-1 text-sm font-semibold text-venc-tx">
-          <AlertCircle size={16} aria-hidden="true" /> {error}
+        <p role="alert" className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-venc-tx">
+          <AlertCircle size={16} aria-hidden="true" className="shrink-0" /> {error}
         </p>
       )}
     </div>
@@ -74,24 +75,58 @@ export function Campo({ etiqueta, id, error, ayuda, children }) {
 }
 
 export const claseInput = (error) =>
-  `h-12 w-full rounded-xl border bg-sup px-4 text-base text-tinta outline-none transition placeholder:text-terc focus:border-brand focus:ring-4 focus:ring-brand/25 ${
-    error ? 'border-venc-tx' : 'border-slate-300'
+  `h-12 w-full rounded-xl border bg-sup px-4 text-base text-tinta outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-terc focus:border-brand focus:ring-4 focus:ring-brand/15 ${
+    error ? 'border-venc-tx' : 'border-borde-fuerte'
   }`
 
-/** Ventana: centrada en escritorio, hoja inferior en celular. */
+/**
+ * Ventana: hoja inferior en celular, centrada en escritorio. Entra con una animación y sale con otra más
+ * corta (la salida es la respuesta del sistema: tiene que ser ágil).
+ */
 export function Ventana({ abierta, onCerrar, titulo, children, ancho = 'max-w-lg' }) {
+  const [montada, setMontada] = useState(abierta)
+  const [saliendo, setSaliendo] = useState(false)
+
   useEffect(() => {
-    if (!abierta) return
+    if (abierta) {
+      setMontada(true)
+      setSaliendo(false)
+      return undefined
+    }
+    if (!montada) return undefined
+    setSaliendo(true)
+    const t = setTimeout(() => {
+      setMontada(false)
+      setSaliendo(false)
+    }, 160)
+    return () => clearTimeout(t)
+  }, [abierta]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!abierta) return undefined
     const alTecla = (e) => e.key === 'Escape' && onCerrar?.()
     window.addEventListener('keydown', alTecla)
     return () => window.removeEventListener('keydown', alTecla)
   }, [abierta, onCerrar])
-  if (!abierta) return null
+
+  if (!montada && !abierta) return null
+  const marca = saliendo ? { 'data-saliendo': '' } : {}
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/45 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onCerrar?.()}>
-      <div role="dialog" aria-modal="true" aria-label={titulo} className={`subir max-h-[92vh] w-full ${ancho} overflow-y-auto rounded-t-[28px] border border-slate-300 bg-sup2 p-5 shadow-[0_24px_64px_-12px_rgba(15,23,42,.35)] sm:rounded-[28px] sm:p-6`}>
+    <div
+      className="velo fixed inset-0 z-50 flex items-end justify-center bg-tinta/45 sm:items-center sm:p-4"
+      onMouseDown={(e) => e.target === e.currentTarget && onCerrar?.()}
+      {...marca}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={titulo}
+        className={`hoja max-h-[92vh] w-full ${ancho} overflow-y-auto rounded-t-3xl border border-borde bg-sup2 p-5 shadow-[0_24px_60px_-16px_rgba(28,27,24,.4)] sm:rounded-3xl sm:p-6`}
+        {...marca}
+      >
+        <span className="mx-auto -mt-1 mb-3 block h-1 w-10 rounded-full bg-borde-fuerte sm:hidden" aria-hidden="true" />
         {onCerrar && (
-          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="float-right -mr-1 -mt-1 rounded-full p-2 text-suave hover:bg-slate-900/10">
+          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="press float-right -mr-1 -mt-1 rounded-full p-2 text-suave hover:bg-tinta/5 hover:text-tinta">
             <X size={22} />
           </button>
         )}
@@ -104,13 +139,13 @@ export function Ventana({ abierta, onCerrar, titulo, children, ancho = 'max-w-lg
 /** Estado vacío amable. */
 export function Vacio({ icono: Icono, titulo, texto, children }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-slate-900/[.03] px-6 py-10 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-2xl border border-borde bg-sup/60 px-6 py-10 text-center">
       {Icono && (
-        <span className="mb-1 grid h-14 w-14 place-items-center rounded-full bg-brand/10 text-brand">
-          <Icono size={28} aria-hidden="true" />
+        <span className="mb-1 grid h-14 w-14 place-items-center rounded-2xl bg-brand/10 text-brand">
+          <Icono size={26} aria-hidden="true" />
         </span>
       )}
-      <p className="text-lg font-bold">{titulo}</p>
+      <p className="font-display text-xl font-semibold">{titulo}</p>
       {texto && <p className="max-w-xs text-suave">{texto}</p>}
       {children}
     </div>
@@ -119,7 +154,7 @@ export function Vacio({ icono: Icono, titulo, texto, children }) {
 
 export function Tarjeta({ className = '', children, ...p }) {
   return (
-    <div className={`rounded-2xl border border-borde bg-sup shadow-[0_1px_3px_rgba(15,23,42,.06),0_1px_2px_rgba(15,23,42,.04)] ${className}`} {...p}>
+    <div className={`rounded-2xl border border-borde bg-sup shadow-[0_1px_0_rgba(28,27,24,.03),0_2px_8px_-3px_rgba(28,27,24,.07)] ${className}`} {...p}>
       {children}
     </div>
   )

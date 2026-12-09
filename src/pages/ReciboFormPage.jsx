@@ -74,9 +74,9 @@ export default function ReciboFormPage() {
   if (bloqueo) {
     return (
       <Tarjeta className="mx-auto max-w-lg p-6 text-center">
-        <p className="text-lg font-bold">{bloqueo[0]}</p>
+        <p className="font-display text-xl font-semibold">{bloqueo[0]}</p>
         <p className="mt-1 text-suave">{bloqueo[1]}</p>
-        <Link to={enVivo ? `/recibos/${id}` : '/'} replace state={{ origen }} className="mt-4 inline-flex min-h-12 items-center rounded-full bg-brand px-5 font-semibold text-white">
+        <Link to={enVivo ? `/recibos/${id}` : '/'} replace state={{ origen }} className="mt-4 press inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-white hover:bg-brand-dark">
           Volver
         </Link>
       </Tarjeta>
@@ -156,10 +156,11 @@ export default function ReciboFormPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link to={editando ? `/recibos/${id}` : '/'} replace state={{ origen }} className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
+      <Link to={editando ? `/recibos/${id}` : '/'} replace state={{ origen }} className="press -ml-2 mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-semibold text-suave hover:bg-tinta/5 hover:text-tinta">
         <ArrowLeft size={20} aria-hidden="true" /> Volver
       </Link>
-      <h1 className="text-2xl font-bold sm:text-3xl">{editando ? 'Editar recibo' : 'Nuevo recibo'}</h1>
+      <p className="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-suave">{editando ? 'Corrección' : 'Registro'}</p>
+      <h1 className="mt-1 text-4xl leading-none sm:text-5xl">{editando ? 'Editar recibo' : 'Nuevo recibo'}</h1>
 
       <form
         noValidate
@@ -257,13 +258,13 @@ export default function ReciboFormPage() {
         {duplicado && (
           <>
             <div className="flex items-center gap-3">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-pend-bg text-pend-tx">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-pend-bg text-pend-tx">
                 <AlertTriangle size={26} aria-hidden="true" />
               </span>
-              <h2 className="text-xl font-bold">Este código ya está registrado</h2>
+              <h2 className="font-display text-2xl font-semibold">Este código ya está registrado</h2>
             </div>
             <p className="mt-3 text-suave">Ya existe un recibo con el mismo código:</p>
-            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl bg-slate-900/[.04] p-4">
+            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl bg-tinta/[.04] p-4">
               <dt className="text-suave">{duplicado.tipo === 'Proveedor' ? 'Razón Social / RUC' : duplicado.tipo === 'Impuesto' ? 'Entidad' : 'Empresa'}</dt>
               <dd className="font-semibold">{duplicado.empresa}</dd>
               <dt className="text-suave">Código</dt>
@@ -285,10 +286,10 @@ export default function ReciboFormPage() {
       {/* Advertencia: fecha pasada */}
       <Ventana abierta={avisos.length > 0} onCerrar={() => setAvisos([])} titulo="Revisa estos datos">
         <div className="flex items-center gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-pend-bg text-pend-tx">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-pend-bg text-pend-tx">
             <AlertTriangle size={26} aria-hidden="true" />
           </span>
-          <h2 className="text-xl font-bold">Revisa estos datos</h2>
+          <h2 className="font-display text-2xl font-semibold">Revisa estos datos</h2>
         </div>
         <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-suave">
           {avisos.map((a) => (

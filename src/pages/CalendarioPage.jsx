@@ -5,33 +5,40 @@ import { Plus } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { ChevronLeft, ChevronRight, CalendarOff, Clock, CheckCircle2, AlertCircle, X } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
-import { Boton, Tarjeta, Vacio, Ventana } from '../components/ui'
+import { Boton, Insignia, Tarjeta, Vacio, Ventana } from '../components/ui'
 import ReciboFila from '../components/ReciboFila'
 import { estadoVisible } from '../utils/estado'
+import { usePrimeraVez } from '../utils/movimiento'
 import { armar, diaSemanaLunes, diasDelMes, fechaLarga, hoyISO, nombreDia, nombreMes, partes, FECHA_MINIMA, fechaMaxima, fechaMaximaRecibo } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 
 const SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 // El calendario solo muestra deudas por pagar: las ya pagadas no se ven (salvo en el reporte mensual).
-const ETIQUETA = {
-  Pendiente: 'bg-pend-bg text-pend-tx border-pend-bd',
-  Vencido: 'bg-venc-bg text-venc-tx border-venc-bd',
-}
-const PUNTO = { Pendiente: 'bg-[#f59e0b]', Vencido: 'bg-[#dc2626]' }
+const MARCA = { Pendiente: 'border-l-[#d9921c]', Vencido: 'border-l-[#c8372a]' }
+const PUNTO = { Pendiente: 'bg-[#d9921c]', Vencido: 'bg-[#c8372a]' }
 
 // El calendario navega desde enero de 2026 hasta 24 años después de hoy.
 const LIMITE_MIN = partes(FECHA_MINIMA)
 const TOTAL_MIN = LIMITE_MIN.a * 12 + (LIMITE_MIN.m - 1)
 
-function Contador({ titulo, valor, Icono, clase }) {
+/** Contador del resumen: una cifra grande en la serif de la marca y una franja del color del estado. */
+function Contador({ titulo, valor, barra, texto }) {
   return (
-    <div className={`flex items-center gap-3 rounded-2xl border p-3 sm:p-4 ${clase}`}>
-      <Icono size={26} className="hidden shrink-0 sm:block" aria-hidden="true" />
-      <div>
-        <p className="text-2xl font-bold leading-none sm:text-3xl">{valor}</p>
-        <p className="mt-1 text-sm font-semibold sm:text-base">{titulo}</p>
-      </div>
+    <div className="relative overflow-hidden rounded-2xl border border-borde bg-sup px-5 py-3.5 shadow-[0_1px_0_rgba(28,27,24,.03),0_2px_8px_-3px_rgba(28,27,24,.07)] sm:py-4">
+      <span className={`absolute inset-y-0 left-0 w-1.5 ${barra}`} aria-hidden="true" />
+      <p className="font-display text-4xl font-semibold leading-none sm:text-5xl">{valor}</p>
+      <p className={`mt-2 text-[0.72rem] font-bold uppercase tracking-[0.1em] ${texto}`}>{titulo}</p>
     </div>
+  )
+}
+
+/** Título pequeño de una sección de la lista, con su cantidad. */
+function Subtitulo({ children, cantidad, alerta }) {
+  return (
+    <h3 className={`mb-2 flex items-center gap-2 text-[0.72rem] font-bold uppercase tracking-[0.1em] ${alerta ? 'text-venc-tx' : 'text-suave'}`}>
+      {children}
+      <span className="rounded-md bg-tinta/5 px-1.5 py-0.5 text-[0.7rem] text-suave">{cantidad}</span>
+    </h3>
   )
 }
 
@@ -39,6 +46,7 @@ export default function CalendarioPage() {
   const { recibos } = useDatos()
   const { perfil } = useAuth()
   const { state } = useLocation()
+  const primeraVez = usePrimeraVez()
   const hoy = hoyISO()
   const fechaMaxRecibo = fechaMaximaRecibo() // los recibos nuevos no pueden vencer después de hoy + 40 días
   const h = partes(hoy)
@@ -106,22 +114,25 @@ export default function CalendarioPage() {
 
   // Resumen del día elegido y botón para agregar un recibo ese día (solo asistente)
   const resumenDia = dia && (
-    <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-borde bg-slate-900/[.04] px-4 py-3">
+    <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-borde bg-sup3 px-4 py-3">
       <span className="flex items-center gap-2 text-sm font-semibold">
         <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" /> {recibosDia.length} {recibosDia.length === 1 ? 'deuda por pagar' : 'deudas por pagar'}
       </span>
       <span className="text-sm text-suave">
-        Por pagar: <b className="text-base text-tinta">{formatoSoles(totalDia)}</b>
+        Por pagar: <b className="text-base font-semibold text-tinta">{formatoSoles(totalDia)}</b>
       </span>
     </div>
   )
   const agregarDia = dia && dia >= hoy && dia <= fechaMaxRecibo && perfil === 'asistente' && (
-    <Link to={`/recibos/nuevo?fecha=${dia}`} className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand font-semibold text-white shadow-sm hover:brightness-110">
+    <Link
+      to={`/recibos/nuevo?fecha=${dia}`}
+      className="press mt-3 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(7,50,47,.3)] hover:bg-brand-dark"
+    >
       <Plus size={20} aria-hidden="true" /> Agregar recibo a este día
     </Link>
   )
   const avisoFecha = dia && dia > fechaMaxRecibo && perfil === 'asistente' && (
-    <p className="mt-3 rounded-xl border border-dashed border-slate-300 bg-slate-900/[.03] px-4 py-3 text-center text-sm text-suave">
+    <p className="mt-3 rounded-xl border border-dashed border-borde-fuerte bg-tinta/[.03] px-4 py-3 text-center text-sm text-suave">
       Solo puedes registrar recibos con fecha hasta el {fechaLarga(fechaMaxRecibo)}.
     </p>
   )
@@ -130,17 +141,17 @@ export default function CalendarioPage() {
     <Tarjeta className="p-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-lg font-bold">{fechaLarga(dia)}</p>
-          <p className="text-sm capitalize text-suave">{nombreDia(dia)}</p>
+          <p className="font-display text-2xl font-semibold leading-tight">{fechaLarga(dia)}</p>
+          <p className="mt-0.5 text-[0.72rem] font-bold uppercase tracking-[0.1em] text-suave">{nombreDia(dia)}</p>
         </div>
-        <button type="button" onClick={() => setDia(null)} aria-label="Cerrar" className="hidden rounded-full p-2 text-suave hover:bg-slate-900/10 xl:block">
+        <button type="button" onClick={() => setDia(null)} aria-label="Cerrar" className="press hidden rounded-full p-2 text-suave hover:bg-tinta/5 hover:text-tinta xl:block">
           <X size={20} />
         </button>
       </div>
       {resumenDia}
       <div className="mt-3 flex flex-col gap-2">
         {recibosDia.length === 0 ? (
-          <p className="rounded-xl bg-slate-900/[.04] p-4 text-center text-suave">No hay deudas por pagar este día.</p>
+          <p className="rounded-xl bg-tinta/[.04] p-4 text-center text-suave">No hay deudas por pagar este día.</p>
         ) : (
           recibosDia.map((r) => <ReciboDia key={r.id} r={r} hoy={hoy} />)
         )}
@@ -150,39 +161,48 @@ export default function CalendarioPage() {
     </Tarjeta>
   )
 
+  // Índice global de cada fila para el escalonado de entrada (solo la primera vez)
+  const indiceDe = (i) => (primeraVez ? i : undefined)
+
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0">
         {state?.aviso && (
-          <p role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-pag-bd bg-pag-bg px-4 py-3 font-semibold text-pag-tx">
+          <p role="status" className="entra mb-4 flex items-center gap-2 rounded-xl border border-pag-bd bg-pag-bg px-4 py-3 font-semibold text-pag-tx">
             <CheckCircle2 size={20} aria-hidden="true" /> {state.aviso}
           </p>
         )}
         {/* Navegación de mes */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center rounded-xl border border-borde bg-sup">
-            <button type="button" onClick={() => movimiento(-1)} disabled={totalVista <= TOTAL_MIN} aria-label="Mes anterior" className="grid h-12 w-12 place-items-center rounded-l-xl hover:bg-slate-900/5 disabled:cursor-not-allowed disabled:opacity-40">
-              <ChevronLeft size={22} />
-            </button>
-            <h1 className="min-w-36 text-center text-xl font-bold text-tinta sm:min-w-44 sm:text-2xl">
-              {nombreMes(vista.m)} {vista.a}
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-suave">Calendario</p>
+            <h1 className="mt-1 text-[1.9rem] leading-none sm:text-5xl">
+              {nombreMes(vista.m)} <span className="font-normal text-suave">{vista.a}</span>
             </h1>
-            <button type="button" onClick={() => movimiento(1)} disabled={totalVista >= TOTAL_MAX} aria-label="Mes siguiente" className="grid h-12 w-12 place-items-center rounded-r-xl hover:bg-slate-900/5 disabled:cursor-not-allowed disabled:opacity-40">
-              <ChevronRight size={22} />
-            </button>
           </div>
-          <Boton onClick={irHoy}>Hoy</Boton>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center overflow-hidden rounded-xl border border-borde-fuerte bg-sup">
+              <button type="button" onClick={() => movimiento(-1)} disabled={totalVista <= TOTAL_MIN} aria-label="Mes anterior" className="press grid h-11 w-11 place-items-center hover:bg-sup3 disabled:cursor-not-allowed disabled:opacity-40">
+                <ChevronLeft size={20} />
+              </button>
+              <span className="h-5 w-px bg-borde" aria-hidden="true" />
+              <button type="button" onClick={() => movimiento(1)} disabled={totalVista >= TOTAL_MAX} aria-label="Mes siguiente" className="press grid h-11 w-11 place-items-center hover:bg-sup3 disabled:cursor-not-allowed disabled:opacity-40">
+                <ChevronRight size={20} />
+              </button>
+            </div>
+            <Boton onClick={irHoy}>Hoy</Boton>
+          </div>
         </div>
 
         {/* Contadores: solo cantidades de las deudas por pagar (del mes visto y de meses anteriores) */}
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-4" aria-label="Resumen de deudas por pagar">
-          <Contador titulo="Pendientes" valor={conteo.Pendiente} Icono={Clock} clase="border-pend-bd bg-pend-bg/60 text-pend-tx" />
-          <Contador titulo="Vencidos" valor={conteo.Vencido} Icono={AlertCircle} clase="border-venc-bd bg-venc-bg/60 text-venc-tx" />
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4" aria-label="Resumen de deudas por pagar">
+          <Contador titulo="Pendientes" valor={conteo.Pendiente} barra="bg-[#d9921c]" texto="text-pend-tx" />
+          <Contador titulo="Vencidos" valor={conteo.Vencido} barra="bg-[#c8372a]" texto="text-venc-tx" />
         </div>
 
         {/* Cuadrícula del mes */}
-        <Tarjeta className="mt-4 overflow-hidden">
-          <div className="grid grid-cols-7 border-b border-borde bg-slate-900/[.03] text-center text-sm font-bold text-suave">
+        <Tarjeta className="mt-5 overflow-hidden">
+          <div className="grid grid-cols-7 border-b border-borde bg-sup3/70 text-center text-[0.7rem] font-bold uppercase tracking-[0.1em] text-suave">
             {SEMANA.map((d) => (
               <div key={d} className="py-2.5">
                 {d}
@@ -191,7 +211,7 @@ export default function CalendarioPage() {
           </div>
           <div className="grid grid-cols-7">
             {celdas.map((f, i) => {
-              if (!f) return <div key={`v${i}`} className="min-h-14 bg-transparent sm:min-h-28 sm:border-b sm:border-r sm:border-borde sm:bg-slate-900/[.03]" />
+              if (!f) return <div key={`v${i}`} className="min-h-14 bg-transparent sm:min-h-28 sm:border-b sm:border-r sm:border-borde sm:bg-tinta/[.03]" />
               const lista = porFecha[f] ?? []
               const esHoy = f === hoy
               const elegido = f === dia
@@ -201,10 +221,10 @@ export default function CalendarioPage() {
                   key={f}
                   type="button"
                   onClick={() => setDia(f)}
-                  aria-label={`${fechaLarga(f)}: ${lista.length} recibos`}
-                  className={`flex min-h-14 flex-col items-center gap-1 rounded-2xl p-1 text-left transition-colors hover:bg-slate-900/5 sm:min-h-28 sm:items-stretch sm:rounded-none sm:border-b sm:border-r sm:border-borde sm:p-1.5 ${elegido ? 'bg-brand/10 ring-2 ring-inset ring-brand' : ''}`}
+                  aria-label={`${fechaLarga(f)}: ${lista.length} ${lista.length === 1 ? 'deuda por pagar' : 'deudas por pagar'}`}
+                  className={`press flex min-h-14 flex-col items-center gap-1 rounded-2xl p-1 text-left hover:bg-sup3 sm:min-h-28 sm:items-stretch sm:rounded-none sm:border-b sm:border-r sm:border-borde sm:p-1.5 ${elegido ? 'bg-brand/[.07] ring-1 ring-inset ring-brand' : ''}`}
                 >
-                  <span className={`grid h-7 w-7 place-items-center self-center rounded-full sm:self-start text-sm font-bold ${esHoy ? 'bg-brand text-white' : ''}`}>{n}</span>
+                  <span className={`grid h-7 w-7 place-items-center self-center rounded-full text-[0.85rem] font-semibold sm:self-start ${esHoy ? 'bg-brand text-white' : 'text-tinta'}`}>{n}</span>
                   {/* Celular: puntos de color; escritorio: etiquetas con la empresa */}
                   <span className="flex flex-wrap justify-center gap-1 sm:hidden">
                     {lista.slice(0, 4).map((r) => (
@@ -213,11 +233,11 @@ export default function CalendarioPage() {
                   </span>
                   <span className="hidden flex-col gap-1 sm:flex">
                     {lista.slice(0, 2).map((r) => (
-                      <span key={r.id} className={`truncate rounded-md border px-1.5 text-xs font-semibold leading-5 ${ETIQUETA[estadoVisible(r, hoy)]}`}>
+                      <span key={r.id} className={`truncate rounded-[5px] border-l-[3px] bg-sup3 px-1.5 text-[0.72rem] font-medium leading-5 text-tinta ${MARCA[estadoVisible(r, hoy)]}`}>
                         {r.empresa}
                       </span>
                     ))}
-                    {lista.length > 2 && <span className="px-1 text-xs font-semibold text-suave">+{lista.length - 2} más</span>}
+                    {lista.length > 2 && <span className="px-1 text-[0.72rem] font-semibold text-suave">+{lista.length - 2} más</span>}
                   </span>
                 </button>
               )
@@ -232,25 +252,25 @@ export default function CalendarioPage() {
           </div>
         </Tarjeta>
         {visibles.length === 0 && (
-          <div className="mt-4">
+          <div className="mt-5">
             <Vacio icono={CalendarOff} titulo="No hay deudas por pagar" texto="No hay deudas sin pagar en este mes ni de meses anteriores. Las ya pagadas se ven en el reporte mensual." />
           </div>
         )}
       </div>
 
       {/* Columna derecha: día elegido (escritorio) + deudas por pagar (de meses anteriores y de este mes) */}
-      <aside className="flex flex-col gap-4">
+      <aside className="flex flex-col gap-5">
         <div className="hidden xl:block">{panelDia}</div>
         <section aria-labelledby="pagos-mes">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h2 id="pagos-mes" className="text-xl font-bold">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="pagos-mes" className="font-display text-2xl font-semibold">
               Deudas por pagar
             </h2>
             <select
               value={filtro}
               onChange={(e) => setFiltro(e.target.value)}
               aria-label="Filtrar deudas por estado"
-              className="h-11 rounded-xl border border-borde bg-sup px-3 text-sm font-semibold text-tinta outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/25"
+              className="h-11 rounded-xl border border-borde-fuerte bg-sup px-3 text-sm font-semibold text-tinta outline-none transition-[border-color,box-shadow] duration-150 focus:border-brand focus:ring-4 focus:ring-brand/15"
             >
               <option value="Todos">Todos</option>
               <option value="Pendiente">Pendientes</option>
@@ -264,27 +284,25 @@ export default function CalendarioPage() {
               texto={filtro === 'Pendiente' ? 'No quedan deudas por pagar con fecha por venir.' : filtro === 'Vencido' ? 'No hay deudas sin pagar con la fecha límite vencida.' : 'No hay deudas sin pagar en este mes ni de meses anteriores.'}
             />
           ) : (
-            <div className="flex flex-col gap-4 xl:max-h-[32rem] xl:overflow-y-auto xl:overscroll-contain xl:pr-2">
+            <div className="flex flex-col gap-5 xl:max-h-[32rem] xl:overflow-y-auto xl:overscroll-contain xl:pr-2">
               {anteriores.length > 0 && (
                 <div>
-                  <h3 className="mb-2 flex items-center gap-2 text-base font-bold text-venc-tx">
-                    De meses anteriores <span className="rounded-full bg-slate-900/[.05] px-2 text-sm font-semibold text-suave">{anteriores.length}</span>
-                  </h3>
+                  <Subtitulo cantidad={anteriores.length} alerta>
+                    De meses anteriores
+                  </Subtitulo>
                   <div className="flex flex-col gap-2">
-                    {anteriores.map((r) => (
-                      <ReciboFila key={r.id} recibo={r} hoy={hoy} />
+                    {anteriores.map((r, i) => (
+                      <ReciboFila key={r.id} recibo={r} hoy={hoy} indice={indiceDe(i)} />
                     ))}
                   </div>
                 </div>
               )}
               {delMes.length > 0 && (
                 <div>
-                  <h3 className="mb-2 flex items-center gap-2 text-base font-bold">
-                    De {nombreMes(vista.m)} <span className="rounded-full bg-slate-900/[.05] px-2 text-sm font-semibold text-suave">{delMes.length}</span>
-                  </h3>
+                  <Subtitulo cantidad={delMes.length}>De {nombreMes(vista.m)}</Subtitulo>
                   <div className="flex flex-col gap-2">
-                    {delMes.map((r) => (
-                      <ReciboFila key={r.id} recibo={r} hoy={hoy} />
+                    {delMes.map((r, i) => (
+                      <ReciboFila key={r.id} recibo={r} hoy={hoy} indice={indiceDe(anteriores.length + i)} />
                     ))}
                   </div>
                 </div>
@@ -299,11 +317,11 @@ export default function CalendarioPage() {
         <Ventana abierta={!!dia} onCerrar={() => setDia(null)} titulo="Recibos del día">
           {dia && (
             <>
-              <p className="text-xl font-bold">{fechaLarga(dia)}</p>
-              <p className="text-sm capitalize text-suave">{nombreDia(dia)}</p>
+              <p className="font-display text-2xl font-semibold leading-tight">{fechaLarga(dia)}</p>
+              <p className="mt-0.5 text-[0.72rem] font-bold uppercase tracking-[0.1em] text-suave">{nombreDia(dia)}</p>
               {resumenDia}
               <div className="mt-3 flex flex-col gap-2">
-                {recibosDia.length === 0 ? <p className="rounded-xl bg-slate-900/[.04] p-4 text-center text-suave">No hay deudas por pagar este día.</p> : recibosDia.map((r) => <ReciboDia key={r.id} r={r} hoy={hoy} />)}
+                {recibosDia.length === 0 ? <p className="rounded-xl bg-tinta/[.04] p-4 text-center text-suave">No hay deudas por pagar este día.</p> : recibosDia.map((r) => <ReciboDia key={r.id} r={r} hoy={hoy} />)}
               </div>
               {agregarDia}
               {avisoFecha}
@@ -319,20 +337,21 @@ export default function CalendarioPage() {
 function ReciboDia({ r, hoy }) {
   const estado = estadoVisible(r, hoy)
   return (
-    <div className="rounded-xl border border-borde p-3">
+    <div className="rounded-xl border border-borde bg-sup p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate font-bold">{r.empresa}</p>
-          <p className="text-sm text-suave">{r.codigo}</p>
+          <p className="truncate font-semibold">{r.empresa}</p>
+          <p className="truncate font-mono text-[0.78rem] text-suave">{r.codigo}</p>
         </div>
-        <p className="font-bold">{formatoSoles(r.monto)}</p>
+        <p className="text-[1.02rem] font-semibold">{formatoSoles(r.monto)}</p>
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-sm font-semibold ${ETIQUETA[estado]}`}>
-          <span className={`h-2 w-2 rounded-full ${PUNTO[estado]}`} aria-hidden="true" />
-          {estado}
-        </span>
-        <Link to={`/recibos/${r.id}`} state={{ origen: '/' }} className="inline-flex min-h-12 items-center rounded-full border border-borde bg-slate-900/[.05] px-4 font-semibold text-brand hover:bg-slate-900/10">
+      <div className="mt-2.5 flex items-center justify-between gap-2">
+        <Insignia estado={estado} />
+        <Link
+          to={`/recibos/${r.id}`}
+          state={{ origen: '/' }}
+          className="press inline-flex min-h-11 items-center rounded-xl border border-borde-fuerte bg-sup px-4 text-sm font-semibold text-brand hover:bg-sup3"
+        >
           Ver detalle
         </Link>
       </div>

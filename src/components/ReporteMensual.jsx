@@ -53,7 +53,7 @@ export default function ReporteMensual() {
           <Mail size={22} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold">Reporte mensual por correo</h2>
+          <h2 className="font-display text-xl font-semibold">Reporte mensual por correo</h2>
           <p className="mt-0.5 text-sm text-suave">Un PDF con los pagos del mes, al correo del gerente. El día 1 de cada mes llega solo el del mes anterior; aquí puedes pedirlo cuando quieras.</p>
         </div>
       </div>

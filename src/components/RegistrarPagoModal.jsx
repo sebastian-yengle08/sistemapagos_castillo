@@ -13,7 +13,7 @@ import { formatoSoles, leerMonto } from '../utils/dinero'
 import { soloMontoCuota } from '../utils/validacion'
 import { interesDePago } from '../utils/prestamos'
 
-export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerrar }) {
+export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerrar, cerrando = false }) {
   const corrigiendo = modo === 'corregir'
   const previo = corrigiendo ? recibo.pago : null
   // El último medio usado con esta empresa viene ya seleccionado (si existe)
@@ -140,12 +140,12 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
 
   if (listo) {
     return (
-      <Ventana abierta onCerrar={onCerrar} titulo={corrigiendo ? 'Pago corregido' : 'Pago registrado'}>
+      <Ventana abierta={!cerrando} onCerrar={onCerrar} titulo={corrigiendo ? 'Pago corregido' : 'Pago registrado'}>
         <div className="flex flex-col items-center justify-center gap-4 py-6 text-center">
-          <span className="grid h-20 w-20 place-items-center rounded-full bg-pag-bg text-pag-tx">
+          <span className="grid h-20 w-20 place-items-center rounded-3xl bg-pag-bg text-pag-tx">
             <CheckCircle2 size={48} aria-hidden="true" />
           </span>
-          <h2 className="text-2xl font-bold">{corrigiendo ? 'Pago corregido' : 'Pago registrado'}</h2>
+          <h2 className="font-display text-3xl font-semibold">{corrigiendo ? 'Pago corregido' : 'Pago registrado'}</h2>
           {corrigiendo && (
             <p className="text-suave">
               Los datos del pago de <b className="text-tinta">{recibo.empresa}</b> se actualizaron.
@@ -160,15 +160,15 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
   }
 
   return (
-    <Ventana abierta onCerrar={guardando ? undefined : onCerrar} titulo={corrigiendo ? 'Corregir pago' : 'Registrar pago'}>
-      <h2 className="text-2xl font-bold">{corrigiendo ? 'Corregir pago' : 'Registrar pago'}</h2>
+    <Ventana abierta={!cerrando} onCerrar={guardando ? undefined : onCerrar} titulo={corrigiendo ? 'Corregir pago' : 'Registrar pago'}>
+      <h2 className="font-display text-3xl font-semibold">{corrigiendo ? 'Corregir pago' : 'Registrar pago'}</h2>
 
       <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-brand/10 p-4">
         <div className="min-w-0">
-          <p className="truncate text-lg font-bold">{recibo.empresa}</p>
+          <p className="truncate text-lg font-semibold">{recibo.empresa}</p>
           <p className="text-sm text-suave">Vence {formatoFecha(recibo.fechaLimite)}</p>
         </div>
-        <p className="text-xl font-bold text-brand">{formatoSoles(recibo.monto)}</p>
+        <p className="font-display text-2xl font-semibold text-brand">{formatoSoles(recibo.monto)}</p>
       </div>
 
       <div className="mt-5 flex flex-col gap-4">
@@ -186,7 +186,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
                 inputMode="decimal"
                 value={totalPagado.toFixed(2)}
                 disabled
-                className={`${claseInput(errores.monto)} pl-11 bg-slate-900/[.05] cursor-not-allowed`}
+                className={`${claseInput(errores.monto)} pl-11 bg-tinta/5 cursor-not-allowed`}
               />
             </div>
           </Campo>
@@ -213,7 +213,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
                 className="peer sr-only"
               />
               <span
-                className={`relative inline-block h-7 w-12 shrink-0 rounded-full transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40 ${agregarInteres ? 'bg-brand' : 'bg-slate-300'}`}
+                className={`relative inline-block h-7 w-12 shrink-0 rounded-full transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40 ${agregarInteres ? 'bg-brand' : 'bg-borde-fuerte'}`}
                 aria-hidden="true"
               >
                 <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${agregarInteres ? 'left-6' : 'left-1'}`} />
@@ -247,7 +247,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
         )}
 
         {corrigiendo && esCuota && interesGuardado > 0 && (
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-900/[.04] px-4 py-3">
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-tinta/[.04] px-4 py-3">
             <span className="text-suave">Mora o interés registrado</span>
             <span className="font-semibold">{formatoSoles(interesGuardado)}</span>
           </div>
@@ -277,7 +277,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
           <input ref={camara} type="file" accept="image/*" capture="environment" className="hidden" onChange={elegirFoto} aria-labelledby="lbl-foto" />
           <input ref={galeria} type="file" accept="image/*" className="hidden" onChange={elegirFoto} aria-labelledby="lbl-foto" />
           {vista ? (
-            <div className="flex items-center gap-3 rounded-2xl border border-borde bg-slate-900/[.03] p-3">
+            <div className="flex items-center gap-3 rounded-2xl border border-borde bg-tinta/[.03] p-3">
               <img src={vista} alt="Foto del voucher" className="h-24 w-24 shrink-0 rounded-xl border border-borde object-cover" />
               <Boton onClick={() => galeria.current?.click()} className="flex-1 !min-h-11">
                 Corregir foto
