@@ -15,7 +15,11 @@ const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
 function configurarPush() {
   const contacto = String(process.env.VAPID_SUBJECT).trim()
   const sujeto = /^https?:\/\//i.test(contacto) ? contacto : `mailto:${contacto.replace(/^mailto:?/i, '')}`
-  webpush.setVapidDetails(sujeto, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY)
+  // Al pegar las llaves en Vercel suelen colarse comillas, espacios o saltos de línea: se limpian.
+  const limpiar = (t) => String(t ?? '').trim().replace(/^["'`]+|["'`]+$/g, '').replace(/\s+/g, '')
+  // La clave pública debe ser la misma con la que el navegador creó la suscripción (VITE_VAPID_PUBLIC_KEY).
+  const publica = limpiar(process.env.VITE_VAPID_PUBLIC_KEY || process.env.VAPID_PUBLIC_KEY)
+  webpush.setVapidDetails(sujeto, publica, limpiar(process.env.VAPID_PRIVATE_KEY))
 }
 
 export default async function handler(req, res) {
