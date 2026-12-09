@@ -106,12 +106,12 @@ export default function PinPage() {
     return () => window.removeEventListener('keydown', alTecla)
   }, [agregar, borrar])
 
-  const tecla = 'press grid h-16 w-16 place-items-center rounded-2xl border border-borde-fuerte bg-sup text-3xl font-semibold text-tinta shadow-[0_1px_0_rgba(28,27,24,.04)] hover:bg-sup3 sm:h-20 sm:w-20 lg:h-[84px] lg:w-[84px]'
+  const tecla = 'press grid h-16 w-16 place-items-center rounded-2xl border border-borde-fuerte bg-sup text-3xl font-semibold text-tinta shadow-[0_1px_0_rgba(11,13,16,.04)] hover:bg-sup3 sm:h-20 sm:w-20 lg:h-[84px] lg:w-[84px]'
 
   return (
     <div className="min-h-dvh bg-fondo lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {/* Panel de marca: solo escritorio */}
-      <aside className="hidden flex-col justify-between bg-brand-darker bg-[radial-gradient(60%_50%_at_15%_10%,rgba(46,160,150,.28),transparent),radial-gradient(50%_40%_at_95%_100%,rgba(217,146,28,.12),transparent)] p-12 text-white lg:flex xl:p-16">
+      <aside className="hidden flex-col justify-between bg-brand-darker bg-[radial-gradient(60%_50%_at_15%_10%,rgba(120,140,170,.22),transparent),radial-gradient(50%_40%_at_95%_100%,rgba(255,255,255,.06),transparent)] p-12 text-white lg:flex xl:p-16">
         <div className="flex items-center gap-3">
           <span className="grid h-12 w-12 place-items-center rounded-xl bg-white/15 text-white">
             <Building2 size={26} aria-hidden="true" />
@@ -130,7 +130,7 @@ export default function PinPage() {
       </aside>
 
       <div className="flex min-h-dvh flex-col items-center px-4 py-5 lg:justify-center lg:py-8">
-        <main className="flex w-full max-w-sm flex-1 flex-col items-center justify-center lg:max-w-md lg:flex-none lg:rounded-3xl lg:border lg:border-borde lg:bg-sup lg:px-10 lg:py-10 lg:shadow-[0_24px_48px_-24px_rgba(28,27,24,.25)]">
+        <main className="flex w-full max-w-sm flex-1 flex-col items-center justify-center lg:max-w-md lg:flex-none lg:rounded-3xl lg:border lg:border-borde lg:bg-sup lg:px-10 lg:py-10 lg:shadow-[0_24px_48px_-24px_rgba(11,13,16,.25)]">
           <div className="flex items-center gap-3 lg:hidden">
             <span className="grid h-12 w-12 place-items-center rounded-xl bg-brand text-white">
               <Building2 size={26} aria-hidden="true" />

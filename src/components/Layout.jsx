@@ -45,7 +45,7 @@ function Marca() {
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M5 21V9h2.5v2h2V9h2v2h2V9H16v2h0V9h3v12H5Z" fill="currentColor" opacity=".95" />
           <path d="M5 9V5.5h2.5V7h2V5.5h2V7h2V5.5H16V7h0V5.5h3V9" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-          <path d="M10.5 21v-4.5a1.5 1.5 0 0 1 3 0V21" fill="#0e5a55" />
+          <path d="M10.5 21v-4.5a1.5 1.5 0 0 1 3 0V21" fill="#15181d" />
         </svg>
       </span>
       <span className="whitespace-nowrap text-[1.15rem] leading-none tracking-tight text-tinta">
@@ -85,7 +85,7 @@ export default function Layout() {
                   <NavLink
                     key={a}
                     to={a}
-                    className="press ml-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-[0.95rem] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(7,50,47,.3)] hover:bg-brand-dark"
+                    className="press ml-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-[0.95rem] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(11,13,16,.3)] hover:bg-brand-dark"
                   >
                     <Plus size={18} aria-hidden="true" /> {t}
                   </NavLink>
@@ -134,11 +134,11 @@ export default function Layout() {
 
       {/* Celular: navegación inferior. "Nuevo recibo" es el botón central destacado (asistente) */}
       {!esEscritorio && !esFormulario && (
-        <nav aria-label="Menú principal" className="fixed inset-x-0 bottom-0 z-30 flex items-end justify-around border-t border-borde bg-sup px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-8px_rgba(28,27,24,.12)]">
+        <nav aria-label="Menú principal" className="fixed inset-x-0 bottom-0 z-30 flex items-end justify-around border-t border-borde bg-sup px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-8px_rgba(11,13,16,.12)]">
           {menu.map(({ a, t, I, fin }) =>
             t === 'Nuevo recibo' ? (
               <NavLink key={a} to={a} className="press -mt-5 flex min-h-16 flex-1 flex-col items-center justify-end gap-0.5 text-xs font-semibold text-tinta">
-                <span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand text-white shadow-[0_6px_16px_-4px_rgba(7,50,47,.55)] ring-4 ring-sup">
+                <span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand text-white shadow-[0_6px_16px_-4px_rgba(11,13,16,.55)] ring-4 ring-sup">
                   <Plus size={28} aria-hidden="true" />
                 </span>
                 {t}

@@ -21,7 +21,7 @@ export default function PrestamosPage() {
           <p className="mt-2 text-suave">Cada cuota se convierte en un recibo que el asistente paga.</p>
         </div>
         {perfil === 'asistente' && (
-          <Link to="/prestamos/nuevo" className="press inline-flex min-h-12 items-center gap-2 rounded-xl bg-brand px-5 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(7,50,47,.3)] hover:bg-brand-dark sm:min-h-11">
+          <Link to="/prestamos/nuevo" className="press inline-flex min-h-12 items-center gap-2 rounded-xl bg-brand px-5 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(11,13,16,.3)] hover:bg-brand-dark sm:min-h-11">
             <Plus size={20} aria-hidden="true" /> Nuevo préstamo
           </Link>
         )}

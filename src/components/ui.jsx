@@ -6,7 +6,7 @@ import { Check, AlertCircle, X } from 'lucide-react'
 export function Boton({ variante = 'secundario', className = '', grande, children, ...props }) {
   const base = 'press inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-[0.95rem] font-semibold sm:min-h-11 '
   const v = {
-    primario: 'bg-brand text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(7,50,47,.3)] hover:bg-brand-dark',
+    primario: 'bg-brand text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(11,13,16,.3)] hover:bg-brand-dark',
     secundario: 'border border-borde-fuerte bg-sup text-tinta hover:bg-sup3',
     peligro: 'bg-venc-tx text-white hover:brightness-110',
     fantasma: 'text-suave hover:bg-tinta/5 hover:text-tinta',
@@ -121,7 +121,7 @@ export function Ventana({ abierta, onCerrar, titulo, children, ancho = 'max-w-lg
         role="dialog"
         aria-modal="true"
         aria-label={titulo}
-        className={`hoja max-h-[92vh] w-full ${ancho} overflow-y-auto rounded-t-3xl border border-borde bg-sup2 p-5 shadow-[0_24px_60px_-16px_rgba(28,27,24,.4)] sm:rounded-3xl sm:p-6`}
+        className={`hoja max-h-[92vh] w-full ${ancho} overflow-y-auto rounded-t-3xl border border-borde bg-sup2 p-5 shadow-[0_24px_60px_-16px_rgba(11,13,16,.4)] sm:rounded-3xl sm:p-6`}
         {...marca}
       >
         <span className="mx-auto -mt-1 mb-3 block h-1 w-10 rounded-full bg-borde-fuerte sm:hidden" aria-hidden="true" />
@@ -154,7 +154,7 @@ export function Vacio({ icono: Icono, titulo, texto, children }) {
 
 export function Tarjeta({ className = '', children, ...p }) {
   return (
-    <div className={`rounded-2xl border border-borde bg-sup shadow-[0_1px_0_rgba(28,27,24,.03),0_2px_8px_-3px_rgba(28,27,24,.07)] ${className}`} {...p}>
+    <div className={`rounded-2xl border border-borde bg-sup shadow-[0_1px_0_rgba(11,13,16,.03),0_2px_8px_-3px_rgba(11,13,16,.07)] ${className}`} {...p}>
       {children}
     </div>
   )

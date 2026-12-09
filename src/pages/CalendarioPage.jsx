@@ -24,7 +24,7 @@ const TOTAL_MIN = LIMITE_MIN.a * 12 + (LIMITE_MIN.m - 1)
 /** Contador del resumen: una cifra grande en la serif de la marca y una franja del color del estado. */
 function Contador({ titulo, valor, barra, texto }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-borde bg-sup px-5 py-3.5 shadow-[0_1px_0_rgba(28,27,24,.03),0_2px_8px_-3px_rgba(28,27,24,.07)] sm:py-4">
+    <div className="relative overflow-hidden rounded-2xl border border-borde bg-sup px-5 py-3.5 shadow-[0_1px_0_rgba(11,13,16,.03),0_2px_8px_-3px_rgba(11,13,16,.07)] sm:py-4">
       <span className={`absolute inset-y-0 left-0 w-1.5 ${barra}`} aria-hidden="true" />
       <p className="font-display text-4xl font-semibold leading-none sm:text-5xl">{valor}</p>
       <p className={`mt-2 text-[0.72rem] font-bold uppercase tracking-[0.1em] ${texto}`}>{titulo}</p>
@@ -126,7 +126,7 @@ export default function CalendarioPage() {
   const agregarDia = dia && dia >= hoy && dia <= fechaMaxRecibo && perfil === 'asistente' && (
     <Link
       to={`/recibos/nuevo?fecha=${dia}`}
-      className="press mt-3 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(7,50,47,.3)] hover:bg-brand-dark"
+      className="press mt-3 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(11,13,16,.3)] hover:bg-brand-dark"
     >
       <Plus size={20} aria-hidden="true" /> Agregar recibo a este día
     </Link>

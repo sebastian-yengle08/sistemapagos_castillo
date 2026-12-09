@@ -35,7 +35,7 @@ export default function ReciboFila({ recibo, hoy, indice }) {
       to={`/recibos/${recibo.id}`}
       state={{ origen: pathname }}
       style={indice != null ? { '--i': indice } : undefined}
-      className={`press press-suave relative flex items-center gap-3 overflow-hidden rounded-2xl border bg-sup py-3 pl-5 pr-3 shadow-[0_1px_0_rgba(28,27,24,.03)] hover:bg-sup3 sm:gap-4 sm:py-3.5 sm:pl-6 sm:pr-4 ${
+      className={`press press-suave relative flex items-center gap-3 overflow-hidden rounded-2xl border bg-sup py-3 pl-5 pr-3 shadow-[0_1px_0_rgba(11,13,16,.03)] hover:bg-sup3 sm:gap-4 sm:py-3.5 sm:pl-6 sm:pr-4 ${
         estado === 'Vencido' ? 'border-venc-bd' : 'border-borde'
       } ${indice != null ? 'entra' : ''}`}
     >

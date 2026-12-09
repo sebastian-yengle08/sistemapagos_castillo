@@ -1,32 +1,32 @@
 @import "tailwindcss";
 
 /*
-  Pagos Castillo — identidad "libro de cuentas":
-  papel cálido, tinta casi negra y un solo color de marca (verde petróleo).
-  Títulos y cifras grandes en Fraunces, interfaz en IBM Plex Sans, códigos en IBM Plex Mono.
+  Pagos Castillo — identidad "panel nítido":
+  blanco frío, tinta azul-negra, esquinas casi rectas y líneas finas.
+  Títulos y cifras en Space Grotesk, interfaz en Inter, códigos en JetBrains Mono.
 */
 @theme {
-  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
-  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Marca */
-  --color-brand: #0e5a55;
-  --color-brand-dark: #0a4642;
-  --color-brand-darker: #07322f;
-  --color-marino: #10312e;
+  --color-brand: #15181d;
+  --color-brand-dark: #2a3039;
+  --color-brand-darker: #0b0d10;
+  --color-marino: #0b0d10;
 
   /* Papel y tinta */
-  --color-fondo: #f4f1ea;
-  --color-lienzo2: #fffdf9;
-  --color-sup: #fffdf9;
-  --color-sup2: #fffdf9;
-  --color-sup3: #efebe2;
-  --color-borde: #e4ded1;
-  --color-borde-fuerte: #cfc7b6;
-  --color-tinta: #1c1b18;
-  --color-suave: #5f5b52;
-  --color-terc: #8b867a;
+  --color-fondo: #f6f7f9;
+  --color-lienzo2: #ffffff;
+  --color-sup: #ffffff;
+  --color-sup2: #ffffff;
+  --color-sup3: #eceef2;
+  --color-borde: #e2e5ea;
+  --color-borde-fuerte: #c9ced6;
+  --color-tinta: #0b0d10;
+  --color-suave: #55606e;
+  --color-terc: #737d8a;
 
   /* Estados (siempre color + palabra, nunca solo color) */
   --color-pend-bg: #fbf0d4;
@@ -40,6 +40,12 @@
   --color-venc-bd: #efbdb5;
 
   /* Curvas de movimiento: salida fuerte para lo que entra, curva tipo iOS para hojas */
+  /* Esquinas casi rectas */
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.75rem;
+
   --ease-salida: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-hoja: cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -61,15 +67,14 @@ body {
 h1 {
   font-family: var(--font-display);
   font-weight: 600;
-  letter-spacing: -0.015em;
-  font-variation-settings: "opsz" 72;
+  letter-spacing: -0.03em;
 }
 
-::selection { background: rgba(14, 90, 85, 0.22); }
+::selection { background: rgba(21, 24, 29, 0.16); }
 
 /* Foco visible para accesibilidad */
 :focus-visible {
-  outline: 2px solid rgba(14, 90, 85, 0.7);
+  outline: 2px solid rgba(21, 24, 29, 0.85);
   outline-offset: 2px;
 }
 
