@@ -11,6 +11,13 @@ const NECESARIAS = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT', 'V
 
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
 
+/** Configura las llaves. Si el contacto se guardó como "mailtocorreo@..." (sin los dos puntos), se corrige solo. */
+function configurarPush() {
+  const contacto = String(process.env.VAPID_SUBJECT).trim()
+  const sujeto = /^https?:\/\//i.test(contacto) ? contacto : `mailto:${contacto.replace(/^mailto:?/i, '')}`
+  webpush.setVapidDetails(sujeto, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY)
+}
+
 export default async function handler(req, res) {
   try {
     const faltan = NECESARIAS.filter((k) => !process.env[k])
@@ -39,7 +46,7 @@ export default async function handler(req, res) {
       // Aviso de confirmación por el mismo camino que el real: así se sabe en el momento si el dispositivo recibe
       let probado = false
       try {
-        webpush.setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY)
+        configurarPush()
         await webpush.sendNotification(s, JSON.stringify({ titulo: 'Avisos activados', texto: 'Te avisaremos el día que venza una deuda.', url: '/' }), { TTL: 300 })
         probado = true
       } catch (e) {
@@ -70,7 +77,7 @@ export default async function handler(req, res) {
       url: '/',
     })
 
-    webpush.setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY)
+    configurarPush()
     const { data: subs, error: e2 } = await db.from('push_suscripciones').select('endpoint,datos')
     if (e2) throw new Error(e2.message)
     let enviados = 0
