@@ -1,0 +1,97 @@
+﻿/* Pantallas operativas compartidas */
+.operations-page { color: var(--pc-text); animation: arrive .3s ease both; }
+.operations-page-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; }
+.operations-heading { margin-bottom: 25px; }
+.operations-eyebrow { color: #0866f5; font-size: 11px; font-weight: 800; letter-spacing: .13em; }
+.operations-title { margin: 3px 0 0; font-size: clamp(30px, 3vw, 42px); line-height: 1.15; font-weight: 750; letter-spacing: -.045em; }
+.operations-subtitle { margin-top: 6px; color: var(--pc-muted); font-size: 14px; }
+.operations-note { margin-top: 12px; color: var(--pc-muted); font-size: 13px; line-height: 1.5; }
+.operations-panel { min-width: 0; padding: 24px; border: 1px solid var(--pc-line); border-radius: 22px; background: var(--pc-panel); box-shadow: 0 10px 28px #1839680a; }
+.operations-primary, .operations-secondary { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; padding: 0 18px; border-radius: 12px; font-weight: 700; transition: transform .18s, background .18s; }
+.operations-primary { background: #0866f5; color: white; }
+.operations-primary:active, .operations-secondary:active { transform: scale(.97); }
+.operations-secondary { border: 1px solid var(--pc-line); color: var(--pc-blue); }
+.operations-empty { color: var(--pc-muted); padding: 24px 0; }
+.operations-message { min-height: 18px; color: var(--pc-muted); font-size: 13px; }
+.operations-panel-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.operations-panel-header h2, .settings-panel h2, .provider-detail h2 { font-size: 20px; font-weight: 750; letter-spacing: -.03em; }
+.operations-panel-header span { font-size: 13px; color: var(--pc-muted); }
+
+/* Calendario y avisos */
+.calendar-page > div:first-child > .flex.flex-wrap { margin-bottom: 20px; }
+.calendar-page aside { padding-top: 10px; }
+.calendar-page .grid.grid-cols-7 button { transition: background .18s, transform .18s; }
+.calendar-page .grid.grid-cols-7 button:active { transform: scale(.97); }
+.alerts-page section { padding: 20px; border: 1px solid var(--pc-line); border-radius: 20px; background: var(--pc-panel); }
+.alerts-page section h2 { margin-bottom: 12px; }
+.alerts-page section a { border-left-width: 0; }
+
+/* Préstamos */
+.loan-card { height: 100%; border-color: var(--pc-line); border-radius: 22px; background: var(--pc-panel); }
+.loan-card:hover { transform: translateY(-2px); }
+.loan-card .h-full { transition: width .6s ease; }
+.loan-mobile-schedule { display: none; }
+.loan-form form, .loan-detail .rounded-2xl { border-color: var(--pc-line); }
+
+/* Directorio y ficha */
+.providers-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin-top: 16px; }
+.provider-search { display: block; margin: 20px 0 8px; }
+.provider-search input { width: 100%; min-height: 46px; padding: 0 15px; border: 1px solid var(--pc-line); border-radius: 12px; background: var(--pc-bg); color: var(--pc-text); }
+.provider-row { width: 100%; min-height: 70px; display: flex; align-items: center; gap: 12px; text-align: left; border-bottom: 1px solid var(--pc-line); padding: 10px 8px; border-radius: 10px; }
+.provider-row:hover, .provider-row.selected { background: var(--pc-bg); }
+.provider-row > span:nth-child(2) { display: grid; flex: 1; }
+.provider-row small, .provider-obligation small { display: block; color: var(--pc-muted); font-size: 12px; }
+.provider-avatar, .profile-initial { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 14px; background: #e3efff; color: #075acb; font-weight: 800; }
+.provider-detail h2 { margin-top: 5px; }
+.provider-summary { display: grid; gap: 5px; margin: 22px 0; padding: 20px; border-radius: 17px; background: #eaf3ff; color: #153d7b; }
+.provider-summary strong { font-size: 26px; color: #102a56; }
+.provider-summary small { font-size: 12px; }
+.provider-meta { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 18px; font-size: 14px; }
+.provider-meta span { color: var(--pc-muted); }
+.provider-detail h3 { margin-top: 28px; font-weight: 750; }
+.provider-obligation { display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--pc-line); }
+.provider-form { display: grid; gap: 16px; }
+
+/* Configuración */
+.premium-settings { margin-top: 24px; }
+.settings-menu { padding: 8px; border: 1px solid var(--pc-line); border-radius: 20px; background: var(--pc-panel); }
+.settings-menu button, .settings-menu a { width: 100%; min-height: 68px; display: flex; align-items: center; gap: 13px; padding: 10px 12px; text-align: left; border-radius: 12px; color: var(--pc-text); }
+.settings-menu button:hover, .settings-menu a:hover, .settings-menu button[aria-current=page] { background: var(--pc-bg); }
+.settings-menu button > span:nth-child(2), .settings-menu a > span:nth-child(2) { display: grid; flex: 1; }
+.settings-menu small { color: var(--pc-muted); font-size: 12px; }
+.settings-icon { width: 38px; height: 38px; display: grid; place-items: center; flex: none; border-radius: 11px; background: #e3efff; color: #075acb; }
+.settings-panel h2 { margin-top: 5px; }
+.profile-feature { display: flex; align-items: center; gap: 15px; margin-top: 24px; padding: 20px; background: var(--pc-bg); border-radius: 16px; }
+.profile-feature p { color: var(--pc-muted); font-size: 13px; }
+.settings-control, .settings-divider { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--pc-line); }
+.settings-divider h3 { font-weight: 750; }
+.settings-divider button { margin-top: 16px; }
+.settings-check { display: flex; gap: 10px; align-items: center; }
+.settings-time { display: grid; gap: 8px; max-width: 220px; margin-top: 20px; font-weight: 600; }
+.notification-preview { margin-top: 18px; padding: 18px; border-radius: 15px; background: var(--pc-bg); }
+.settings-back { display: none; min-height: 44px; align-items: center; gap: 4px; color: var(--pc-blue); font-weight: 700; }
+html[data-theme=dark] .operations-eyebrow, html[data-theme=dark] .settings-back, html[data-theme=dark] .operations-secondary { color: #a7d6ff; }
+html[data-theme=dark] .provider-summary { background: #173a69; color: #d9eaff; }
+html[data-theme=dark] .provider-summary strong { color: white; }
+html[data-theme=dark] .settings-icon, html[data-theme=dark] .provider-avatar, html[data-theme=dark] .profile-initial { background: #244875; color: #d9eaff; }
+@media (max-width: 767px) {
+  .premium-settings .settings-menu { display: flex; flex-direction: column; }
+  .settings-open .premium-settings .settings-menu { display: none; }
+  .operations-page-heading { align-items: flex-start; flex-direction: column; }
+  .providers-layout { grid-template-columns: 1fr; }
+  .operations-panel { padding: 20px; }
+  .loan-mobile-schedule { display: grid; gap: 10px; }
+  .loan-desktop-card { display: none; }
+  .schedule-item { display: flex; justify-content: space-between; gap: 12px; padding: 16px; border: 1px solid var(--pc-line); border-radius: 16px; background: var(--pc-panel); }
+  .schedule-item span { display: grid; }
+  .schedule-item span:last-child { text-align: right; }
+  .schedule-item small { color: var(--pc-muted); }
+  .premium-settings { display: block; }
+  .settings-content { display: none; }
+  .settings-open .settings-menu { display: none; }
+  .settings-open .settings-content { display: block; animation: arrive .25s ease both; }
+  .settings-back { display: inline-flex; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .operations-page *, .operations-page *::before, .operations-page *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

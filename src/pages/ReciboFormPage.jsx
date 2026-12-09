@@ -76,7 +76,7 @@ export default function ReciboFormPage() {
       <Tarjeta className="mx-auto max-w-lg p-6 text-center">
         <p className="text-lg font-bold">{bloqueo[0]}</p>
         <p className="mt-1 text-suave">{bloqueo[1]}</p>
-        <Link to={enVivo ? `/recibos/${id}` : '/'} replace state={{ origen }} className="mt-4 inline-flex min-h-12 items-center rounded-full bg-brand px-5 font-semibold text-white">
+        <Link to={enVivo ? `/recibos/${id}` : '/deudas'} replace state={{ origen }} className="mt-4 inline-flex min-h-12 items-center rounded-full bg-brand px-5 font-semibold text-white">
           Volver
         </Link>
       </Tarjeta>
@@ -148,12 +148,12 @@ export default function ReciboFormPage() {
     }
     const nuevo = crearRecibo(datos)
     if (!nuevo) return mostrarRechazo()
-    navegar('/', { replace: true, state: { aviso: `Recibo guardado: ${nuevo.empresa}` } })
+    navegar('/deudas', { replace: true, state: { aviso: `Recibo guardado: ${nuevo.empresa}` } })
   }
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link to={editando ? `/recibos/${id}` : '/'} replace state={{ origen }} className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
+      <Link to={editando ? `/recibos/${id}` : (origen || '/deudas')} replace state={{ origen }} className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
         <ArrowLeft size={20} aria-hidden="true" /> Volver
       </Link>
       <h1 className="text-2xl font-bold sm:text-3xl">{editando ? 'Editar recibo' : 'Nuevo recibo'}</h1>
@@ -245,7 +245,7 @@ export default function ReciboFormPage() {
         )}
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Boton onClick={() => navegar(editando ? `/recibos/${id}` : '/', { replace: true, state: { origen } })}>Cancelar</Boton>
+          <Boton onClick={() => navegar(editando ? `/recibos/${id}` : (origen || '/deudas'), { replace: true, state: { origen } })}>Cancelar</Boton>
           <Boton variante="primario" type="submit" className="sm:min-w-56">
             {editando ? 'Guardar cambios' : 'Guardar recibo'}
           </Boton>

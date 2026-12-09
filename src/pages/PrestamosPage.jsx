@@ -7,17 +7,19 @@ import { resumenPrestamo } from '../data/store'
 import { Tarjeta, Vacio } from '../components/ui'
 import { formatoFecha } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
+import './operaciones.css'
 
 export default function PrestamosPage() {
   const { prestamos, recibos } = useDatos()
   const { perfil } = useAuth()
 
   return (
-    <div>
+    <div className="operations-page loans-page">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold sm:text-3xl">Préstamos</h1>
-          <p className="mt-1 text-suave">Cada cuota se convierte en un recibo que el asistente paga.</p>
+          <p className="operations-eyebrow">CONTROL FINANCIERO</p>
+          <h1 className="operations-title">Préstamos</h1>
+          <p className="operations-subtitle">Consulta el avance y los próximos vencimientos.</p>
         </div>
         {perfil === 'asistente' && (
           <Link to="/prestamos/nuevo" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-brand px-5 font-semibold text-white hover:bg-brand-dark">
@@ -37,7 +39,7 @@ export default function PrestamosPage() {
             const pct = s.total ? Math.round((s.pagadas / s.total) * 100) : 0
             return (
               <Link key={p.id} to={`/prestamos/${p.id}`} className="block">
-                <Tarjeta className="p-5 transition-shadow hover:shadow-md">
+                <Tarjeta className="loan-card p-5 transition-shadow hover:shadow-md">
                   <div className="flex items-center gap-3">
                     <span className="grid h-12 w-12 place-items-center rounded-xl bg-brand/10 text-brand">
                       <Landmark size={24} aria-hidden="true" />
@@ -49,10 +51,18 @@ export default function PrestamosPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="mt-4 h-3 overflow-hidden rounded-full bg-slate-900/[.05]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Avance de cuotas pagadas">
+                  <div className="mt-4 h-3 overflow-hidden rounded-full bg-slate-900/[.05]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Avance de amortización">
                     <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
                   </div>
                   <dl className="mt-4 grid grid-cols-2 gap-3">
+                    <div>
+                      <dt className="text-sm text-suave">Monto total</dt>
+                      <dd className="text-xl font-bold">{formatoSoles(s.totalCuotas)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm text-suave">Monto liquidado</dt>
+                      <dd className="text-xl font-bold">{formatoSoles(s.totalCuotas - s.saldo)}</dd>
+                    </div>
                     <div>
                       <dt className="text-sm text-suave">Saldo pendiente</dt>
                       <dd className="text-xl font-bold">{formatoSoles(s.saldo)}</dd>

@@ -10,6 +10,7 @@ import ReciboFila from '../components/ReciboFila'
 import { estadoVisible } from '../utils/estado'
 import { armar, diaSemanaLunes, diasDelMes, fechaLarga, hoyISO, nombreDia, nombreMes, partes, FECHA_MINIMA, fechaMaxima, fechaMaximaRecibo } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
+import './operaciones.css'
 
 const SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const ETIQUETA = {
@@ -141,22 +142,23 @@ export default function CalendarioPage() {
   )
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="operations-page calendar-page grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0">
         {state?.aviso && (
           <p role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-pag-bd bg-pag-bg px-4 py-3 font-semibold text-pag-tx">
             <CheckCircle2 size={20} aria-hidden="true" /> {state.aviso}
           </p>
         )}
+        <div className="operations-heading"><p className="operations-eyebrow">PLANIFICACIÓN</p><h1 className="operations-title">Calendario</h1><p className="operations-subtitle">Organiza las obligaciones por fecha de vencimiento.</p></div>
         {/* Navegación de mes */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center rounded-xl border border-borde bg-sup">
             <button type="button" onClick={() => movimiento(-1)} disabled={totalVista <= TOTAL_MIN} aria-label="Mes anterior" className="grid h-12 w-12 place-items-center rounded-l-xl hover:bg-slate-900/5 disabled:cursor-not-allowed disabled:opacity-40">
               <ChevronLeft size={22} />
             </button>
-            <h1 className="min-w-36 text-center text-xl font-bold text-tinta sm:min-w-44 sm:text-2xl">
+            <h2 className="min-w-36 text-center text-xl font-bold text-tinta sm:min-w-44 sm:text-2xl">
               {nombreMes(vista.m)} {vista.a}
-            </h1>
+            </h2>
             <button type="button" onClick={() => movimiento(1)} disabled={totalVista >= TOTAL_MAX} aria-label="Mes siguiente" className="grid h-12 w-12 place-items-center rounded-r-xl hover:bg-slate-900/5 disabled:cursor-not-allowed disabled:opacity-40">
               <ChevronRight size={22} />
             </button>
@@ -234,7 +236,7 @@ export default function CalendarioPage() {
         <section aria-labelledby="pagos-mes">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 id="pagos-mes" className="text-xl font-bold">
-              Pagos del mes
+              Agenda del mes
             </h2>
             <select
               value={filtro}
@@ -311,7 +313,7 @@ function ReciboDia({ r, hoy }) {
           <span className={`h-2 w-2 rounded-full ${PUNTO[estado]}`} aria-hidden="true" />
           {estado}
         </span>
-        <Link to={`/recibos/${r.id}`} state={{ origen: '/' }} className="inline-flex min-h-12 items-center rounded-full border border-borde bg-slate-900/[.05] px-4 font-semibold text-brand hover:bg-slate-900/10">
+        <Link to={`/recibos/${r.id}`} state={{ origen: '/calendario' }} className="inline-flex min-h-12 items-center rounded-full border border-borde bg-slate-900/[.05] px-4 font-semibold text-brand hover:bg-slate-900/10">
           Ver detalle
         </Link>
       </div>

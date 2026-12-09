@@ -1,88 +1,113 @@
-import { useState } from 'react'
-import { NavLink, Outlet, Link } from 'react-router-dom'
-import { Building2, LogOut, Menu, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, Link, useLocation } from 'react-router-dom'
+import { Home, Wallet, CalendarDays, Bell, Landmark, Users, BarChart3, FileText, CreditCard, Settings, History, LogOut, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { useTema } from './useTema'
+import ControlTema from './ControlTema'
 
-const compartidos = [
-  ['/', 'Deudas'],
-  ['/calendario', 'Calendario'],
-  ['/avisos', 'Avisos'],
-  ['/prestamos', 'Préstamos'],
+const shared = [
+  ['/', 'Inicio', Home],
+  ['/deudas', 'Obligaciones', Wallet],
+  ['/calendario', 'Calendario', CalendarDays],
+  ['/avisos', 'Avisos', Bell],
+  ['/prestamos', 'Préstamos', Landmark],
 ]
 const menus = {
-  asistente: [
-    ...compartidos,
-    ['/proveedores', 'Proveedores'],
-    ['/configuracion', 'Configuración'],
-  ],
-  gerente: [
-    ...compartidos,
-    ['/estadisticas', 'Estadísticas'],
-    ['/reportes', 'Reportes'],
-    ['/metodos', 'Métodos de pago'],
-    ['/configuracion', 'Configuración'],
-    ['/historial', 'Historial'],
-  ],
+  asistente: [...shared, ['/proveedores', 'Proveedores', Users], ['/configuracion', 'Configuración', Settings]],
+  gerente: [...shared, ['/estadisticas', 'Panorama', BarChart3], ['/reportes', 'Reportes', FileText], ['/metodos', 'Medios de pago', CreditCard], ['/proveedores', 'Proveedores', Users], ['/configuracion', 'Configuración', Settings], ['/historial', 'Historial', History]],
+}
+
+export function Marca() {
+  return (
+    <span className="marca">
+      <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M5 31V11h5V5h5v6h6V5h5v6h5v20H5Z" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
+        <path d="M14 31v-7a4 4 0 0 1 8 0v7M10 17h2m12 0h2" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+      </svg>
+      <strong>Pagos Castillo</strong>
+    </span>
+  )
 }
 
 export default function Layout() {
   const { perfil, bloquear } = useAuth()
-  const [abierto, setAbierto] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem('pc.sidebar') === '1' } catch { return false }
+  })
+  const [open, setOpen] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const sheet = useRef(null)
+  const trigger = useRef(null)
+  const [theme, setTheme] = useTema()
+  const location = useLocation()
+
+  useEffect(() => {
+    try { localStorage.setItem('pc.sidebar', collapsed ? '1' : '0') } catch { /* preferencia temporal */ }
+  }, [collapsed])
+  const closeMenu = () => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setOpen(false)
+      return
+    }
+    setClosing(true)
+    window.setTimeout(() => { setOpen(false); setClosing(false) }, 250)
+  }
+  useEffect(() => { setOpen(false); setClosing(false) }, [location.pathname])
+  useEffect(() => {
+    if (!open) return
+    const onKey = event => {
+      if (event.key === 'Escape') { closeMenu(); return }
+      if (event.key !== 'Tab') return
+      const items = [...sheet.current.querySelectorAll('a[href], button:not([disabled])')]
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+      if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => { window.removeEventListener('keydown', onKey); trigger.current?.focus() }
+  }, [open])
+
+  const nav = ([to, label, Icon]) => (
+    <NavLink key={to} to={to} end={to === '/'} title={label} className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
+      <Icon size={20} /><span>{label}</span>
+    </NavLink>
+  )
+
   return (
-    <div className="min-h-screen">
-      <header className="bg-marino text-white shadow-sm">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-8">
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-xl font-extrabold"
-          >
-            <Building2 size={23} /> Pagos Castillo
-          </Link>
-          <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">
-            Demostración local
-          </span>
-          <div className="flex items-center gap-3">
-            <span className="text-sm">
-              {perfil === 'gerente' ? 'Gerente' : 'Asistente'}
-            </span>
-            <button
-              onClick={bloquear}
-              className="flex min-h-11 items-center gap-1 text-sm font-semibold"
-            >
-              <LogOut size={18} /> Salir
-            </button>
-            <button
-              className="min-h-11 lg:hidden"
-              onClick={() => setAbierto(!abierto)}
-              aria-label={abierto ? 'Cerrar menú' : 'Abrir menú'}
-              aria-expanded={abierto}
-            >
-              {abierto ? <X /> : <Menu />}
-            </button>
-          </div>
+    <div className={'app-shell' + (collapsed ? ' collapsed' : '')}>
+      <aside className="sidebar">
+        <Link to="/" className="sidebar-brand"><Marca /></Link>
+        <nav aria-label="Navegación principal">{menus[perfil].map(nav)}</nav>
+        <div className="sidebar-bottom">
+          <button className="nav-item" onClick={bloquear}><LogOut size={20} /><span>Cerrar sesión</span></button>
+          <button className="nav-item collapse-button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expandir menú' : 'Contraer menú'}>
+            {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}<span>Contraer menú</span>
+          </button>
         </div>
-        <nav
-          aria-label="Menú principal"
-          className={`mx-auto max-w-[1280px] flex-wrap gap-1 px-4 pb-3 lg:flex lg:px-8 ${abierto ? 'flex' : 'hidden'}`}
-        >
-          {menus[perfil].map(([ruta, etiqueta]) => (
-            <NavLink
-              key={ruta}
-              to={ruta}
-              end={ruta === '/'}
-              onClick={() => setAbierto(false)}
-              className={({ isActive }) =>
-                `rounded-lg px-3 py-2 text-sm font-semibold ${isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'}`
-              }
-            >
-              {etiqueta}
-            </NavLink>
-          ))}
-        </nav>
-      </header>
-      <main className="mx-auto max-w-[1280px] px-4 py-6 lg:px-8">
-        <Outlet />
-      </main>
+      </aside>
+      <div className="app-content">
+        <header className="topbar">
+          <div className="topbar-identity"><span className="topbar-brand">Pagos Castillo</span><span className="demo-label">Demostración local</span></div>
+          <div>
+            <ControlTema theme={theme} setTheme={setTheme} />
+            <Link className="icon-button" to="/avisos" aria-label="Avisos"><Bell size={19} /></Link>
+            <span className="profile"><span>{perfil === 'gerente' ? 'GR' : 'AS'}</span><strong>{perfil === 'gerente' ? 'Gerente' : 'Asistente'}</strong></span>
+          </div>
+        </header>
+        <main className="main-content" key={location.pathname}><Outlet /></main>
+      </div>
+      <nav className="mobile-nav" aria-label="Navegación móvil">
+        {[menus[perfil][0], menus[perfil][1], menus[perfil][perfil === 'gerente' ? 5 : 4]].map(nav)}
+        <button ref={trigger} className={'nav-item' + (open ? ' active' : '')} onClick={() => setOpen(!open)} aria-expanded={open}><Menu size={20} /><span>Más</span></button>
+      </nav>
+      {open && <div className={`sheet-backdrop ${closing ? 'closing' : ''}`} onClick={closeMenu}>
+        <div ref={sheet} className="sheet" role="dialog" aria-modal="true" aria-label="Más opciones" onClick={event => event.stopPropagation()}>
+          <div className="sheet-head"><strong>Más opciones</strong><button autoFocus onClick={closeMenu} aria-label="Cerrar menú"><X /></button></div>
+          {menus[perfil].slice(2).map(nav)}
+          <button className="nav-item" onClick={bloquear}><LogOut size={20} /><span>Cerrar sesión</span></button>
+        </div>
+      </div>}
     </div>
   )
 }

@@ -4,7 +4,7 @@ import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
 import { iniciarPagoSimulado, resolverPagoSimulado } from '../data/store'
 import { deudasVisibles } from '../data/demoRules'
-import { hoyISO } from '../utils/fechas'
+import { hoyISO, formatoFecha } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { Boton, Tarjeta, claseInput } from '../components/ui'
 import { sum, campo, Encabezado, Fila, estadoDeuda } from './Sprint2Common'
@@ -39,7 +39,7 @@ export function DeudasPage() {
   return (
     <div>
       <Encabezado
-        titulo="Deudas"
+        titulo="Obligaciones"
         texto="Obligaciones pendientes del mes y anteriores."
       >
         {perfil === 'asistente' && (
@@ -47,7 +47,7 @@ export function DeudasPage() {
             to="/recibos/nuevo"
             className="rounded-full bg-brand px-5 py-3 font-semibold text-white"
           >
-            + Nueva deuda
+            + Nueva obligación
           </Link>
         )}
       </Encabezado>
@@ -61,7 +61,7 @@ export function DeudasPage() {
       </div>
       <div className="my-5 flex flex-wrap gap-3">
         <label className="flex-1 min-w-48">
-          <span className="sr-only">Buscar deuda</span>
+          <span className="sr-only">Buscar obligación</span>
           <input
             className={claseInput()}
             placeholder="Buscar empresa o código"
@@ -108,9 +108,15 @@ export function DeudasPage() {
       </div>
       <Tarjeta>
         {visibles.length ? (
-          visibles.map((r) => <Fila key={r.id} r={r} />)
+          <div className="obligations-table">
+            <div className="obligation-head" aria-hidden="true"><span>Beneficiario</span><span>Categoría</span><span>Vencimiento</span><span>Importe</span><span>Estado</span></div>
+            {visibles.map((r) => <Link key={r.id} to={`/recibos/${r.id}`} state={{ origen: '/deudas' }} className="obligation-row">
+              <span className="obligation-name"><strong>{r.empresa}</strong><small>{r.codigo}</small></span>
+              <span>{r.tipo}</span><span>{formatoFecha(r.fechaLimite)}</span><strong>{formatoSoles(r.monto)}</strong><span className={`obligation-state ${r.fechaLimite < hoy ? 'status-overdue' : r.fechaLimite === hoy ? 'status-today' : ''}`}>{estadoDeuda(r, hoy)}</span>
+            </Link>)}
+          </div>
         ) : (
-          <p className="p-6 text-suave">No hay deudas para estos filtros.</p>
+          <p className="p-6 text-suave">No hay obligaciones para estos filtros.</p>
         )}
       </Tarjeta>
     </div>
@@ -134,7 +140,7 @@ export function PagoSimuladoPage() {
   const [error, setError] = useState('')
   if (!r || r.tipo !== 'Proveedor') return <p>No se encontró la deuda.</p>
   if (r.estado === 'Pagado' && paso === 'resumen')
-    return <Navigate to="/" replace />
+    return <Navigate to="/deudas" replace />
   function confirmar() {
     if (!iniciarPagoSimulado(r.id, metodo)) {
       setError(
@@ -225,11 +231,12 @@ export function PagoSimuladoPage() {
             </label>
             <Boton
               variante="primario"
-              disabled={!proveedor || !metodo}
+              disabled={!proveedor || !activos.some(item => item.id === metodo)}
               onClick={confirmar}
             >
               Confirmar pago simulado
             </Boton>
+            {!activos.length && <p role="status">No hay medios activos. El gerente puede configurar un medio de demostración.</p>}
           </>
         )}
         {procesando && (
@@ -271,7 +278,7 @@ export function PagoSimuladoPage() {
             {error}
           </p>
         )}
-        <Boton onClick={() => navegar('/')}>Volver a deudas</Boton>
+        <Boton onClick={() => navegar('/deudas')}>Volver a deudas</Boton>
       </Tarjeta>
     </div>
   )

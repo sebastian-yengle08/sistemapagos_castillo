@@ -9,6 +9,7 @@ import ReciboFila from '../components/ReciboFila'
 import { agruparAvisos } from '../utils/avisos'
 import { estadoVisible } from '../utils/estado'
 import { hoyISO, nombreMes, partes } from '../utils/fechas'
+import './operaciones.css'
 
 const GRUPOS = [
   { k: 'hoy', t: 'Vence hoy', punto: 'bg-[#f59e0b]', acento: 'border-l-[#f59e0b]', titulo: 'text-tinta' },
@@ -51,11 +52,13 @@ export default function AvisosPage() {
   const cantidad = meses.reduce((n, m) => n + m.recibos.length, 0)
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="operations-page alerts-page mx-auto max-w-3xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold sm:text-3xl">Avisos</h1>
-          <p className="mt-1 text-suave">{f ? 'Todos los recibos del sistema, separados por mes.' : 'Recibos que necesitan tu atención.'}</p>
+          <p className="operations-eyebrow">CENTRO DE AVISOS</p>
+          <h1 className="operations-title">Avisos</h1>
+          <p className="operations-subtitle">{f ? 'Recibos separados por mes.' : 'Recibos que necesitan tu atención.'}</p>
+          <p className="operations-note">Avisos dentro de la aplicación. Las notificaciones al dispositivo están pendientes de implementación.</p>
         </div>
         <select
           value={filtro}
@@ -97,7 +100,7 @@ export default function AvisosPage() {
         </div>
       ) : (
         <div className="mt-6 flex flex-col gap-7">
-          {GRUPOS.filter(({ k }) => g[k].length > 0).map(({ k, t, punto, acento, titulo }) => (
+          {GRUPOS.filter(({ k }) => g[k].length > 0).map(({ k, t, punto, titulo }) => (
             <section key={k} aria-labelledby={`g-${k}`}>
               <h2 id={`g-${k}`} className={`mb-2 flex items-center gap-2 text-lg font-bold ${titulo}`}>
                 <span className={`h-3 w-3 rounded-full ${punto}`} aria-hidden="true" />
@@ -106,7 +109,7 @@ export default function AvisosPage() {
               </h2>
               <div className="flex flex-col gap-2">
                 {g[k].map((r) => (
-                  <ReciboFila key={r.id} recibo={r} hoy={hoy} acento={acento} />
+                  <ReciboFila key={r.id} recibo={r} hoy={hoy} />
                 ))}
               </div>
             </section>

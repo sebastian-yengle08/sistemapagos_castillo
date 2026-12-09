@@ -4,6 +4,7 @@ import { useAuth } from './context/AuthContext'
 import Layout from './components/Layout'
 import AvisoError from './components/AvisoError'
 import PinPage from './pages/PinPage'
+import DashboardPage from './pages/DashboardPage'
 import CalendarioPage from './pages/CalendarioPage'
 import AvisosPage from './pages/AvisosPage'
 import ReciboFormPage from './pages/ReciboFormPage'
@@ -31,9 +32,10 @@ export default function App() {
     <AvisoError />
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<DeudasPage />} />
+        <Route index element={<DashboardPage />} />
+        <Route path="deudas" element={<DeudasPage />} />
         <Route path="calendario" element={<CalendarioPage />} />
-        <Route path="proveedores" element={<Solo perfil="asistente"><ProveedoresPage /></Solo>} />
+        <Route path="proveedores" element={<ProveedoresPage />} />
         <Route path="metodos" element={<Solo perfil="gerente"><MetodosPage /></Solo>} />
         <Route path="estadisticas" element={<Solo perfil="gerente"><EstadisticasPage /></Solo>} />
         <Route path="reportes" element={<Solo perfil="gerente"><ReportesPage /></Solo>} />

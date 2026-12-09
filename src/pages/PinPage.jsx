@@ -1,8 +1,11 @@
 // HU-00: entrada con PIN único. El PIN identifica a la persona (no se elige perfil).
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Building2, Delete, AlertCircle, CalendarCheck, BellRing, Wallet } from 'lucide-react'
+import { Delete, AlertCircle } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { MAX_INTENTOS_PIN, BLOQUEO_PIN_SEG } from '../config/constantes'
+import { Marca } from '../components/Layout'
+import { useTema } from '../components/useTema'
+import ControlTema from '../components/ControlTema'
 
 // Intentos fallidos: se guardan en este dispositivo para que recargar la página no los reinicie.
 // Tras MAX_INTENTOS_PIN fallos se bloquea el teclado y cada bloqueo dura el doble que el anterior.
@@ -27,6 +30,7 @@ const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
 
 export default function PinPage() {
   const { ingresar } = useAuth()
+  const [theme, setTheme] = useTema()
   const [pin, setPin] = useState('')
   const [error, setError] = useState(false)
   const [revisando, setRevisando] = useState(false)
@@ -106,37 +110,26 @@ export default function PinPage() {
     return () => window.removeEventListener('keydown', alTecla)
   }, [agregar, borrar])
 
-  const tecla = 'grid h-16 w-16 place-items-center rounded-full border border-slate-300 bg-slate-900/[.05] text-3xl font-semibold text-tinta transition-colors hover:bg-slate-900/10 active:bg-brand/25 sm:h-20 sm:w-20 lg:h-[84px] lg:w-[84px]'
+  const tecla = 'pin-key'
 
   return (
-    <div className="min-h-dvh bg-fondo lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="login-layout min-h-dvh bg-fondo lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {/* Panel de marca: solo escritorio */}
-      <aside className="hidden flex-col justify-between bg-marino bg-[radial-gradient(60%_50%_at_20%_15%,rgba(80,130,220,.35),transparent),radial-gradient(50%_40%_at_90%_95%,rgba(80,130,220,.2),transparent)] p-12 text-white lg:flex xl:p-16">
-        <div className="flex items-center gap-3">
-          <span className="grid h-12 w-12 place-items-center rounded-xl bg-white/15 text-white">
-            <Building2 size={26} aria-hidden="true" />
-          </span>
-          <span className="text-2xl font-bold">Pagos Castillo</span>
-        </div>
-        <div>
-          <h2 className="max-w-md text-4xl font-bold leading-tight xl:text-5xl">Todos los pagos de la empresa, en orden y a la vista.</h2>
-          <ul className="mt-8 flex max-w-md flex-col gap-4 text-lg text-white/90">
-            <li className="flex items-center gap-3"><CalendarCheck size={24} aria-hidden="true" /> Calendario con cada fecha de vencimiento</li>
-            <li className="flex items-center gap-3"><BellRing size={24} aria-hidden="true" /> Avisos de lo que vence hoy y lo vencido</li>
-            <li className="flex items-center gap-3"><Wallet size={24} aria-hidden="true" /> Registro de pagos en pocos toques</li>
-          </ul>
+      <aside className="login-panel hidden flex-col justify-between p-12 text-white lg:flex xl:p-16">
+        <Marca />
+        <div className="login-story">
+          <div className="login-orb orb" aria-hidden="true"><i/><i/><i/></div>
+          <h2 className="max-w-md text-4xl font-bold leading-tight xl:text-5xl">Tus obligaciones.<br/>Bajo control.</h2>
+          <p className="mt-4 text-white/75">Gestión financiera en un solo lugar.</p>
         </div>
         <p className="text-sm text-white/70">Empresa Castillo · Gestión de pagos</p>
       </aside>
 
       <div className="flex min-h-dvh flex-col items-center px-4 py-5 lg:justify-center lg:py-8">
+        <div className="self-end"><ControlTema theme={theme} setTheme={setTheme} /></div>
         <main className="flex w-full max-w-sm flex-1 flex-col items-center justify-center lg:max-w-md lg:flex-none lg:rounded-3xl lg:border lg:border-borde lg:bg-sup lg:px-10 lg:py-10 lg:shadow-[0_20px_25px_-5px_rgba(15,23,42,.08)]">
-          <div className="flex items-center gap-3 lg:hidden">
-            <span className="grid h-12 w-12 place-items-center rounded-xl bg-white/15 text-white">
-              <Building2 size={26} aria-hidden="true" />
-            </span>
-            <p className="text-2xl font-bold">Pagos Castillo</p>
-          </div>
+          <div className="login-mobile-brand lg:hidden"><Marca /><div className="orb" aria-hidden="true"><i /><i /><i /></div></div>
+          <p className="demo-label">Demostración local</p>
           <h1 className="mt-5 text-3xl font-bold lg:mt-0">Ingresa tu PIN</h1>
           <p className="mt-1 text-center text-suave">Código personal de 4 dígitos</p>
 

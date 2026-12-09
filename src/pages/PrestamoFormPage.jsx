@@ -1,6 +1,7 @@
 // HU-08: nuevo préstamo o edición de un préstamo (solo asistente), con vista previa de cuotas.
 // El sistema no calcula intereses: el monto total es siempre (número de cuotas × monto de cada cuota).
 import { useMemo, useState } from 'react'
+import './operaciones.css'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Landmark } from 'lucide-react'
 import { Boton, Campo, Insignia, Tarjeta, Vacio, claseInput } from '../components/ui'
@@ -104,7 +105,7 @@ export default function PrestamoFormPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="operations-page loan-form mx-auto max-w-2xl">
       <Link to={volverA} replace className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
         <ArrowLeft size={20} aria-hidden="true" /> Volver
       </Link>

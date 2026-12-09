@@ -36,8 +36,8 @@ export default function ReciboDetallePage() {
   const [eliminando, setEliminando] = useState(false)
   const [verFoto, setVerFoto] = useState(false) // foto del voucher en grande
 
-  // Pantalla de la que se vino (calendario, avisos, préstamo, historial); por defecto el calendario
-  const origen = state?.origen ?? '/'
+  // Pantalla de la que se vino (calendario, avisos, préstamo, historial); por defecto el listado de deudas
+  const origen = state?.origen ?? '/deudas'
   const volver = () => navegar(origen, { replace: true })
   // Recarga este mismo detalle reemplazando la entrada actual (no agrega historial del navegador)
   const recargarDetalle = (aviso) => navegar(`/recibos/${id}`, { replace: true, state: { origen, aviso } })
@@ -47,8 +47,8 @@ export default function ReciboDetallePage() {
     return (
       <div className="mx-auto max-w-lg">
         <Vacio icono={FileX} titulo="No encontramos este recibo" texto="Es posible que ya haya sido eliminado.">
-          <Link to="/" replace className="mt-3 inline-flex min-h-12 items-center rounded-full bg-brand px-5 font-semibold text-white">
-            Ir al calendario
+          <Link to="/deudas" replace className="mt-3 inline-flex min-h-12 items-center rounded-full bg-brand px-5 font-semibold text-white">
+            Ir a obligaciones
           </Link>
         </Vacio>
       </div>
@@ -61,7 +61,7 @@ export default function ReciboDetallePage() {
   const esAsistente = perfil === 'asistente'
   const esCuota = !!r.prestamoId
   const pagado = r.estado === 'Pagado'
-  if (pagado && !pagando) return <Navigate to="/" replace />
+  if (pagado && !pagando) return <Navigate to="/deudas" replace />
   const procesando = r.transaccion?.estado === 'Procesando'
   const cuotaPrevia = !pagado ? cuotaPendienteAnterior(r) : null // las cuotas se pagan en orden
   const interes = esCuota ? interesCuota(r) : 0
@@ -220,7 +220,7 @@ export default function ReciboDetallePage() {
             variante="peligro"
             onClick={() => {
               eliminarRecibo(r.id)
-              navegar('/', { replace: true })
+              navegar('/deudas', { replace: true })
             }}
           >
             Sí, eliminar

@@ -1,5 +1,5 @@
 // HU-12: historial de acciones (gerente). Solo lectura: sin filtros, buscador ni botones.
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { FilePlus2, Pencil, Trash2, Wallet, Landmark, History } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { Tarjeta, Vacio } from '../components/ui'
@@ -24,10 +24,11 @@ function tituloDia(fecha, hoy) {
 export default function HistorialPage() {
   const { historial } = useDatos()
   const hoy = hoyISO()
+  const [perfil, setPerfil] = useState('Todos')
 
   // Agrupa por día (hora de Lima), de lo más reciente a lo más antiguo
   const grupos = useMemo(() => {
-    const orden = historial.filter((e) => e.accion !== 'pago' && e.accion !== 'corregir-pago').sort((a, b) => (a.ts < b.ts ? 1 : -1))
+    const orden = historial.filter((e) => e.accion !== 'pago' && e.accion !== 'corregir-pago' && (perfil === 'Todos' || e.perfil === perfil)).sort((a, b) => (a.ts < b.ts ? 1 : -1))
     const mapa = new Map()
     for (const e of orden) {
       const f = fechaLimaDeInstante(e.ts)
@@ -35,12 +36,15 @@ export default function HistorialPage() {
       mapa.get(f).push(e)
     }
     return [...mapa.entries()]
-  }, [historial])
+  }, [historial, perfil])
 
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-2xl font-bold sm:text-3xl">Historial</h1>
       <p className="mt-1 text-suave">Actividad de registro y edición, de lo más reciente a lo más antiguo.</p>
+      <div className="queue-filters" aria-label="Filtrar por perfil">
+        {['Todos', 'Gerente', 'Asistente'].map(valor => <button key={valor} type="button" aria-pressed={perfil === valor} onClick={() => setPerfil(valor)}>{valor}</button>)}
+      </div>
 
       {grupos.length === 0 ? (
         <div className="mt-6">

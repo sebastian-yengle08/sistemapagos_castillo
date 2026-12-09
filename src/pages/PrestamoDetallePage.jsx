@@ -9,6 +9,7 @@ import { estadoVisible } from '../utils/estado'
 import { formatoFecha, hoyISO } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { interesCuota, totalPagoCuota } from '../utils/prestamos'
+import './operaciones.css'
 
 export default function PrestamoDetallePage() {
   const { id } = useParams()
@@ -29,7 +30,7 @@ export default function PrestamoDetallePage() {
   const hoy = hoyISO()
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="operations-page loan-detail mx-auto max-w-3xl">
       <Link to="/prestamos" className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
         <ArrowLeft size={20} aria-hidden="true" /> Volver
       </Link>
@@ -67,9 +68,18 @@ export default function PrestamoDetallePage() {
         </Tarjeta>
       </div>
 
-      <h2 className="mb-2 mt-6 text-xl font-bold">Cuotas</h2>
-      <Tarjeta className="overflow-hidden">
-        <div className="overflow-x-auto">
+      <h2 className="mb-2 mt-6 text-xl font-bold">Cronograma de cuotas pendientes</h2>
+      <div className="loan-mobile-schedule">
+        {s.cuotas.filter((c) => c.estado !== 'Pagado').map((c) => (
+          <Link key={c.id} to={`/recibos/${c.id}`} state={{ origen: `/prestamos/${p.id}` }} className="schedule-item">
+            <span><strong>Cuota {c.cuota} de {s.total}</strong><small>Vence {formatoFecha(c.fechaLimite)}</small></span>
+            <span><strong>{formatoSoles(totalPagoCuota(c))}</strong><small>{estadoVisible(c, hoy)}</small></span>
+          </Link>
+        ))}
+        {!s.cuotas.some((c) => c.estado !== 'Pagado') && <p className="operations-empty">No hay cuotas pendientes.</p>}
+      </div>
+      <Tarjeta className="loan-desktop-card overflow-hidden">
+        <div className="loan-desktop-schedule overflow-x-auto">
           <table className="w-full min-w-[640px] text-left">
             <thead className="bg-brand/5 text-sm text-suave">
               <tr>

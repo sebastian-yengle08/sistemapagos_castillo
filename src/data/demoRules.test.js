@@ -20,3 +20,9 @@ test('un pago en procesamiento solo se resuelve una vez', () => {
   assert.equal(resolverPago(aprobada, 'aprobado', '2026-12-08'), null)
   assert.equal(resolverPago(deuda, 'rechazado', '2026-12-08').estado, 'Pendiente')
 })
+
+test('un pago registrado deja de aparecer en la lista operativa', () => {
+  const deuda = { id: '1', estado: 'Pendiente', fechaLimite: '2026-12-08', monto: 125.5 }
+  assert.equal(deudasVisibles([deuda], '2026-12-08').length, 1)
+  assert.equal(deudasVisibles([{ ...deuda, estado: 'Pagado', pago: { fecha: '2026-12-08' } }], '2026-12-08').length, 0)
+})
