@@ -12,12 +12,12 @@ import { armar, diaSemanaLunes, diasDelMes, fechaLarga, hoyISO, nombreDia, nombr
 import { formatoSoles } from '../utils/dinero'
 
 const SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+// El calendario solo muestra deudas por pagar: las ya pagadas no se ven (salvo en el reporte mensual).
 const ETIQUETA = {
   Pendiente: 'bg-pend-bg text-pend-tx border-pend-bd',
-  Pagado: 'bg-pag-bg text-pag-tx border-pag-bd',
   Vencido: 'bg-venc-bg text-venc-tx border-venc-bd',
 }
-const PUNTO = { Pendiente: 'bg-[#f59e0b]', Pagado: 'bg-[#16a34a]', Vencido: 'bg-[#dc2626]' }
+const PUNTO = { Pendiente: 'bg-[#f59e0b]', Vencido: 'bg-[#dc2626]' }
 
 // El calendario navega desde enero de 2026 hasta 24 años después de hoy.
 const LIMITE_MIN = partes(FECHA_MINIMA)
@@ -50,7 +50,7 @@ export default function CalendarioPage() {
     return { a: Math.floor(acotado / 12), m: (acotado % 12) + 1 }
   })
   const [dia, setDia] = useState(null) // día tocado (aaaa-mm-dd)
-  const [filtro, setFiltro] = useState('Todos') // Todos | Pagado | Pendiente | Vencido
+  const [filtro, setFiltro] = useState('Todos') // Todos | Pendiente | Vencido
 
   const totalVista = vista.a * 12 + (vista.m - 1)
   const movimiento = (n) => {
@@ -64,28 +64,35 @@ export default function CalendarioPage() {
     setDia(null)
   }
 
-  // Recibos agrupados por fecha límite
+  // Solo las deudas por pagar: las ya pagadas no se ven aquí
+  const deudas = useMemo(() => recibos.filter((r) => r.estado !== 'Pagado'), [recibos])
+
+  // Deudas agrupadas por fecha límite (para la cuadrícula y el panel del día)
   const porFecha = useMemo(() => {
     const mapa = {}
-    for (const r of recibos) (mapa[r.fechaLimite] ??= []).push(r)
+    for (const r of deudas) (mapa[r.fechaLimite] ??= []).push(r)
     return mapa
-  }, [recibos])
+  }, [deudas])
 
-  // Solo CANTIDADES del mes que se está viendo (sin montos)
+  // Lo que se ve al mirar un mes: las deudas sin pagar de ese mes MÁS las de meses anteriores que siguen sin pagarse
+  const inicioMes = armar(vista.a, vista.m, 1)
+  const finMes = armar(vista.a, vista.m, diasDelMes(vista.a, vista.m))
+  const visibles = useMemo(
+    () => deudas.filter((r) => r.fechaLimite <= finMes).sort((a, b) => (a.fechaLimite < b.fechaLimite ? -1 : a.fechaLimite > b.fechaLimite ? 1 : 0)),
+    [deudas, finMes],
+  )
+
+  // Solo CANTIDADES de lo que se ve (sin montos)
   const conteo = useMemo(() => {
-    const c = { Pendiente: 0, Pagado: 0, Vencido: 0 }
-    const prefijo = `${vista.a}-${String(vista.m).padStart(2, '0')}-`
-    for (const r of recibos) if (r.fechaLimite.startsWith(prefijo)) c[estadoVisible(r, hoy)]++
+    const c = { Pendiente: 0, Vencido: 0 }
+    for (const r of visibles) c[estadoVisible(r, hoy)]++
     return c
-  }, [recibos, vista, hoy])
+  }, [visibles, hoy])
 
-  // Pagos del mes que se está viendo (incluye los ya pagados), según el filtro elegido
-  const pagosMes = useMemo(() => {
-    const prefijo = `${vista.a}-${String(vista.m).padStart(2, '0')}-`
-    return recibos
-      .filter((r) => r.fechaLimite.startsWith(prefijo) && (filtro === 'Todos' || estadoVisible(r, hoy) === filtro))
-      .sort((a, b) => (a.fechaLimite < b.fechaLimite ? -1 : a.fechaLimite > b.fechaLimite ? 1 : 0))
-  }, [recibos, vista, hoy, filtro])
+  // La lista de la derecha, según el filtro elegido, separada en "meses anteriores" y "este mes"
+  const lista = useMemo(() => visibles.filter((r) => filtro === 'Todos' || estadoVisible(r, hoy) === filtro), [visibles, hoy, filtro])
+  const anteriores = lista.filter((r) => r.fechaLimite < inicioMes)
+  const delMes = lista.filter((r) => r.fechaLimite >= inicioMes)
 
   // Celdas del mes (con huecos al inicio según el día de la semana)
   const celdas = useMemo(() => {
@@ -95,13 +102,13 @@ export default function CalendarioPage() {
   }, [vista])
 
   const recibosDia = dia ? (porFecha[dia] ?? []) : []
-  const totalDia = recibosDia.filter((r) => r.estado !== 'Pagado').reduce((t, r) => t + r.monto, 0) // solo lo que falta pagar
+  const totalDia = recibosDia.reduce((t, r) => t + r.monto, 0) // todo lo que se ve ya es lo que falta pagar
 
   // Resumen del día elegido y botón para agregar un recibo ese día (solo asistente)
   const resumenDia = dia && (
     <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-borde bg-slate-900/[.04] px-4 py-3">
       <span className="flex items-center gap-2 text-sm font-semibold">
-        <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" /> {recibosDia.length} {recibosDia.length === 1 ? 'recibo programado' : 'recibos programados'}
+        <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" /> {recibosDia.length} {recibosDia.length === 1 ? 'deuda por pagar' : 'deudas por pagar'}
       </span>
       <span className="text-sm text-suave">
         Por pagar: <b className="text-base text-tinta">{formatoSoles(totalDia)}</b>
@@ -133,7 +140,7 @@ export default function CalendarioPage() {
       {resumenDia}
       <div className="mt-3 flex flex-col gap-2">
         {recibosDia.length === 0 ? (
-          <p className="rounded-xl bg-slate-900/[.04] p-4 text-center text-suave">No hay recibos este día.</p>
+          <p className="rounded-xl bg-slate-900/[.04] p-4 text-center text-suave">No hay deudas por pagar este día.</p>
         ) : (
           recibosDia.map((r) => <ReciboDia key={r.id} r={r} hoy={hoy} />)
         )}
@@ -167,10 +174,9 @@ export default function CalendarioPage() {
           <Boton onClick={irHoy}>Hoy</Boton>
         </div>
 
-        {/* Contadores: solo cantidades del mes visto */}
-        <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-4" aria-label="Resumen del mes">
+        {/* Contadores: solo cantidades de las deudas por pagar (del mes visto y de meses anteriores) */}
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-4" aria-label="Resumen de deudas por pagar">
           <Contador titulo="Pendientes" valor={conteo.Pendiente} Icono={Clock} clase="border-pend-bd bg-pend-bg/60 text-pend-tx" />
-          <Contador titulo="Pagados" valor={conteo.Pagado} Icono={CheckCircle2} clase="border-pag-bd bg-pag-bg/60 text-pag-tx" />
           <Contador titulo="Vencidos" valor={conteo.Vencido} Icono={AlertCircle} clase="border-venc-bd bg-venc-bg/60 text-venc-tx" />
         </div>
 
@@ -218,61 +224,71 @@ export default function CalendarioPage() {
             })}
           </div>
           <div className="flex justify-center gap-5 border-t border-borde p-3 text-sm text-suave sm:hidden" aria-label="Significado de los colores">
-            {['Pendiente', 'Pagado', 'Vencido'].map((e) => (
+            {['Pendiente', 'Vencido'].map((e) => (
               <span key={e} className="flex items-center gap-1.5">
                 <span className={`h-2.5 w-2.5 rounded-full ${PUNTO[e]}`} aria-hidden="true" /> {e}
               </span>
             ))}
           </div>
         </Tarjeta>
-        {Object.keys(conteo).every((k) => conteo[k] === 0) && (
+        {visibles.length === 0 && (
           <div className="mt-4">
-            <Vacio icono={CalendarOff} titulo="Aún no hay recibos este mes" texto="Cuando se registren recibos con fecha límite en este mes, aparecerán aquí." />
+            <Vacio icono={CalendarOff} titulo="No hay deudas por pagar" texto="No hay deudas sin pagar en este mes ni de meses anteriores. Las ya pagadas se ven en el reporte mensual." />
           </div>
         )}
       </div>
 
-      {/* Columna derecha: día elegido (escritorio) + pagos del mes */}
+      {/* Columna derecha: día elegido (escritorio) + deudas por pagar (de meses anteriores y de este mes) */}
       <aside className="flex flex-col gap-4">
         <div className="hidden xl:block">{panelDia}</div>
         <section aria-labelledby="pagos-mes">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 id="pagos-mes" className="text-xl font-bold">
-              Pagos del mes
+              Deudas por pagar
             </h2>
             <select
               value={filtro}
               onChange={(e) => setFiltro(e.target.value)}
-              aria-label="Filtrar pagos del mes por estado"
+              aria-label="Filtrar deudas por estado"
               className="h-11 rounded-xl border border-borde bg-sup px-3 text-sm font-semibold text-tinta outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/25"
             >
               <option value="Todos">Todos</option>
-              <option value="Pagado">Pagados</option>
               <option value="Pendiente">Pendientes</option>
               <option value="Vencido">Vencidos</option>
             </select>
           </div>
-          {pagosMes.length === 0 ? (
+          {lista.length === 0 ? (
             <Vacio
-              icono={filtro === 'Pagado' ? CheckCircle2 : filtro === 'Pendiente' ? Clock : filtro === 'Vencido' ? AlertCircle : CalendarOff}
-              titulo={
-                filtro === 'Pagado' ? 'No hay pagos completados este mes' : filtro === 'Pendiente' ? 'No hay pagos pendientes este mes' : filtro === 'Vencido' ? 'No hay pagos vencidos este mes' : 'No hay pagos este mes'
-              }
-              texto={
-                filtro === 'Pagado'
-                  ? 'Los recibos pagados de este mes aparecerán aquí.'
-                  : filtro === 'Pendiente'
-                    ? 'No quedan recibos por pagar en este mes.'
-                    : filtro === 'Vencido'
-                      ? 'No hay recibos sin pagar con fecha límite vencida en este mes.'
-                      : 'Cuando se registren recibos con fecha límite en este mes, aparecerán aquí.'
-              }
+              icono={filtro === 'Pendiente' ? Clock : filtro === 'Vencido' ? AlertCircle : CalendarOff}
+              titulo={filtro === 'Pendiente' ? 'No hay deudas pendientes' : filtro === 'Vencido' ? 'No hay deudas vencidas' : 'No hay deudas por pagar'}
+              texto={filtro === 'Pendiente' ? 'No quedan deudas por pagar con fecha por venir.' : filtro === 'Vencido' ? 'No hay deudas sin pagar con la fecha límite vencida.' : 'No hay deudas sin pagar en este mes ni de meses anteriores.'}
             />
           ) : (
-            <div className="flex flex-col gap-2 xl:max-h-[32rem] xl:overflow-y-auto xl:overscroll-contain xl:pr-2">
-              {pagosMes.map((r) => (
-                <ReciboFila key={r.id} recibo={r} hoy={hoy} />
-              ))}
+            <div className="flex flex-col gap-4 xl:max-h-[32rem] xl:overflow-y-auto xl:overscroll-contain xl:pr-2">
+              {anteriores.length > 0 && (
+                <div>
+                  <h3 className="mb-2 flex items-center gap-2 text-base font-bold text-venc-tx">
+                    De meses anteriores <span className="rounded-full bg-slate-900/[.05] px-2 text-sm font-semibold text-suave">{anteriores.length}</span>
+                  </h3>
+                  <div className="flex flex-col gap-2">
+                    {anteriores.map((r) => (
+                      <ReciboFila key={r.id} recibo={r} hoy={hoy} />
+                    ))}
+                  </div>
+                </div>
+              )}
+              {delMes.length > 0 && (
+                <div>
+                  <h3 className="mb-2 flex items-center gap-2 text-base font-bold">
+                    De {nombreMes(vista.m)} <span className="rounded-full bg-slate-900/[.05] px-2 text-sm font-semibold text-suave">{delMes.length}</span>
+                  </h3>
+                  <div className="flex flex-col gap-2">
+                    {delMes.map((r) => (
+                      <ReciboFila key={r.id} recibo={r} hoy={hoy} />
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -287,7 +303,7 @@ export default function CalendarioPage() {
               <p className="text-sm capitalize text-suave">{nombreDia(dia)}</p>
               {resumenDia}
               <div className="mt-3 flex flex-col gap-2">
-                {recibosDia.length === 0 ? <p className="rounded-xl bg-slate-900/[.04] p-4 text-center text-suave">No hay recibos este día.</p> : recibosDia.map((r) => <ReciboDia key={r.id} r={r} hoy={hoy} />)}
+                {recibosDia.length === 0 ? <p className="rounded-xl bg-slate-900/[.04] p-4 text-center text-suave">No hay deudas por pagar este día.</p> : recibosDia.map((r) => <ReciboDia key={r.id} r={r} hoy={hoy} />)}
               </div>
               {agregarDia}
               {avisoFecha}

@@ -2,7 +2,7 @@
 // "Todos" muestra los avisos de siempre (vence hoy, en 3 días, vencidos, pendientes del mes).
 // Los demás filtros revisan TODOS los recibos del sistema y los separan por mes.
 import { useMemo, useState } from 'react'
-import { AlertCircle, CheckCircle2, Clock, PartyPopper } from 'lucide-react'
+import { AlertCircle, Clock, PartyPopper } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { Vacio } from '../components/ui'
 import ReciboFila from '../components/ReciboFila'
@@ -17,15 +17,14 @@ const GRUPOS = [
   { k: 'mes', t: 'Pendientes del mes', punto: 'bg-zinc-500', acento: 'border-l-zinc-500', titulo: 'text-tinta' },
 ]
 
-// Filtro → estado que se busca, textos de "no hay" y orden de los meses (los pagados, del más reciente al más antiguo)
+// Filtro → estado que se busca y textos de "no hay". Los pagados no se muestran: solo van en el reporte mensual.
 const FILTROS = {
-  Pagado: { estado: 'Pagado', icono: CheckCircle2, vacio: 'No hay pagos completados', texto: 'Los recibos pagados aparecerán aquí, separados por mes.', recientePrimero: true },
-  Pendiente: { estado: 'Pendiente', icono: Clock, vacio: 'No hay pagos pendientes', texto: 'No queda ningún recibo por pagar.', recientePrimero: false },
-  Vencido: { estado: 'Vencido', icono: AlertCircle, vacio: 'No hay pagos vencidos', texto: 'No hay recibos sin pagar con la fecha límite vencida.', recientePrimero: false },
+  Pendiente: { estado: 'Pendiente', icono: Clock, vacio: 'No hay pagos pendientes', texto: 'No queda ningún recibo por pagar.' },
+  Vencido: { estado: 'Vencido', icono: AlertCircle, vacio: 'No hay pagos vencidos', texto: 'No hay recibos sin pagar con la fecha límite vencida.' },
 }
 
-/** Agrupa los recibos por mes de su fecha límite: [{ clave: 'aaaa-mm', titulo: 'Octubre 2026', recibos: [...] }]. */
-function agruparPorMes(lista, recientePrimero) {
+/** Agrupa los recibos por mes de su fecha límite, del más antiguo al más nuevo: [{ clave: 'aaaa-mm', titulo: 'Octubre 2026', recibos: [...] }]. */
+function agruparPorMes(lista) {
   const meses = new Map()
   for (const r of lista) {
     const { a, m } = partes(r.fechaLimite)
@@ -34,19 +33,19 @@ function agruparPorMes(lista, recientePrimero) {
     meses.get(clave).recibos.push(r)
   }
   const orden = (x, y) => (x < y ? -1 : x > y ? 1 : 0)
-  const grupos = [...meses.values()].sort((x, y) => orden(x.clave, y.clave) * (recientePrimero ? -1 : 1))
-  grupos.forEach((g) => g.recibos.sort((x, y) => orden(x.fechaLimite, y.fechaLimite) * (recientePrimero ? -1 : 1)))
+  const grupos = [...meses.values()].sort((x, y) => orden(x.clave, y.clave))
+  grupos.forEach((g) => g.recibos.sort((x, y) => orden(x.fechaLimite, y.fechaLimite)))
   return grupos
 }
 
 export default function AvisosPage() {
   const { recibos } = useDatos()
   const hoy = hoyISO()
-  const [filtro, setFiltro] = useState('Todos') // Todos | Pagado | Pendiente | Vencido
+  const [filtro, setFiltro] = useState('Todos') // Todos | Pendiente | Vencido
   const g = agruparAvisos(recibos, hoy)
   const f = FILTROS[filtro]
 
-  const meses = useMemo(() => (f ? agruparPorMes(recibos.filter((r) => estadoVisible(r, hoy) === f.estado), f.recientePrimero) : []), [recibos, hoy, f])
+  const meses = useMemo(() => (f ? agruparPorMes(recibos.filter((r) => estadoVisible(r, hoy) === f.estado)) : []), [recibos, hoy, f])
   const cantidad = meses.reduce((n, m) => n + m.recibos.length, 0)
 
   return (
@@ -63,7 +62,6 @@ export default function AvisosPage() {
           className="h-11 rounded-xl border border-borde bg-sup px-3 text-sm font-semibold text-tinta outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/25"
         >
           <option value="Todos">Todos</option>
-          <option value="Pagado">Pagados</option>
           <option value="Pendiente">Pendientes</option>
           <option value="Vencido">Vencidos</option>
         </select>

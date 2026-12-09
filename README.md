@@ -77,10 +77,10 @@ Al registrar o corregir un pago, el asistente **debe subir la foto del voucher**
 ## Guion de demo (3 minutos)
 
 **Asistente (PIN 1234)**
-1. *Calendario*: contadores del mes (solo cantidades) y **Pagos del mes** con filtro Todos/Pagados/Pendientes/Vencidos. Tocar un día → panel con "Ver detalle".
+1. *Calendario*: por defecto muestra solo las **deudas por pagar**: las del mes que se mira más las de meses anteriores que siguen sin pagarse (separadas en "De meses anteriores" y "De este mes"), con contadores de Pendientes y Vencidos y filtro Todos/Pendientes/Vencidos. Las deudas ya pagadas no se ven (irán en el reporte mensual). Tocar un día → panel con "Ver detalle".
 2. *Avisos*: Vence hoy, Vence en 3 días, Vencidos.
 3. *Nuevo recibo*: dejar vacío y guardar (mensajes claros); escribir un código que ya existe → **"Este código ya está registrado"**.
-4. Abrir un recibo pendiente → **Registrar pago** → ya viene el monto, la fecha y el medio usado la última vez → **sube la foto del voucher** → **Confirmar pago** ✔. Ver "Pago realizado", la foto, el recibo en verde y el contador de Pagados +1.
+4. Abrir un recibo pendiente → **Registrar pago** → ya viene el monto, la fecha y el medio usado la última vez → **sube la foto del voucher** → **Confirmar pago** ✔. Ver "Pago realizado" y la foto; al volver al calendario, esa deuda ya no aparece en la lista (las pagadas no se muestran).
 5. Editar y eliminar un recibo pendiente (con confirmación). Mostrar que un recibo pagado solo permite **Corregir pago**.
 6. *Préstamos*: **Nuevo préstamo** → número de cuotas y monto → el total se calcula solo → vista previa → Guardar. Pagar una cuota con mora/interés.
 7. **Cerrar sesión**.
