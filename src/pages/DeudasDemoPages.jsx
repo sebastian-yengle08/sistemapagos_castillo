@@ -6,8 +6,10 @@ import { iniciarPagoSimulado, resolverPagoSimulado } from '../data/store'
 import { deudasVisibles } from '../data/demoRules'
 import { hoyISO, formatoFecha } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
-import { Boton, Tarjeta, claseInput } from '../components/ui'
-import { sum, campo, Encabezado, Fila, estadoDeuda } from './Sprint2Common'
+import { CheckCircle2, ChevronRight, Plus, Search, SearchX } from 'lucide-react'
+import { Boton, Tarjeta, claseInput, claseBoton, EncabezadoPagina, Indicador, Insignia, Interruptor, Selector, Vacio } from '../components/ui'
+import { iconoDeTipo } from '../components/ReciboFila'
+import { sum, campo, Encabezado, estadoDeuda } from './Sprint2Common'
 
 export function DeudasPage() {
   const { recibos } = useDatos()
@@ -25,44 +27,44 @@ export function DeudasPage() {
       (!estado || estadoDeuda(r, hoy) === estado) &&
       `${r.empresa} ${r.codigo}`.toLowerCase().includes(busqueda.toLowerCase()),
   )
+  const vencido = sum(actual.filter((r) => r.fechaLimite < hoy))
+  const venceHoy = sum(actual.filter((r) => r.fechaLimite === hoy))
   const indicadores = [
-    ['Pendiente por pagar', sum(actual)],
-    ['Vencido', sum(actual.filter((r) => r.fechaLimite < hoy))],
-    ['Vence hoy', sum(actual.filter((r) => r.fechaLimite === hoy))],
-    [
-      'Pendiente del mes',
-      sum(
-        pendientes.filter((r) => r.fechaLimite.slice(0, 7) === hoy.slice(0, 7)),
-      ),
-    ],
+    { etiqueta: 'Pendiente por pagar', valor: sum(actual), nota: `${actual.length} ${actual.length === 1 ? 'obligación' : 'obligaciones'} del mes y anteriores`, destacado: true },
+    { etiqueta: 'Vencido', valor: vencido, tono: vencido > 0 ? 'venc' : 'neutro' },
+    { etiqueta: 'Vence hoy', valor: venceHoy, tono: venceHoy > 0 ? 'pend' : 'neutro' },
+    { etiqueta: 'Pendiente del mes', valor: sum(pendientes.filter((r) => r.fechaLimite.slice(0, 7) === hoy.slice(0, 7))), tono: 'neutro' },
   ]
+  const hayFiltros = Boolean(busqueda || tipo || estado || futuras)
+  const limpiarFiltros = () => {
+    setBusqueda('')
+    setTipo('')
+    setEstado('')
+    setFuturas(false)
+  }
   return (
-    <div>
-      <Encabezado
+    <div className="obligations-page">
+      <EncabezadoPagina
         titulo="Obligaciones"
-        texto="Obligaciones pendientes del mes y anteriores."
+        texto="Obligaciones impagas del mes actual y de meses anteriores."
       >
         {perfil === 'asistente' && (
-          <Link
-            to="/recibos/nuevo"
-            className="rounded-full bg-brand px-5 py-3 font-semibold text-white"
-          >
-            + Nueva obligación
+          <Link to="/recibos/nuevo" state={{ origen: '/deudas' }} className={claseBoton('primario')}>
+            <Plus size={18} aria-hidden="true" /> Nueva obligación
           </Link>
         )}
-      </Encabezado>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {indicadores.map(([label, valor]) => (
-          <Tarjeta key={label} className="p-4">
-            <p className="text-sm text-suave">{label}</p>
-            <p className="mt-1 text-xl font-bold">{formatoSoles(valor)}</p>
-          </Tarjeta>
+      </EncabezadoPagina>
+      <div className="kpi-grid">
+        {indicadores.map((item, indice) => (
+          <Indicador key={item.etiqueta} {...item} valor={formatoSoles(item.valor)} indice={indice} />
         ))}
       </div>
-      <div className="my-5 flex flex-wrap gap-3">
-        <label className="flex-1 min-w-48">
+      <div className="toolbar reveal" style={{ '--i': 4 }} role="search" aria-label="Filtrar obligaciones">
+        <label className="search-field">
           <span className="sr-only">Buscar obligación</span>
+          <Search size={18} aria-hidden="true" />
           <input
+            type="search"
             className={claseInput()}
             placeholder="Buscar empresa o código"
             value={busqueda}
@@ -71,54 +73,61 @@ export function DeudasPage() {
         </label>
         <label>
           <span className="sr-only">Filtrar estado</span>
-          <select
-            className={claseInput()}
-            value={estado}
-            onChange={(e) => setEstado(e.target.value)}
-          >
-            <option value="">Todos los estados</option>
-            {['Pendiente', 'Vence hoy', 'Vencida', 'Pago en procesamiento'].map(
-              (valor) => (
-                <option key={valor}>{valor}</option>
-              ),
-            )}
-          </select>
+          <Selector value={estado} onChange={(e) => setEstado(e.target.value)}>
+            <option value="">Estado: todos</option>
+            {['Pendiente', 'Vence hoy', 'Vencida', 'Pago en procesamiento'].map((valor) => (
+              <option key={valor}>{valor}</option>
+            ))}
+          </Selector>
         </label>
         <label>
-          <span className="sr-only">Filtrar tipo</span>
-          <select
-            className={claseInput()}
-            value={tipo}
-            onChange={(e) => setTipo(e.target.value)}
-          >
-            <option value="">Todos los tipos</option>
+          <span className="sr-only">Filtrar categoría</span>
+          <Selector value={tipo} onChange={(e) => setTipo(e.target.value)}>
+            <option value="">Categoría: todas</option>
             {['Servicio', 'Proveedor', 'Impuesto', 'Préstamo'].map((t) => (
               <option key={t}>{t}</option>
             ))}
-          </select>
+          </Selector>
         </label>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={futuras}
-            onChange={(e) => setFuturas(e.target.checked)}
-          />{' '}
-          Incluir futuras
-        </label>
+        <Interruptor checked={futuras} onChange={setFuturas}>Incluir futuras</Interruptor>
       </div>
-      <Tarjeta>
+      <section className="panel obligations-panel reveal" style={{ '--i': 5 }} aria-label="Listado de obligaciones">
+        <div className="obligations-caption">
+          <p><strong>{visibles.length}</strong> {visibles.length === 1 ? 'obligación' : 'obligaciones'}{futuras ? ' · incluye futuras' : ''}</p>
+          {hayFiltros && <button type="button" className={claseBoton('fantasma', { className: 'btn-compact' })} onClick={limpiarFiltros}>Limpiar filtros</button>}
+        </div>
         {visibles.length ? (
           <div className="obligations-table">
-            <div className="obligation-head" aria-hidden="true"><span>Beneficiario</span><span>Categoría</span><span>Vencimiento</span><span>Importe</span><span>Estado</span></div>
-            {visibles.map((r) => <Link key={r.id} to={`/recibos/${r.id}`} state={{ origen: '/deudas' }} className="obligation-row">
-              <span className="obligation-name"><strong>{r.empresa}</strong><small>{r.codigo}</small></span>
-              <span>{r.tipo}</span><span>{formatoFecha(r.fechaLimite)}</span><strong>{formatoSoles(r.monto)}</strong><span className={`obligation-state ${r.fechaLimite < hoy ? 'status-overdue' : r.fechaLimite === hoy ? 'status-today' : ''}`}>{estadoDeuda(r, hoy)}</span>
-            </Link>)}
+            <div className="obligation-head" aria-hidden="true"><span>Beneficiario</span><span>Categoría</span><span>Vencimiento</span><span>Importe</span><span>Estado</span><span /></div>
+            {visibles.map((r) => {
+              const IconoTipo = iconoDeTipo(r.tipo)
+              const estadoFila = estadoDeuda(r, hoy)
+              return (
+                <Link key={r.id} to={`/recibos/${r.id}`} state={{ origen: '/deudas' }} className="obligation-row" aria-label={`${r.empresa}, ${r.tipo}, vence ${formatoFecha(r.fechaLimite)}, ${formatoSoles(r.monto)}, ${estadoFila}`}>
+                  <span className="obligation-name">
+                    <span className={`obligation-icon ${estadoFila === 'Vencida' ? 'is-overdue' : ''}`} aria-hidden="true"><IconoTipo size={18} /></span>
+                    <span><strong>{r.empresa}</strong><small>{r.codigo}</small></span>
+                  </span>
+                  <span className="obligation-type">{r.tipo}</span>
+                  <span className="obligation-date">{formatoFecha(r.fechaLimite)}</span>
+                  <strong className="obligation-amount">{formatoSoles(r.monto)}</strong>
+                  <span className="obligation-state"><Insignia estado={estadoFila} tamano="sm" /></span>
+                  <ChevronRight size={18} className="obligation-arrow" aria-hidden="true" />
+                </Link>
+              )
+            })}
           </div>
         ) : (
-          <p className="p-6 text-suave">No hay obligaciones para estos filtros.</p>
+          <Vacio
+            compacto
+            icono={hayFiltros ? SearchX : CheckCircle2}
+            titulo={hayFiltros ? 'Sin resultados para estos filtros' : 'No hay obligaciones pendientes'}
+            texto={hayFiltros ? 'Prueba con otra búsqueda o limpia los filtros.' : 'Las obligaciones pagadas se consultan en los reportes mensuales.'}
+          >
+            {hayFiltros && <Boton variante="secundario" onClick={limpiarFiltros}>Limpiar filtros</Boton>}
+          </Vacio>
         )}
-      </Tarjeta>
+      </section>
     </div>
   )
 }

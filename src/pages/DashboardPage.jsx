@@ -7,6 +7,7 @@ import { resumenDashboard, sumarMontos } from '../data/dashboard'
 import { hoyISO, fechaLarga, formatoFecha, sumarDias } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { estadoDeuda, tituloMes } from './Sprint2Common'
+import { EncabezadoPagina, claseBoton } from '../components/ui'
 
 const mesesCortos = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 
@@ -64,14 +65,14 @@ export default function DashboardPage() {
 
   return (
     <div className={`dashboard ${perfil === 'asistente' ? 'dashboard-assistant' : ''}`}>
-      <div className="dashboard-heading">
-        <div>
-          <p className="eyebrow">{perfil === 'gerente' ? 'VISIÓN GENERAL' : 'ESPACIO OPERATIVO'}</p>
-          <h1>{perfil === 'gerente' ? 'Dashboard' : 'Tu jornada'}</h1>
-          <p>{fechaLarga(hoy)} · {perfil === 'gerente' ? 'Resumen de las obligaciones de la empresa' : 'Organiza tus próximos vencimientos'}</p>
-        </div>
-        {perfil === 'asistente' && <Link className="primary-link" to="/recibos/nuevo" state={{ origen: '/' }}><Plus size={18} /> Nueva obligación</Link>}
-      </div>
+      <EncabezadoPagina
+        className="dashboard-heading"
+        antetitulo={perfil === 'gerente' ? 'Visión general' : 'Espacio operativo'}
+        titulo={perfil === 'gerente' ? 'Dashboard' : 'Tu jornada'}
+        texto={`${fechaLarga(hoy)} · ${perfil === 'gerente' ? 'Resumen de las obligaciones de la empresa' : 'Organiza tus próximos vencimientos'}`}
+      >
+        {perfil === 'asistente' && <Link className={claseBoton('primario')} to="/recibos/nuevo" state={{ origen: '/' }}><Plus size={18} aria-hidden="true" /> Nueva obligación</Link>}
+      </EncabezadoPagina>
 
       <div className="dashboard-grid">
         <section className="hero-panel panel">

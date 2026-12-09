@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom'
-import { Home, Wallet, CalendarDays, Bell, Landmark, Users, BarChart3, FileText, CreditCard, Settings, History, LogOut, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Home, Wallet, CalendarDays, Landmark, Users, BarChart3, FileText, CreditCard, Settings, History, LogOut, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useTema } from './useTema'
 import ControlTema from './ControlTema'
+import CentroNotificaciones from './CentroNotificaciones'
 
+// Avisos no tiene acceso propio: se consulta desde la campana del encabezado.
 const shared = [
   ['/', 'Inicio', Home],
   ['/deudas', 'Obligaciones', Wallet],
   ['/calendario', 'Calendario', CalendarDays],
-  ['/avisos', 'Avisos', Bell],
   ['/prestamos', 'Préstamos', Landmark],
 ]
+// Accesos fijos de la barra inferior móvil (el resto va en «Más»).
+const accesosMoviles = {
+  asistente: ['/', '/deudas', '/prestamos'],
+  gerente: ['/', '/deudas', '/estadisticas'],
+}
 const menus = {
   asistente: [...shared, ['/proveedores', 'Proveedores', Users], ['/configuracion', 'Configuración', Settings]],
   gerente: [...shared, ['/estadisticas', 'Panorama', BarChart3], ['/reportes', 'Reportes', FileText], ['/metodos', 'Medios de pago', CreditCard], ['/proveedores', 'Proveedores', Users], ['/configuracion', 'Configuración', Settings], ['/historial', 'Historial', History]],
@@ -91,20 +97,20 @@ export default function Layout() {
           <div className="topbar-identity"><span className="topbar-brand">Pagos Castillo</span><span className="demo-label">Demostración local</span></div>
           <div>
             <ControlTema theme={theme} setTheme={setTheme} />
-            <Link className="icon-button" to="/avisos" aria-label="Avisos"><Bell size={19} /></Link>
+            <CentroNotificaciones />
             <span className="profile"><span>{perfil === 'gerente' ? 'GR' : 'AS'}</span><strong>{perfil === 'gerente' ? 'Gerente' : 'Asistente'}</strong></span>
           </div>
         </header>
         <main className="main-content" key={location.pathname}><Outlet /></main>
       </div>
       <nav className="mobile-nav" aria-label="Navegación móvil">
-        {[menus[perfil][0], menus[perfil][1], menus[perfil][perfil === 'gerente' ? 5 : 4]].map(nav)}
+        {accesosMoviles[perfil].map((ruta) => menus[perfil].find(([to]) => to === ruta)).map(nav)}
         <button ref={trigger} className={'nav-item' + (open ? ' active' : '')} onClick={() => setOpen(!open)} aria-expanded={open}><Menu size={20} /><span>Más</span></button>
       </nav>
       {open && <div className={`sheet-backdrop ${closing ? 'closing' : ''}`} onClick={closeMenu}>
         <div ref={sheet} className="sheet" role="dialog" aria-modal="true" aria-label="Más opciones" onClick={event => event.stopPropagation()}>
           <div className="sheet-head"><strong>Más opciones</strong><button autoFocus onClick={closeMenu} aria-label="Cerrar menú"><X /></button></div>
-          {menus[perfil].slice(2).map(nav)}
+          {menus[perfil].filter(([to]) => !accesosMoviles[perfil].includes(to)).map(nav)}
           <button className="nav-item" onClick={bloquear}><LogOut size={20} /><span>Cerrar sesión</span></button>
         </div>
       </div>}

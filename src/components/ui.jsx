@@ -1,37 +1,105 @@
-// Piezas visuales básicas reutilizables: botones, chips, insignias, ventanas, etc.
-import { useEffect, useRef } from 'react'
+// Piezas visuales reutilizables del sistema de diseño (etapa 2.1).
+// Todas leen los tokens de index.css, por lo que funcionan igual en tema claro y oscuro.
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, AlertCircle, X } from 'lucide-react'
+import { Check, AlertCircle, X, ChevronDown } from 'lucide-react'
 
-/** Botón. variante: primario | secundario | peligro. Mínimo 48 px de alto. */
+const VARIANTES_BOTON = {
+  primario: 'btn-primary',
+  secundario: 'btn-secondary',
+  fantasma: 'btn-ghost',
+  peligro: 'btn-danger',
+}
+
+/** Clases de botón para usarlas también en enlaces (<Link className={claseBoton('primario')}>). */
+export const claseBoton = (variante = 'secundario', { grande = false, className = '' } = {}) =>
+  `btn ${VARIANTES_BOTON[variante] ?? VARIANTES_BOTON.secundario}${grande ? ' btn-lg' : ''}${className ? ` ${className}` : ''}`
+
+/** Botón. variante: primario | secundario | fantasma | peligro. Mínimo 48 px de alto. */
 export function Boton({ variante = 'secundario', className = '', grande, children, ...props }) {
-  const base = 'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-all min-h-12 px-5 active:scale-[0.98] '
-  const v = {
-    primario: 'bg-brand text-white shadow-sm hover:brightness-110',
-    secundario: 'bg-slate-900/[.05] text-tinta border border-borde hover:bg-slate-900/10',
-    peligro: 'bg-venc-tx text-white hover:brightness-110',
-  }[variante]
   return (
-    <button type="button" className={`${base}${v} ${grande ? 'min-h-14 text-lg w-full' : ''} ${className}`} {...props}>
+    <button type="button" className={claseBoton(variante, { grande, className })} {...props}>
       {children}
     </button>
   )
 }
 
-const ESTILOS_ESTADO = {
-  Pendiente: { cls: 'bg-pend-bg text-pend-tx border-pend-bd', dot: 'bg-[#f59e0b]' },
-  Pagado: { cls: 'bg-pag-bg text-pag-tx border-pag-bd', dot: 'bg-[#16a34a]' },
-  Vencido: { cls: 'bg-venc-bg text-venc-tx border-venc-bd', dot: 'bg-[#dc2626]' },
+/** Encabezado de página: antetítulo, título, descripción y acciones. */
+export function EncabezadoPagina({ antetitulo, titulo, texto, children, className = '' }) {
+  return (
+    <header className={`page-heading ${className}`}>
+      <div>
+        {antetitulo && <p className="eyebrow">{antetitulo}</p>}
+        <h1 className="page-title">{titulo}</h1>
+        {texto && <p className="page-subtitle">{texto}</p>}
+      </div>
+      {children && <div className="page-actions">{children}</div>}
+    </header>
+  )
 }
 
-/** Insignia de estado: color + punto + palabra. */
-export function Insignia({ estado }) {
-  const s = ESTILOS_ESTADO[estado]
+/**
+ * Tonos semánticos compartidos. El color solo aparece cuando comunica algo:
+ * pendiente (neutro), vence hoy (ámbar), vencido (rojo), pagado (verde), en proceso (azul).
+ */
+export const TONOS = {
+  neutro: { cls: 'bg-sup3 text-suave border-borde', dot: 'bg-terc' },
+  pend: { cls: 'bg-pend-bg text-pend-tx border-pend-bd', dot: 'bg-pend-dot' },
+  venc: { cls: 'bg-venc-bg text-venc-tx border-venc-bd', dot: 'bg-venc-dot' },
+  pag: { cls: 'bg-pag-bg text-pag-tx border-pag-bd', dot: 'bg-pag-dot' },
+  info: { cls: 'bg-info-bg text-info-tx border-info-bd', dot: 'bg-info-dot' },
+}
+
+const TONO_DE_ESTADO = {
+  Pendiente: 'neutro',
+  'Vence hoy': 'pend',
+  Vencido: 'venc',
+  Vencida: 'venc',
+  Pagado: 'pag',
+  Pagada: 'pag',
+  'Pago en procesamiento': 'info',
+}
+
+/** Tono semántico de un estado de obligación. */
+export const tonoDeEstado = (estado) => TONOS[TONO_DE_ESTADO[estado] ?? 'neutro']
+
+/** Insignia de estado: color + punto + palabra (nunca solo color). */
+export function Insignia({ estado, tamano = 'md', className = '' }) {
+  const s = tonoDeEstado(estado)
+  const medida = tamano === 'sm' ? 'gap-1.5 px-2.5 py-0.5 text-xs' : 'gap-1.5 px-3 py-0.5 text-sm'
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-sm font-semibold ${s.cls}`}>
-      <span className={`h-2 w-2 rounded-full ${s.dot}`} aria-hidden="true" />
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full border font-semibold ${medida} ${s.cls} ${className}`}>
+      <span className={`h-2 w-2 shrink-0 rounded-full ${s.dot}`} aria-hidden="true" />
       {estado}
     </span>
+  )
+}
+
+/** Indicador financiero o de conteo. destacado: tarjeta protagonista con profundidad azul. */
+export function Indicador({ etiqueta, valor, nota, tono, destacado = false, indice = 0, className = '' }) {
+  return (
+    <div className={`kpi surface reveal ${destacado ? 'kpi-featured' : ''} ${className}`} style={{ '--i': indice }} data-tono={tono}>
+      <p className="kpi-label">
+        {tono && <span className="kpi-dot" aria-hidden="true" />}
+        {etiqueta}
+      </p>
+      <p className="kpi-value">{valor}</p>
+      {nota && <p className="kpi-note">{nota}</p>}
+    </div>
+  )
+}
+
+/** Control segmentado (filtros excluyentes). opciones: [{ valor, etiqueta, cantidad? }] */
+export function Segmentado({ opciones, valor, onCambio, etiqueta, className = '' }) {
+  return (
+    <div className={`segmented ${className}`} role="group" aria-label={etiqueta}>
+      {opciones.map((opcion) => (
+        <button key={opcion.valor} type="button" aria-pressed={valor === opcion.valor} onClick={() => onCambio(opcion.valor)}>
+          {opcion.etiqueta}
+          {opcion.cantidad !== undefined && <span className="segmented-count">{opcion.cantidad}</span>}
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -43,8 +111,8 @@ export function Chip({ activo, onClick, children, nota }) {
       role="radio"
       aria-checked={!!activo}
       onClick={onClick}
-      className={`inline-flex min-h-12 items-center gap-1.5 rounded-full px-4 text-base transition-colors ${
-        activo ? 'border-[1.5px] border-brand bg-brand/15 font-bold text-brand' : 'border border-borde bg-slate-900/[.04] text-tinta hover:bg-slate-900/10'
+      className={`chip inline-flex min-h-12 items-center gap-1.5 rounded-full px-4 text-base ${
+        activo ? 'border-[1.5px] border-brand bg-brand-soft font-bold text-brand-tx' : 'border border-borde bg-sup text-tinta hover:bg-sup3'
       }`}
     >
       {activo && <Check size={18} aria-hidden="true" />}
@@ -59,14 +127,14 @@ export function Chip({ activo, onClick, children, nota }) {
 /** Campo de formulario con etiqueta y mensaje de error. */
 export function Campo({ etiqueta, id, error, ayuda, children }) {
   return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-base font-semibold">
+    <div className="field">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-tinta">
         {etiqueta}
       </label>
       {children}
-      {ayuda && !error && <p className="mt-1 text-sm text-suave">{ayuda}</p>}
+      {ayuda && !error && <p className="mt-1.5 text-sm text-suave">{ayuda}</p>}
       {error && (
-        <p role="alert" className="mt-1 flex items-center gap-1 text-sm font-semibold text-venc-tx">
+        <p role="alert" className="field-error mt-1.5 flex items-center gap-1 text-sm font-semibold text-venc-tx">
           <AlertCircle size={16} aria-hidden="true" /> {error}
         </p>
       )}
@@ -75,15 +143,73 @@ export function Campo({ etiqueta, id, error, ayuda, children }) {
 }
 
 export const claseInput = (error) =>
-  `h-12 w-full rounded-xl border bg-sup px-4 text-base text-tinta outline-none transition placeholder:text-terc focus:border-brand focus:ring-4 focus:ring-brand/25 ${
-    error ? 'border-venc-tx' : 'border-slate-300'
+  `input-control h-12 w-full rounded-xl border bg-sup px-4 text-base text-tinta outline-none placeholder:text-terc focus:border-brand focus:ring-4 focus:ring-brand/20 ${
+    error ? 'border-venc-tx' : 'border-borde-fuerte hover:border-terc'
   }`
 
-/** Ventana: centrada en escritorio, hoja inferior en celular. */
-export function Ventana({ abierta, onCerrar, titulo, children, ancho = 'max-w-lg', lateral = false }) {
+/** Selector nativo con la apariencia del sistema y flecha propia. */
+export function Selector({ error, className = '', children, ...props }) {
+  return (
+    <span className={`select-wrap ${className}`}>
+      <select className={`${claseInput(error)} appearance-none pr-10`} {...props}>
+        {children}
+      </select>
+      <ChevronDown size={18} className="select-arrow" aria-hidden="true" />
+    </span>
+  )
+}
+
+/** Interruptor accesible (checkbox con rol switch). */
+export function Interruptor({ checked, onChange, children, className = '', disabled = false }) {
+  return (
+    <label className={`switch ${disabled ? 'is-disabled' : ''} ${className}`}>
+      <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span className="switch-track" aria-hidden="true"><span className="switch-thumb" /></span>
+      <span className="switch-label">{children}</span>
+    </label>
+  )
+}
+
+const DURACION_SALIDA = 220
+const prefiereMenosMovimiento = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * Mantiene montado un panel durante su animación de salida.
+ * Devuelve [montado, saliendo]. Con movimiento reducido se desmonta de inmediato.
+ */
+export function usePresencia(abierto, duracion = DURACION_SALIDA) {
+  const [montado, setMontado] = useState(abierto)
+  const [saliendo, setSaliendo] = useState(false)
+  useEffect(() => {
+    if (abierto) {
+      setMontado(true)
+      setSaliendo(false)
+      return undefined
+    }
+    if (prefiereMenosMovimiento()) {
+      setMontado(false)
+      setSaliendo(false)
+      return undefined
+    }
+    setSaliendo(true)
+    const t = window.setTimeout(() => {
+      setMontado(false)
+      setSaliendo(false)
+    }, duracion)
+    return () => window.clearTimeout(t)
+  }, [abierto, duracion])
+  return [montado || abierto, saliendo && !abierto]
+}
+
+/** Ventana: centrada en escritorio, hoja inferior en celular. alto: clase de altura máxima del panel. */
+export function Ventana({ abierta, onCerrar, titulo, children, ancho = 'max-w-lg', lateral = false, alto = 'max-h-[92vh]', className = '' }) {
   const contenedor = useRef(null)
   const cerrarActual = useRef(onCerrar)
   cerrarActual.current = onCerrar
+  const [montada, saliendo] = usePresencia(abierta)
+  // Durante la salida se muestra el último contenido para que la hoja no se vacíe mientras se va.
+  const ultimoContenido = useRef(children)
+  if (abierta) ultimoContenido.current = children
   useEffect(() => {
     if (!abierta) return
     const previo = document.activeElement
@@ -119,40 +245,42 @@ export function Ventana({ abierta, onCerrar, titulo, children, ancho = 'max-w-lg
       if (previo?.isConnected) previo.focus()
     }
   }, [abierta])
-  if (!abierta) return null
+  if (!montada) return null
   return createPortal(
-    <div className={`modal-overlay fixed inset-0 flex items-end justify-center bg-slate-900/45 ${lateral ? 'drawer-overlay' : 'sm:items-center sm:p-4'}`} onMouseDown={(e) => e.target === e.currentTarget && onCerrar?.()}>
-      <div ref={contenedor} tabIndex={-1} role="dialog" aria-modal="true" aria-label={titulo} className={`subir max-h-[92vh] w-full ${ancho} overflow-y-auto rounded-t-[28px] border border-slate-300 bg-sup2 p-5 shadow-[0_24px_64px_-12px_rgba(15,23,42,.35)] ${lateral ? 'drawer-panel' : 'sm:rounded-[28px] sm:p-6'}`}>
+    <div className={`modal-overlay fixed inset-0 flex items-end justify-center ${lateral ? 'drawer-overlay' : 'sm:items-center sm:p-4'} ${saliendo ? 'is-leaving' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onCerrar?.()}>
+      <div ref={contenedor} tabIndex={-1} role="dialog" aria-modal="true" aria-label={titulo} className={`sheet-panel subir ${alto} w-full ${ancho} overflow-y-auto overscroll-contain rounded-t-[28px] border border-borde bg-sup2 p-5 shadow-[var(--pc-shadow-overlay)] ${lateral ? 'drawer-panel' : 'sm:rounded-[28px] sm:p-6'} ${className}`}>
+        <span className="sheet-grabber" aria-hidden="true" />
         {onCerrar && (
-          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="float-right -mr-1 -mt-1 rounded-full p-2 text-suave hover:bg-slate-900/10">
+          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="float-right -mr-1 -mt-1 rounded-full p-2 text-suave transition-colors hover:bg-sup3 hover:text-tinta">
             <X size={22} />
           </button>
         )}
-        {children}
+        {abierta ? children : ultimoContenido.current}
       </div>
     </div>, document.body
   )
 }
 
 /** Estado vacío amable. */
-export function Vacio({ icono: Icono, titulo, texto, children }) {
+export function Vacio({ icono: Icono, titulo, texto, children, compacto = false }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-slate-900/[.03] px-6 py-10 text-center">
+    <div className={`empty-state flex flex-col items-center gap-2 rounded-2xl border border-dashed border-borde-fuerte bg-sup3/60 text-center ${compacto ? 'px-5 py-7' : 'px-6 py-10'}`}>
       {Icono && (
-        <span className="mb-1 grid h-14 w-14 place-items-center rounded-full bg-brand/10 text-brand">
-          <Icono size={28} aria-hidden="true" />
+        <span className="mb-1 grid h-12 w-12 place-items-center rounded-2xl bg-brand-soft text-brand-tx">
+          <Icono size={24} aria-hidden="true" />
         </span>
       )}
-      <p className="text-lg font-bold">{titulo}</p>
-      {texto && <p className="max-w-xs text-suave">{texto}</p>}
+      <p className="font-display text-lg font-bold text-tinta">{titulo}</p>
+      {texto && <p className="max-w-xs text-sm text-suave">{texto}</p>}
       {children}
     </div>
   )
 }
 
+/** Superficie base para tarjetas. Los paneles principales usan la clase .panel. */
 export function Tarjeta({ className = '', children, ...p }) {
   return (
-    <div className={`rounded-2xl border border-borde bg-sup shadow-[0_1px_3px_rgba(15,23,42,.06),0_1px_2px_rgba(15,23,42,.04)] ${className}`} {...p}>
+    <div className={`surface ${className}`} {...p}>
       {children}
     </div>
   )

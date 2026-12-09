@@ -46,6 +46,43 @@ La carpeta contiene las cinco imágenes y los tres vídeos anteriores. El contex
 | Medios de pago | [Drawer escritorio](./evidencias/etapa-2-final/drawer-escritorio.png), [hoja móvil](./evidencias/etapa-2-final/drawer-movil.png), [tarjetas de la actualización](./evidencias/etapa-2-actualizacion/medios-escritorio.png) | Validar animación, desactivación, reactivación y estado vacío con el código actual. Los medios son ficticios. |
 | Historial | No se identificó una captura específica entre los archivos disponibles. | Revisar consistencia visual y cobertura de eventos. |
 
+## Etapa 2.1.B — Módulos (pendiente de revisión)
+
+Capturas y grabaciones del 9 de diciembre de 2026 en `evidencias/etapa-2-1b/`, generadas con Chrome headless sobre el servidor de desarrollo y datos de demostración recién restablecidos. Se guardan en resolución original: escritorio 1440 × 900 a 1×, móvil 390 × 844 a 2× (780 × 1688).
+
+| Pantalla | Evidencias |
+| --- | --- |
+| Centro de notificaciones | [Panel de escritorio (gerente)](./evidencias/etapa-2-1b/notificaciones-escritorio.png), [hoja móvil (asistente)](./evidencias/etapa-2-1b/notificaciones-movil-hoja.png), [vista completa `/avisos`](./evidencias/etapa-2-1b/notificaciones-vista-completa.png) |
+| Calendario | [Escritorio con día seleccionado](./evidencias/etapa-2-1b/calendario-escritorio-dia.png) |
+| Préstamos | [Lista](./evidencias/etapa-2-1b/prestamos-escritorio.png), [detalle claro](./evidencias/etapa-2-1b/prestamo-detalle-escritorio.png), [detalle oscuro](./evidencias/etapa-2-1b/prestamo-detalle-escritorio-oscuro.png), [cronograma móvil](./evidencias/etapa-2-1b/prestamo-cronograma-movil.png) |
+| Proveedores | [Escritorio con ficha](./evidencias/etapa-2-1b/proveedores-escritorio-ficha.png), [ficha móvil](./evidencias/etapa-2-1b/proveedores-movil-ficha.png) |
+| Configuración | [Apariencia, escritorio oscuro](./evidencias/etapa-2-1b/configuracion-escritorio-oscuro.png), [notificaciones, móvil](./evidencias/etapa-2-1b/configuracion-movil-notificaciones.png) |
+| Obligaciones | [Final de la lista sobre la barra inferior móvil](./evidencias/etapa-2-1b/obligaciones-movil-final-lista.png) |
+
+| Grabación | Contenido |
+| --- | --- |
+| [recorrido-escritorio.webm](./evidencias/etapa-2-1b/recorrido-escritorio.webm) | 1280 × 800: panel de la campana (apertura y cierre con Escape), cambio de mes en ambos sentidos, diálogo del día, anillo de préstamos y filtro del cronograma. |
+| [recorrido-movil.webm](./evidencias/etapa-2-1b/recorrido-movil.webm) | 390 × 844: hoja de notificaciones, hoja del día del calendario y alternancia directorio↔ficha de proveedores. |
+
+Estas evidencias reemplazan como estado actual a las capturas de Calendario de `etapa-2-1a/` y a las de Préstamos, Proveedores, Configuración y Avisos de `etapa-2-final/modulos/`.
+
+Notas sobre la cobertura:
+- Las capturas de `etapa-2-1a/` de escritorio están reducidas a 800 px, no a resolución original.
+- No hay capturas de 2.1.B de Calendario en modo oscuro ni en tableta (768 px); se validaron en el barrido de navegador, pero sin imagen.
+- El informe de traspaso está en [INFORME_CLAUDE.md](./INFORME_CLAUDE.md).
+
+## Etapa 2.1.A — Sistema de diseño (aprobada)
+
+Capturas del 9 de diciembre de 2026 en `evidencias/etapa-2-1a/`, tomadas del servidor de desarrollo con datos de demostración. Las de escritorio se emularon a 1440 × 900 y se guardaron reducidas; las móviles a 390 × 844.
+
+| Pantalla | Evidencias |
+| --- | --- |
+| Dashboard | [Gerente, escritorio claro](./evidencias/etapa-2-1a/dashboard-gerente-escritorio.jpg), [asistente, móvil](./evidencias/etapa-2-1a/dashboard-asistente-movil.jpg) |
+| Obligaciones | [Escritorio claro](./evidencias/etapa-2-1a/obligaciones-escritorio.jpg), [escritorio oscuro](./evidencias/etapa-2-1a/obligaciones-escritorio-oscuro.jpg), [móvil, indicadores y filtros](./evidencias/etapa-2-1a/obligaciones-movil-asistente.jpg), [móvil, listado](./evidencias/etapa-2-1a/obligaciones-movil-listado.jpg) |
+| Calendario | [Escritorio con día seleccionado](./evidencias/etapa-2-1a/calendario-escritorio-dia.jpg), [escritorio oscuro](./evidencias/etapa-2-1a/calendario-escritorio-oscuro.jpg), [móvil](./evidencias/etapa-2-1a/calendario-movil-asistente.jpg), [móvil, hoja del día](./evidencias/etapa-2-1a/calendario-movil-hoja-dia.jpg) |
+
+Estas capturas reemplazan como estado actual a `evidencias/etapa-2/obligaciones-*` y `evidencias/etapa-2-final/modulos/calendario.png`, que pasan a ser históricas. El Calendario se rediseñó después en 2.1.B.
+
 ## Movimiento aprobado y evidencia disponible
 
 | Movimiento | Referencia de dirección | Evidencia de implementación |

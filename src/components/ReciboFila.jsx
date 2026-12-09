@@ -14,12 +14,12 @@ export default function ReciboFila({ recibo, hoy, compacta, acento }) {
   const { pathname } = useLocation()
   const estado = estadoVisible(recibo, hoy)
   const Icono = iconoDeTipo(recibo.tipo)
-  const colorIcono = estado === 'Vencido' ? 'bg-venc-bg text-venc-tx' : estado === 'Pagado' ? 'bg-pag-bg text-pag-tx' : 'bg-brand/10 text-brand'
+  const colorIcono = estado === 'Vencido' ? 'bg-venc-bg text-venc-tx' : estado === 'Pagado' ? 'bg-pag-bg text-pag-tx' : 'bg-brand-soft text-brand-soft-tx'
   return (
     <Link
       to={`/recibos/${recibo.id}`}
       state={{ origen: pathname }}
-      className={`flex items-center gap-3 rounded-2xl border bg-sup p-3 transition-shadow hover:bg-sup2 sm:p-4 ${estado === 'Vencido' ? 'border-venc-bd' : 'border-borde'} ${acento ? `border-l-4 ${acento}` : ''}`}
+      className={`flex items-center gap-3 rounded-2xl border bg-sup p-3 transition-colors hover:border-borde-fuerte hover:bg-sup3/50 sm:p-4 ${estado === 'Vencido' ? 'border-venc-bd' : 'border-borde'} ${acento ? `border-l-4 ${acento}` : ''}`}
     >
       <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${colorIcono}`}>
         <Icono size={22} aria-hidden="true" />

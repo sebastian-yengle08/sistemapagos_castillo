@@ -20,6 +20,41 @@ La etapa 1.1 recibió aprobación visual de los fundamentos, el login, los dashb
 
 **Siguiente alcance propuesto.** La etapa 2.1 consolida el sistema de diseño y refina el frontend. No sustituye la etapa 3 de validación final ni autoriza integraciones, despliegue o pagos reales.
 
+## Decisiones aprobadas para la etapa 2.1 (9 de diciembre de 2026)
+
+El usuario aprobó el diagnóstico y el plan de la etapa 2.1 con estas decisiones. Prevalecen sobre cualquier indicación anterior que las contradiga.
+
+1. **Azul de marca.** `#0866F5` es el color principal. Se consolidan los tokens de marca, superficies, textos, bordes y estados semánticos en ambos temas, respetando la paleta complementaria de la sección 6. Se elimina `#1f4e8c` como color primario. Los colores particulares de gradientes, ilustraciones y efectos decorativos pueden conservarse cuando estén justificados.
+2. **Tipografía.** Manrope para encabezados, títulos e indicadores financieros. Inter para textos, tablas, formularios y navegación. Las fuentes se cargan localmente en WOFF2. Se define una escala tipográfica consistente y responsive, sin tamaños arbitrarios ni encabezados excesivos.
+3. **Dependencias.** CSS para transiciones y animaciones sencillas. Se autoriza Motion for React cuando sea necesario para las animaciones premium de las referencias (tarjetas apiladas, transiciones entre vistas, paneles). Se autoriza Recharts si mejora la precisión, interactividad, accesibilidad y adaptación responsive de Panorama. No se añaden dependencias sin una necesidad concreta, pero tampoco se simplifican las animaciones aprobadas solo para evitarlas. Las animaciones son prioridad en escritorio y móvil.
+4. **Avisos.** Se traslada a un centro de notificaciones accesible desde la campana del encabezado y se elimina su acceso independiente del menú lateral. En escritorio funciona como panel desplegable y en móvil como panel inferior animado. Conserva el acceso al detalle de las obligaciones y permite consultar las notificaciones completas. Obligaciones gestiona y consulta deudas, Calendario planifica vencimientos y Notificaciones comunica eventos y alertas. Este centro visual no es la integración push real, que corresponde a Codex: no se simulan entregas ni se inventan estados de lectura persistentes.
+5. **Consistencia.** Dashboard y Obligaciones son la referencia de la estética implementada, complementada por las referencias originales. Se unifican encabezados, tipografía, espaciado, componentes y animaciones en todos los módulos. Se reutilizan los componentes de `ui.jsx` antes de crear otros. Tailwind y CSS pueden coexistir con un sistema coherente; se eliminan duplicaciones comprobadas, no estilos necesarios, y no se hace una migración masiva por motivos solo arquitectónicos.
+
+### Fases de la etapa 2.1
+
+- **2.1.A — Sistema de diseño.** Tokens, fuentes, escala tipográfica, componentes compartidos y criterios de animación, aplicados primero a Dashboard, Obligaciones y Calendario. Se presentan evidencias visuales y se espera aprobación antes de continuar.
+- **2.1.B — Consolidación de módulos.** Calendario (composición completa), Avisos como centro de notificaciones, Préstamos (composición, indicadores y cronograma), Proveedores (directorio y navegación móvil) y Configuración (referencias premium).
+- **2.1.C — Refinamiento funcional.** Formularios y detalles de obligaciones, pago manual y comprobantes, Panorama (importes, barras, ejes y selección), Reportes (PDF con tablas, identidad y paginación) y Medios de pago (animaciones, activas, desactivación, reactivación y estados vacíos).
+- **2.1.D — Validación.** Pruebas disponibles, ambos roles y temas, movimiento reducido y los tamaños de la sección 36, sin regresiones, desbordamientos ni errores de consola.
+
+### Aprobación de 2.1.A y decisiones de 2.1.B (9 de diciembre de 2026)
+
+La fase 2.1.A quedó aprobada: Pendiente en gris neutro, Vence hoy en ámbar, Vencido en rojo, botones con esquinas de 12 px, contadores del Calendario en cantidades, Manrope e Inter locales, tokens y componentes compartidos, y CSS para las animaciones actuales. Motion for React y Recharts siguen autorizados ante una necesidad concreta. Correcciones menores: reducir los antetítulos de páginas internas, compactar los filtros móviles de Obligaciones, no rediseñar otra vez el Dashboard, tomar la hoja inferior móvil del Calendario como referencia de paneles y asegurar que la navegación inferior fija no tape los últimos elementos.
+
+1. **Centro de notificaciones.** Panel anclado bajo la campana en escritorio; panel inferior animado de máximo 70 % de la altura disponible en móvil, con desplazamiento interno. `/avisos` se mantiene como vista completa desde «Ver todas» y sale del menú lateral y de «Más». La insignia cuenta, sin duplicar, las obligaciones impagas vencidas, que vencen hoy y que vencen en los próximos 3 días, y se actualiza cuando cambian los estados. Sin estados de lectura persistentes ni infraestructura push.
+2. **Préstamos.** No se añaden campos ni se modifica el modelo de datos, `store.js` ni el esquema de Supabase. Con los datos existentes se muestran saldo pendiente de cuotas, importe pagado, total programado, progreso de pago, cuotas pagadas y pendientes, próxima cuota y cronograma, diferenciando cuotas pagadas, pendientes y vencidas. No se usa «amortización del capital» porque los datos no separan capital e intereses, ni se inventan indicadores.
+3. **Mora e intereses.** No se modifican las fórmulas. Se documenta cómo se calculan saldo, intereses y mora (funciones y archivos), sin sumar intereses automáticamente para evitar doble contabilización. Si el saldo solo representa cuotas pendientes, la etiqueta lo dice explícitamente. La revisión de la lógica financiera queda pendiente para Codex.
+4. **Calendario, Proveedores y Configuración.** Se aprueban las propuestas de rediseño con estética premium, animaciones y experiencia móvil cuidadas, sin limitarse a colores y tipografía.
+5. **Validación.** Además del plan de pruebas, comprobar que las notificaciones excluyen obligaciones pagadas, que los permisos por rol se mantienen y que los indicadores de préstamos corresponden a los datos reales.
+
+La fase 2.1.B se ejecuta completa sin aprobación entre bloques, salvo un problema que exija cambiar reglas de negocio, modelo de datos o alcance, y se detiene antes de 2.1.C.
+
+**Aprobación de 2.1.B (9 de diciembre de 2026).** El usuario aprobó la fase 2.1.B tras revisar sus evidencias. No se inicia 2.1.C sin nuevas instrucciones. La revisión de la lógica financiera de préstamos (saldo, mora e intereses) queda para Codex. Sin commit, push ni merge; no se hace push hasta que el usuario lo indique expresamente.
+
+### Restricciones de la etapa 2.1
+
+Trabajar solo en `feat/frontend-polish`, que se actualiza desde `feat/frontend-redesign` sin subir cambios a esa rama. No reconstruir desde cero, no alterar los requisitos del profesor, no modificar la integración financiera, el PoC de Mercado Pago, la infraestructura push ni el envío automático de reportes. El gerente supervisa y administra; el asistente opera. No introducir datos ficticios para ocultar errores, no hacer cambios destructivos, no tocar `main` y no hacer merge sin aprobación. Al cerrar cada fase se presenta un resumen de cambios, evidencias, pruebas y pendientes, y se actualizan `ESTADO_ACTUAL.md` e `INDICE_VISUAL.md`.
+
 ## 1. Rol y objetivo principal
 
 Actúa como Tech Lead, Senior Frontend Engineer, Product Designer especializado en fintech y Motion Designer.

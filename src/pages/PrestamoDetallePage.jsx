@@ -1,121 +1,185 @@
-// HU-08: detalle de un préstamo, con su tabla de cuotas. El asistente puede editarlo; el gerente solo lo consulta.
+// HU-08: detalle de un préstamo, con su cronograma completo. El asistente puede editarlo; el gerente solo lo consulta.
+// Saldo, mora e intereses usan las funciones existentes (resumenPrestamo, interesCuota, totalPagoCuota)
+// sin cambiar sus fórmulas. La mora registrada se informa aparte y no se suma al saldo.
+import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, Landmark, Pencil } from 'lucide-react'
+import { ArrowLeft, CalendarClock, CheckCircle2, Info, Landmark, Pencil } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useDatos } from '../data/useDatos'
 import { resumenPrestamo } from '../data/store'
-import { Insignia, Tarjeta, Vacio } from '../components/ui'
+import { EncabezadoPagina, Insignia, Segmentado, Vacio, claseBoton } from '../components/ui'
 import { estadoVisible } from '../utils/estado'
 import { formatoFecha, hoyISO } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
-import { interesCuota, totalPagoCuota } from '../utils/prestamos'
+import { estadoPrestamo, indicadoresPrestamo, interesCuota, totalPagoCuota } from '../utils/prestamos'
+import AnilloProgreso from '../components/AnilloProgreso'
 import './operaciones.css'
+
+const FILTROS = [
+  { valor: 'Todas', etiqueta: 'Todas' },
+  { valor: 'Pendientes', etiqueta: 'Por pagar' },
+  { valor: 'Pagadas', etiqueta: 'Pagadas' },
+]
 
 export default function PrestamoDetallePage() {
   const { id } = useParams()
   const { prestamos, recibos } = useDatos()
   const { state } = useLocation()
   const { perfil } = useAuth()
+  const [filtro, setFiltro] = useState('Todas')
   const p = prestamos.find((x) => x.id === id)
   if (!p) {
     return (
       <Vacio icono={Landmark} titulo="No encontramos este préstamo">
-        <Link to="/prestamos" className="mt-3 inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-white">
-          Ver préstamos
-        </Link>
+        <Link to="/prestamos" className={claseBoton('primario', { className: 'mt-3' })}>Ver préstamos</Link>
       </Vacio>
     )
   }
-  const s = resumenPrestamo(p, recibos)
   const hoy = hoyISO()
+  const estadoDe = (c) => estadoVisible(c, hoy)
+  const s = resumenPrestamo(p, recibos)
+  const ind = indicadoresPrestamo(s, estadoDe)
+  const estado = estadoPrestamo(ind)
+  const cuotas = s.cuotas.filter((c) => (filtro === 'Todas' ? true : filtro === 'Pagadas' ? c.estado === 'Pagado' : c.estado !== 'Pagado'))
+  const origen = { origen: `/prestamos/${p.id}` }
 
   return (
-    <div className="operations-page loan-detail mx-auto max-w-3xl">
-      <Link to="/prestamos" className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
-        <ArrowLeft size={20} aria-hidden="true" /> Volver
+    <div className="operations-page loan-detail">
+      <Link to="/prestamos" className="back-link">
+        <ArrowLeft size={18} aria-hidden="true" /> Préstamos
       </Link>
       {state?.aviso && (
-        <p role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-pag-bd bg-pag-bg px-4 py-3 font-semibold text-pag-tx">
+        <p role="status" className="mb-4 flex items-center gap-2 rounded-xl border border-pag-bd bg-pag-bg px-4 py-3 font-semibold text-pag-tx">
           <CheckCircle2 size={20} aria-hidden="true" /> {state.aviso}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold sm:text-3xl">{p.entidad}</h1>
-          {p.titular && <p className="mt-1 text-suave">Titular: {p.titular}</p>}
-        </div>
+      <EncabezadoPagina titulo={p.entidad} texto={p.titular ? `Titular: ${p.titular}` : 'Sin titular registrado'}>
         {perfil === 'asistente' && (
-          <Link to={`/prestamos/${p.id}/editar`} className="inline-flex min-h-12 items-center gap-2 rounded-full border border-borde bg-slate-900/[.05] px-5 font-semibold hover:bg-slate-900/10">
-            <Pencil size={18} aria-hidden="true" /> Editar préstamo
+          <Link to={`/prestamos/${p.id}/editar`} className={claseBoton('secundario')}>
+            <Pencil size={17} aria-hidden="true" /> Editar préstamo
           </Link>
         )}
-      </div>
+      </EncabezadoPagina>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <Tarjeta className="p-4">
-          <p className="text-sm text-suave">Monto total</p>
-          <p className="text-2xl font-bold">{formatoSoles(s.totalCuotas)}</p>
-        </Tarjeta>
-        <Tarjeta className="p-4">
-          <p className="text-sm text-suave">Cuotas pagadas</p>
-          <p className="text-2xl font-bold">
-            {s.pagadas} de {s.total}
+      <section className="panel loan-summary reveal" style={{ '--i': 0 }} aria-label="Resumen del préstamo">
+        <div className="loan-summary-progress">
+          <AnilloProgreso porcentaje={ind.porcentaje} tamano={104} grosor={10} etiqueta={`${ind.pagadas} de ${ind.total} cuotas pagadas`} />
+          <div>
+            <span className={`loan-status tone-${estado.tono}`}>{estado.texto}</span>
+            <p className="loan-progress-title mt-2">{ind.pagadas} de {ind.total} cuotas pagadas</p>
+            <p className="loan-progress-sub">{ind.pendientes} {ind.pendientes === 1 ? 'cuota pendiente' : 'cuotas pendientes'}</p>
+          </div>
+        </div>
+        <dl className="loan-summary-figures">
+          <div className="is-main">
+            <dt>Saldo pendiente de cuotas</dt>
+            <dd className="amount">{formatoSoles(ind.saldoCuotas)}</dd>
+            <p>Sin mora ni intereses</p>
+          </div>
+          <div>
+            <dt>Pagado en cuotas</dt>
+            <dd className="amount">{formatoSoles(ind.pagadoCuotas)}</dd>
+            <p>Monto programado</p>
+          </div>
+          <div>
+            <dt>Total programado</dt>
+            <dd className="amount">{formatoSoles(ind.totalProgramado)}</dd>
+            <p>{ind.total} cuotas</p>
+          </div>
+          <div>
+            <dt>{ind.proxima && estadoDe(ind.proxima) === 'Vencido' ? 'Cuota vencida' : 'Próxima cuota'}</dt>
+            <dd className={ind.proxima && estadoDe(ind.proxima) === 'Vencido' ? 'text-venc-tx' : ''}>{ind.proxima ? formatoFecha(ind.proxima.fechaLimite) : '—'}</dd>
+            <p>{ind.proxima ? `Cuota ${ind.proxima.cuota} · ${formatoSoles(ind.proxima.monto)}` : 'No quedan cuotas'}</p>
+          </div>
+        </dl>
+        {ind.interesRegistrado > 0 && (
+          <p className="loan-note">
+            <Info size={16} aria-hidden="true" />
+            <span>Mora o intereses registrados en los pagos, informados aparte y no incluidos en el saldo pendiente: <b className="amount">{formatoSoles(ind.interesRegistrado)}</b></span>
           </p>
-        </Tarjeta>
-        <Tarjeta className="p-4">
-          <p className="text-sm text-suave">Saldo pendiente</p>
-          <p className="text-2xl font-bold text-brand">{formatoSoles(s.saldo)}</p>
-        </Tarjeta>
-      </div>
+        )}
+      </section>
 
-      <h2 className="mb-2 mt-6 text-xl font-bold">Cronograma de cuotas pendientes</h2>
-      <div className="loan-mobile-schedule">
-        {s.cuotas.filter((c) => c.estado !== 'Pagado').map((c) => (
-          <Link key={c.id} to={`/recibos/${c.id}`} state={{ origen: `/prestamos/${p.id}` }} className="schedule-item">
-            <span><strong>Cuota {c.cuota} de {s.total}</strong><small>Vence {formatoFecha(c.fechaLimite)}</small></span>
-            <span><strong>{formatoSoles(totalPagoCuota(c))}</strong><small>{estadoVisible(c, hoy)}</small></span>
-          </Link>
-        ))}
-        {!s.cuotas.some((c) => c.estado !== 'Pagado') && <p className="operations-empty">No hay cuotas pendientes.</p>}
-      </div>
-      <Tarjeta className="loan-desktop-card overflow-hidden">
-        <div className="loan-desktop-schedule overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left">
-            <thead className="bg-brand/5 text-sm text-suave">
-              <tr>
-                <th className="px-4 py-3 font-semibold">Cuota</th>
-                <th className="px-4 py-3 font-semibold">Fecha</th>
-                <th className="px-4 py-3 text-right font-semibold">Monto</th>
-                <th className="px-4 py-3 text-right font-semibold">Interés</th>
-                <th className="px-4 py-3 text-right font-semibold">Total pago</th>
-                <th className="px-4 py-3 text-right font-semibold">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {s.cuotas.filter((c) => c.estado !== 'Pagado').map((c) => {
-                const interes = interesCuota(c)
-                const total = totalPagoCuota(c)
-                return (
-                  <tr key={c.id} className="border-t border-borde">
-                    <td className="px-4 py-3 font-semibold">
-                      <Link to={`/recibos/${c.id}`} state={{ origen: `/prestamos/${p.id}` }} className="text-brand underline-offset-2 hover:underline">
-                        {c.cuota} de {s.total}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3">{formatoFecha(c.fechaLimite)}</td>
-                    <td className="px-4 py-3 text-right font-semibold">{formatoSoles(c.monto)}</td>
-                    <td className={`px-4 py-3 text-right ${interes > 0 ? 'font-semibold text-pend-tx' : ''}`}>{formatoSoles(interes)}</td>
-                    <td className="px-4 py-3 text-right font-bold">{formatoSoles(total)}</td>
-                    <td className="px-4 py-3 text-right">
-                      <Insignia estado={estadoVisible(c, hoy)} />
-                    </td>
+      <section className="panel loan-schedule reveal" style={{ '--i': 1 }} aria-labelledby="cronograma">
+        <div className="loan-schedule-head">
+          <div>
+            <h2 id="cronograma" className="panel-title">Cronograma de cuotas</h2>
+            <p>{cuotas.length} {cuotas.length === 1 ? 'cuota' : 'cuotas'}</p>
+          </div>
+          <Segmentado
+            etiqueta="Filtrar cuotas"
+            valor={filtro}
+            onCambio={setFiltro}
+            opciones={FILTROS.map((f) => ({ ...f, cantidad: f.valor === 'Todas' ? ind.total : f.valor === 'Pagadas' ? ind.pagadas : ind.pendientes }))}
+          />
+        </div>
+
+        {cuotas.length === 0 ? (
+          <Vacio compacto icono={filtro === 'Pagadas' ? CalendarClock : CheckCircle2} titulo={filtro === 'Pagadas' ? 'Aún no hay cuotas pagadas' : 'No hay cuotas por pagar'} />
+        ) : (
+          <>
+            {/* Escritorio y tableta: tabla */}
+            <div className="loan-table-wrap">
+              <table className="loan-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Cuota</th>
+                    <th scope="col">Vencimiento</th>
+                    <th scope="col" className="num">Monto de cuota</th>
+                    <th scope="col" className="num">Mora o interés</th>
+                    <th scope="col" className="num">Importe pagado</th>
+                    <th scope="col" className="num">Estado</th>
                   </tr>
+                </thead>
+                <tbody key={filtro}>
+                  {cuotas.map((c) => {
+                    const e = estadoDe(c)
+                    const interes = interesCuota(c)
+                    const esProxima = ind.proxima?.id === c.id
+                    return (
+                      <tr key={c.id} className={`state-${e === 'Pagado' ? 'pag' : e === 'Vencido' ? 'venc' : 'pend'} ${esProxima ? 'is-next' : ''}`}>
+                        <td>
+                          <Link to={`/recibos/${c.id}`} state={origen} className="loan-cuota-link">
+                            Cuota {c.cuota} <span>de {s.total}</span>
+                          </Link>
+                          {esProxima && <span className="loan-next-tag">{e === 'Vencido' ? 'Atrasada' : 'Próxima'}</span>}
+                        </td>
+                        <td>{formatoFecha(c.fechaLimite)}</td>
+                        <td className="num amount">{formatoSoles(c.monto)}</td>
+                        <td className={`num amount ${interes > 0 ? 'has-interest' : 'is-muted'}`}>{interes > 0 ? formatoSoles(interes) : '—'}</td>
+                        <td className="num amount">{c.pago ? formatoSoles(totalPagoCuota(c)) : <span className="is-muted">—</span>}</td>
+                        <td className="num"><Insignia estado={e} tamano="sm" /></td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Celular: lista */}
+            <ol className="loan-schedule-list" key={`m-${filtro}`}>
+              {cuotas.map((c) => {
+                const e = estadoDe(c)
+                const interes = interesCuota(c)
+                return (
+                  <li key={c.id}>
+                    <Link to={`/recibos/${c.id}`} state={origen} className={`schedule-item state-${e === 'Pagado' ? 'pag' : e === 'Vencido' ? 'venc' : 'pend'}`}>
+                      <span className="schedule-main">
+                        <strong>Cuota {c.cuota} de {s.total}</strong>
+                        <small>Vence {formatoFecha(c.fechaLimite)}{interes > 0 ? ` · Mora ${formatoSoles(interes)}` : ''}</small>
+                      </span>
+                      <span className="schedule-side">
+                        <b className="amount">{formatoSoles(c.pago ? totalPagoCuota(c) : c.monto)}</b>
+                        <Insignia estado={e} tamano="sm" />
+                      </span>
+                    </Link>
+                  </li>
                 )
               })}
-            </tbody>
-          </table>
-        </div>
-      </Tarjeta>
+            </ol>
+          </>
+        )}
+      </section>
     </div>
   )
 }
