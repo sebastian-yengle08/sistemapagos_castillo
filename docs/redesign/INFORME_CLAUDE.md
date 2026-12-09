@@ -2,7 +2,7 @@
 
 Fecha: 9 de diciembre de 2026. Rama de trabajo: `feat/frontend-polish`. Este documento describe el estado real del repositorio en ese momento y está pensado para que Codex continúe sin repetir exploraciones, implementaciones ni pruebas.
 
-Alcance del trabajo de esta sesión: fase 2.1.A (sistema de diseño, aprobada) y fase 2.1.B (módulos, aprobada por el usuario en la sesión). No se hizo commit, push, merge ni se abrió PR. La fase 2.1.C no se inició.
+Alcance del trabajo de esta sesión: fase 2.1.A (sistema de diseño, aprobada) y fase 2.1.B (módulos, aprobada por el usuario en la sesión). El trabajo está en el commit `b708465` de `feat/frontend-polish`, publicado en `sebastian-yengle08/sistemapagos_castillo`. No se hizo merge ni se abrió PR. La fase 2.1.C no se inició.
 
 ---
 
@@ -17,8 +17,11 @@ Alcance del trabajo de esta sesión: fase 2.1.A (sistema de diseño, aprobada) y
 | Referencia local de `origin/feat/frontend-redesign` | `abd8f12`. No se hizo `git fetch`, así que no está confirmada contra el remoto actual. |
 | `main` local | `7ad2da3`. `origin/main` está en `717ac29`. La rama local de `main` está detrás y no se tocó. |
 | Ancestro común con `main` | `7ad2da3` |
-| Estado de push | **No hay push.** `git rev-list --count` respecto a `@{u}` da `0 0`, pero esa referencia es el redesign, no un remoto propio de polish. |
-| Pull Request | **No existe.** `gh pr list --head feat/frontend-polish --state all` devolvió `[]` (sesión de `gh` activa como `Diegerokill`). |
+| Último commit publicado | `b708465` · `feat: centro de notificaciones y rediseño de módulos (etapa 2.1.A y 2.1.B)`. Es un solo commit encima de `abd8f12`. Sustituye a `096e7f5`, que se publicó antes y se reemplazó para quitar un trailer de coautoría que no se quería. |
+| Estado del push | **Publicado.** `origin/feat/frontend-polish` del repositorio `sebastian-yengle08/sistemapagos_castillo` está en `b708465` (comprobado con `gh api`). Se subió con refspec explícito. |
+| Upstream local | `feat/frontend-polish` sigue configurado con upstream `origin/feat/frontend-redesign` (decisión del usuario). Por eso `git status` muestra "ahead 1" respecto a redesign. Un `git push` sin refspec iría a redesign: usar siempre `git push origin feat/frontend-polish:refs/heads/feat/frontend-polish`. |
+| Pull Request | **No existe.** `gh pr list` del repositorio original devolvió vacío. Está pendiente crearlo (base sugerida: `main`, o la que decida el equipo). |
+| Remoto `feat/frontend-redesign` | `abd8f12`, sin cambios durante la sesión. |
 | Eliminados | Ninguno. |
 
 ### Archivos modificados (tracked, `M`, 21)
@@ -410,7 +413,7 @@ Información verificable de esta sesión:
 - **`PROMPT_MAESTRO.md`:** se añadió el registro de la aprobación final de 2.1.B, porque es una decisión nueva del usuario. No hay otras decisiones nuevas.
 
 ### Lo que NO se hizo
-- No hubo commit, push, merge ni PR.
+- No hubo merge ni PR. Sí hubo un commit (`b708465`) y su publicación en `feat/frontend-polish`.
 - No se tocó `main` ni `feat/frontend-redesign`.
 - No se implementó 2.1.C.
 - No se modificó la lógica financiera, permisos, persistencia ni integraciones.

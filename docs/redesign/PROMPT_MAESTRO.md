@@ -49,7 +49,7 @@ La fase 2.1.A quedó aprobada: Pendiente en gris neutro, Vence hoy en ámbar, Ve
 
 La fase 2.1.B se ejecuta completa sin aprobación entre bloques, salvo un problema que exija cambiar reglas de negocio, modelo de datos o alcance, y se detiene antes de 2.1.C.
 
-**Aprobación de 2.1.B (9 de diciembre de 2026).** El usuario aprobó la fase 2.1.B tras revisar sus evidencias. No se inicia 2.1.C sin nuevas instrucciones. La revisión de la lógica financiera de préstamos (saldo, mora e intereses) queda para Codex. Sin commit, push ni merge; no se hace push hasta que el usuario lo indique expresamente.
+**Aprobación de 2.1.B (9 de diciembre de 2026).** El usuario aprobó la fase 2.1.B tras revisar sus evidencias. No se inicia 2.1.C sin nuevas instrucciones. La revisión de la lógica financiera de préstamos (saldo, mora e intereses) queda para Codex. Publicada en `feat/frontend-polish` (commit `b708465`). Sin merge ni PR. Próximo paso decidido por el usuario: pendiente.
 
 ### Restricciones de la etapa 2.1
 

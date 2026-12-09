@@ -4,7 +4,7 @@ Actualizado el 9 de diciembre de 2026 a partir del código de `feat/frontend-red
 
 ## Etapa 2.1.B — Módulos (9 de diciembre de 2026, rama `feat/frontend-polish`)
 
-Pendiente de revisión. Sin commit. Decisiones registradas en `PROMPT_MAESTRO.md`. No se modificaron `store.js`, el modelo de datos, las fórmulas financieras, permisos, Mercado Pago ni la infraestructura de notificaciones y correo.
+Pendiente de revisión. Publicado en `feat/frontend-polish` (commit `b708465`), sin PR ni merge. Decisiones registradas en `PROMPT_MAESTRO.md`. No se modificaron `store.js`, el modelo de datos, las fórmulas financieras, permisos, Mercado Pago ni la infraestructura de notificaciones y correo.
 
 - **Centro de notificaciones (`src/components/CentroNotificaciones.jsx`).** La campana es un botón con `aria-expanded` e insignia. En escritorio (más de 900 px) abre un panel anclado de 392 px con desplazamiento interno que no bloquea la interfaz y se cierra con Escape, clic fuera, el propio botón o al navegar, devolviendo el foco a la campana. En tableta y móvil abre una hoja inferior animada de hasta 70 % de la altura. Agrupa Vencidas, Vencen hoy y Próximos 3 días con `agruparAvisos` (cada obligación en un solo grupo, pagadas excluidas), muestra hasta cinco por grupo con «Ver N más», estado vacío «Estás al día» y «Ver todas» hacia `/avisos`. La insignia cuenta esos tres grupos sin duplicados y se recalcula con `useDatos`. Avisos salió del menú lateral y de «Más»; la barra inferior móvil usa rutas explícitas (`accesosMoviles`). `/avisos` queda como vista completa con componentes compartidos.
 - **Paneles.** `Ventana` anima también la salida (`usePresencia`, 220 ms; desmontaje inmediato con movimiento reducido), muestra un asa en móvil y admite altura máxima. La navegación inferior fija deja 118 px de margen al final del contenido.
@@ -26,7 +26,7 @@ Verificación 2.1.B: `npm run build` correcto; `node --test src/data/demoRules.t
 
 ## Etapa 2.1.A — Sistema de diseño (9 de diciembre de 2026, rama `feat/frontend-polish`)
 
-Aprobada visualmente el 9 de diciembre de 2026. Sin commit. Decisiones registradas en `PROMPT_MAESTRO.md`.
+Aprobada visualmente el 9 de diciembre de 2026. Publicada en el commit `b708465` de `feat/frontend-polish`. Decisiones registradas en `PROMPT_MAESTRO.md`.
 
 - **Tokens.** `src/index.css` concentra un único juego de tokens en `@theme static`: marca `#0866F5` (con variantes fuerte, profunda, luminosa y suave), superficies, texto, bordes y estados semánticos (`pend`, `pag`, `venc`, `info`, con fondo, texto, borde y punto) redefinidos para el tema oscuro. Las variables `--pc-*` de las clases CSS son alias de esos tokens. Se eliminó `#1f4e8c` y los `body`, `:root` y bloques de movimiento reducido duplicados. Se añadieron escala tipográfica (`--pc-fs-*`), radios, sombras y duraciones y curvas de movimiento (`--pc-dur-*`, `--pc-ease-*`).
 - **Tipografía.** Manrope (títulos y cifras) e Inter (interfaz) se cargan localmente en WOFF2 mediante `@fontsource-variable/manrope` y `@fontsource-variable/inter`, importados en `src/main.jsx`.
