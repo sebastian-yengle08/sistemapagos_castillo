@@ -145,7 +145,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
           <span className="sello grid place-items-center border-4 border-pag-tx px-5 py-2 text-pag-tx" role="img" aria-label="Sello: pagado">
             <span className="font-display text-5xl font-black uppercase leading-none tracking-wide">Pagado</span>
           </span>
-          <h2 className="font-display text-3xl font-semibold">{corrigiendo ? 'Pago corregido' : 'Pago registrado'}</h2>
+          <h2 className="text-3xl tracking-[-0.02em]">{corrigiendo ? 'Pago corregido' : 'Pago registrado'}</h2>
           {corrigiendo && (
             <p className="text-suave">
               Los datos del pago de <b className="text-tinta">{recibo.empresa}</b> se actualizaron.
@@ -161,14 +161,14 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
 
   return (
     <Ventana abierta={!cerrando} onCerrar={guardando ? undefined : onCerrar} titulo={corrigiendo ? 'Corregir pago' : 'Registrar pago'}>
-      <h2 className="font-display text-3xl font-semibold">{corrigiendo ? 'Corregir pago' : 'Registrar pago'}</h2>
+      <h2 className="text-[2rem] leading-none tracking-[-0.02em] sm:text-[2.6rem]">{corrigiendo ? 'Corregir pago' : 'Registrar pago'}</h2>
 
-      <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-brand/10 p-4">
+      <div className="mt-6 flex items-center justify-between gap-3 border-y border-regla-fria/60 py-5">
         <div className="min-w-0">
-          <p className="truncate text-lg font-semibold">{recibo.empresa}</p>
+          <p className="truncate text-[1.3rem]">{recibo.empresa}</p>
           <p className="text-sm text-suave">Vence {formatoFecha(recibo.fechaLimite)}</p>
         </div>
-        <p className="font-display text-2xl font-semibold text-tinta">{formatoSoles(recibo.monto)}</p>
+        <p className="text-[1.6rem] tracking-tight text-tinta">{formatoSoles(recibo.monto)}</p>
       </div>
 
       <div className="mt-5 flex flex-col gap-4">
@@ -204,8 +204,8 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
         </div>
 
         {esCuota && !corrigiendo && (
-          <div className="rounded-2xl border border-borde p-4">
-            <label className="flex cursor-pointer items-center gap-3 font-semibold">
+          <div className="border-y border-regla-fria/60 py-4">
+            <label className="flex cursor-pointer items-center gap-3 font-medium">
               <input
                 type="checkbox"
                 checked={agregarInteres}
@@ -213,10 +213,10 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
                 className="peer sr-only"
               />
               <span
-                className={`relative inline-block h-7 w-12 shrink-0 rounded-full transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40 ${agregarInteres ? 'bg-brand' : 'bg-borde-fuerte'}`}
+                className={`relative inline-block h-7 w-12 shrink-0 transition peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-tinta ${agregarInteres ? 'bg-brand' : 'bg-borde-fuerte'}`}
                 aria-hidden="true"
               >
-                <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${agregarInteres ? 'left-6' : 'left-1'}`} />
+                <span className={`absolute top-1 h-5 w-5 transition ${agregarInteres ? 'left-6 bg-sobre-brasa' : 'left-1 bg-tinta'}`} />
               </span>
               Agregar mora/interés
             </label>
@@ -247,14 +247,14 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
         )}
 
         {corrigiendo && esCuota && interesGuardado > 0 && (
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-tinta/[.04] px-4 py-3">
+          <div className="flex items-center justify-between gap-3 border-y border-regla-fria/60 py-3">
             <span className="text-suave">Mora o interés registrado</span>
-            <span className="font-semibold">{formatoSoles(interesGuardado)}</span>
+            <span>{formatoSoles(interesGuardado)}</span>
           </div>
         )}
 
         <fieldset>
-          <legend className="mb-1.5 text-base font-semibold">Medio de pago</legend>
+          <legend className="mb-1.5 text-base font-medium">Medio de pago</legend>
           <div role="radiogroup" aria-label="Medio de pago" className="flex flex-wrap gap-2">
             {MEDIOS.map((m) => (
               <Chip key={m} activo={medio === m} onClick={() => setMedio(m)} nota={m === ultimo ? 'Usado la última vez' : null}>
@@ -271,14 +271,14 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
 
         {/* Foto del voucher (obligatoria) */}
         <div>
-          <p className="mb-1.5 text-base font-semibold" id="lbl-foto">
+          <p className="mb-1.5 text-base font-medium" id="lbl-foto">
             Foto del voucher
           </p>
           <input ref={camara} type="file" accept="image/*" capture="environment" className="hidden" onChange={elegirFoto} aria-labelledby="lbl-foto" />
           <input ref={galeria} type="file" accept="image/*" className="hidden" onChange={elegirFoto} aria-labelledby="lbl-foto" />
           {vista ? (
-            <div className="flex items-center gap-3 rounded-2xl border border-borde bg-tinta/[.03] p-3">
-              <img src={vista} alt="Foto del voucher" className="h-24 w-24 shrink-0 rounded-xl border border-borde object-cover" />
+            <div className="flex items-center gap-3 border border-regla-fria p-3">
+              <img src={vista} alt="Foto del voucher" className="h-24 w-24 shrink-0 border border-regla-fria object-cover" />
               <Boton onClick={() => galeria.current?.click()} className="flex-1 !min-h-11">
                 Corregir foto
               </Boton>
@@ -306,7 +306,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
         </div>
 
         {errores.general && (
-          <p role="alert" className="rounded-xl border border-venc-bd bg-venc-bg px-4 py-3 font-semibold text-venc-tx">
+          <p role="alert" className="border border-venc-bd bg-venc-bg px-4 py-3 font-medium text-venc-tx">
             {errores.general}
           </p>
         )}
