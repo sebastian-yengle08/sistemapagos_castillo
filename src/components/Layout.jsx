@@ -88,7 +88,7 @@ export default function Layout() {
             </nav>
             <div className="flex items-center justify-self-end gap-3">
               {perfil === 'asistente' && (
-                <NavLink to="/recibos/nuevo" className="press brillo inline-flex min-h-11 items-center gap-1.5 rounded-[4px] bg-obra px-4 text-[0.95rem] font-medium text-white">
+                <NavLink to="/recibos/nuevo" className="press brillo inline-flex min-h-11 items-center gap-1.5 rounded-[4px] bg-obra px-4 text-[0.95rem] font-medium text-sobre-brasa">
                   <Plus size={18} aria-hidden="true" /> Nuevo recibo
                 </NavLink>
               )}
@@ -123,7 +123,7 @@ export default function Layout() {
           {menu.map(({ a, t, I, fin }) =>
             t === 'Nuevo recibo' ? (
               <NavLink key={a} to={a} className="press -mt-5 flex min-h-16 flex-1 flex-col items-center justify-end gap-0.5 text-xs font-semibold text-white">
-                <span className="grid h-14 w-14 place-items-center rounded-[4px] bg-obra text-white brillo">
+                <span className="grid h-14 w-14 place-items-center rounded-[4px] bg-obra text-sobre-brasa brillo">
                   <Plus size={28} aria-hidden="true" />
                 </span>
                 {t}

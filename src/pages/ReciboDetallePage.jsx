@@ -51,7 +51,7 @@ export default function ReciboDetallePage() {
     return (
       <div className="mx-auto max-w-lg">
         <Vacio icono={FileX} titulo="No encontramos este recibo" texto="Es posible que ya haya sido eliminado.">
-          <Link to="/" replace className="press mt-3 inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-white hover:bg-brand-dark">
+          <Link to="/" replace className="press mt-3 inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-sobre-brasa hover:bg-brand-dark">
             Ir al calendario
           </Link>
         </Vacio>

@@ -13,6 +13,8 @@
   /* Marca */
   --color-brand: #ff4700;
   --color-obra: #ff4700;
+  --color-sobre-brasa: #0f0d0a; /* texto sobre el naranja: 5.7:1 (el blanco daba 3.4:1) */
+  --color-campo: #767068; /* borde de campos y selectores: 3.7:1 */
   --color-ember-glow: #8b2e09;
   --color-ember-smoke: #451e0e;
   --color-brand-dark: #e03f00;
@@ -137,12 +139,10 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 }
 .sacudir { animation: sacudir .4s; }
 
-/* Compatibilidad con pantallas que aún usan .subir */
-.subir { animation: entra 240ms var(--ease-salida) both; }
 
 /* Reducir movimiento: se quita el desplazamiento y la escala, pero se conservan los fundidos que ayudan a entender */
 @media (prefers-reduced-motion: reduce) {
-  .entra, .subir, .hoja, .velo { animation: velo-entra 150ms ease-out both !important; animation-delay: 0ms !important; }
+  .entra, .hoja, .velo { animation: velo-entra 150ms ease-out both !important; animation-delay: 0ms !important; }
   .hoja[data-saliendo], .velo[data-saliendo] { animation: velo-sale 120ms ease-out both !important; }
   .press:active:not(:disabled) { transform: none; }
   .sacudir { animation: none; }
@@ -152,9 +152,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .press-suave:active:not(:disabled) { transform: scale(0.985); }
 
 
-/* ── Obra: franja de peligro (solo para lo vencido), línea de tiempo y sello ── */
-.peligro { background-image: none; }
-.peligro-fino { background-image: repeating-linear-gradient(-45deg, #c8372a 0 5px, transparent 5px 10px); }
+/* ── Línea de tiempo, sello de pagado y cuenta regresiva ── */
 @keyframes riel { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 .riel { transform-origin: top; animation: riel 1000ms var(--ease-hoja) both; }
 @keyframes sello {

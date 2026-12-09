@@ -54,11 +54,11 @@ export default function PrestamosPage() {
                   </div>
                   <dl className="mt-4 grid grid-cols-2 gap-3">
                     <div>
-                      <dt className="text-[0.72rem] font-bold uppercase tracking-[0.08em] text-suave">Saldo pendiente</dt>
+                      <dt className="text-xs font-bold uppercase tracking-[0.08em] text-suave">Saldo pendiente</dt>
                       <dd className="mt-0.5 font-display text-2xl font-semibold">{formatoSoles(s.saldo)}</dd>
                     </div>
                     <div>
-                      <dt className="text-[0.72rem] font-bold uppercase tracking-[0.08em] text-suave">Próximo vencimiento</dt>
+                      <dt className="text-xs font-bold uppercase tracking-[0.08em] text-suave">Próximo vencimiento</dt>
                       <dd className="mt-0.5 font-display text-2xl font-semibold">{s.proximo ? formatoFecha(s.proximo) : '—'}</dd>
                     </div>
                   </dl>

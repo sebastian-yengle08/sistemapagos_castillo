@@ -76,7 +76,7 @@ export default function ReciboFormPage() {
       <Tarjeta className="mx-auto max-w-lg p-6 text-center">
         <p className="font-display text-xl font-semibold">{bloqueo[0]}</p>
         <p className="mt-1 text-suave">{bloqueo[1]}</p>
-        <Link to={enVivo ? `/recibos/${id}` : '/'} replace state={{ origen }} className="mt-4 press inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-white hover:bg-brand-dark">
+        <Link to={enVivo ? `/recibos/${id}` : '/'} replace state={{ origen }} className="mt-4 press inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-sobre-brasa hover:bg-brand-dark">
           Volver
         </Link>
       </Tarjeta>

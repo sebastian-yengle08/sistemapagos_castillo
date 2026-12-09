@@ -28,9 +28,9 @@ function Cuenta({ estado, dias }) {
   const cifra = hoy ? 'HOY' : Math.abs(dias)
   const rotulo = hoy ? 'vence' : vencido ? (dias === -1 ? 'día de atraso' : 'días de atraso') : dias === 1 ? 'día' : 'días'
   return (
-    <span className={`relative flex w-[3.8rem] shrink-0 flex-col items-center justify-center self-stretch px-1 text-center sm:w-[5.4rem] ${vencido ? 'bg-ember-smoke text-white' : hoy ? 'bg-obra text-white' : 'bg-sup3 text-tinta'}`}>
+    <span className={`relative flex w-[4.6rem] shrink-0 flex-col items-center justify-center self-stretch px-1 text-center sm:w-[5.4rem] ${vencido ? 'bg-ember-smoke text-white' : hoy ? 'bg-obra text-sobre-brasa' : 'bg-sup3 text-tinta'}`}>
       <span className="text-[2.1rem] font-bold tracking-tight leading-none sm:text-[2.5rem]">{cifra}</span>
-      <span className="mt-0.5 text-[0.62rem] font-bold uppercase leading-tight tracking-[0.06em]">{rotulo}</span>
+      <span className="mt-0.5 text-xs font-bold uppercase leading-tight tracking-[0.06em]">{rotulo}</span>
     </span>
   )
 }
@@ -56,10 +56,10 @@ export default function ReciboFila({ recibo, hoy, indice }) {
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 text-suave">
             <Icono size={14} aria-hidden="true" />
-            <span className="truncate text-[0.72rem] font-semibold uppercase tracking-[0.06em]">{recibo.tipo}</span>
+            <span className="truncate text-xs font-semibold uppercase tracking-[0.06em]">{recibo.tipo}</span>
           </span>
           <span className="block truncate text-[1.05rem] font-bold leading-snug">{recibo.empresa}</span>
-          <span className="block truncate font-mono text-[0.72rem] leading-snug text-terc">{cuando(estado, dias, recibo.fechaLimite)} · {recibo.codigo}</span>
+          <span className="block truncate font-mono text-xs leading-snug text-terc">{cuando(estado, dias, recibo.fechaLimite)} · {recibo.codigo}</span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
           <span className="text-[1.2rem] font-bold leading-none tracking-tight sm:text-[1.4rem]">{formatoSoles(recibo.monto)}</span>

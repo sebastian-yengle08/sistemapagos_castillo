@@ -90,7 +90,7 @@ export default function LoginPage() {
               )}
             </div>
 
-            <button type="submit" disabled={enviando} className="press brillo inline-flex min-h-12 items-center justify-center gap-2 rounded-[4px] bg-obra px-5 font-medium text-white disabled:opacity-60">
+            <button type="submit" disabled={enviando} className="press brillo inline-flex min-h-12 items-center justify-center gap-2 rounded-[4px] bg-obra px-5 font-medium text-sobre-brasa disabled:opacity-60">
               {enviando ? <Loader2 size={20} className="animate-spin" aria-hidden="true" /> : null}
               {enviando ? 'Entrando…' : 'Entrar'}
             </button>

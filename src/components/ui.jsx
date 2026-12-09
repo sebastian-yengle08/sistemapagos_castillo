@@ -6,8 +6,8 @@ import { Check, AlertCircle, X } from 'lucide-react'
 export function Boton({ variante = 'secundario', className = '', grande, children, ...props }) {
   const base = 'press inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-[0.95rem] font-semibold sm:min-h-11 '
   const v = {
-    primario: 'bg-brand text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(11,13,16,.3)] hover:bg-brand-dark',
-    secundario: 'border border-borde-fuerte bg-sup text-tinta hover:bg-sup3',
+    primario: 'bg-brand text-sobre-brasa shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(11,13,16,.3)] hover:bg-brand-dark',
+    secundario: 'border border-campo bg-sup text-tinta hover:bg-sup3',
     peligro: 'bg-venc-tx text-white hover:brightness-110',
     fantasma: 'text-suave hover:bg-tinta/5 hover:text-tinta',
   }[variante]
@@ -28,7 +28,7 @@ const ESTILOS_ESTADO = {
 export function Insignia({ estado }) {
   const s = ESTILOS_ESTADO[estado]
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[0.7rem] font-bold uppercase tracking-[0.07em] ${s.cls}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-bold uppercase tracking-[0.07em] ${s.cls}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} aria-hidden="true" />
       {estado}
     </span>
@@ -44,7 +44,7 @@ export function Chip({ activo, onClick, children, nota }) {
       aria-checked={!!activo}
       onClick={onClick}
       className={`press inline-flex min-h-12 items-center gap-1.5 rounded-xl px-4 text-base sm:min-h-11 ${
-        activo ? 'border border-brand bg-brand/10 font-semibold text-tinta ring-1 ring-brand' : 'border border-borde-fuerte bg-sup text-tinta hover:bg-sup3'
+        activo ? 'border border-brand bg-brand/10 font-semibold text-tinta ring-1 ring-brand' : 'border border-campo bg-sup text-tinta hover:bg-sup3'
       }`}
     >
       {activo && <Check size={18} aria-hidden="true" />}
@@ -76,7 +76,7 @@ export function Campo({ etiqueta, id, error, ayuda, children }) {
 
 export const claseInput = (error) =>
   `h-12 w-full rounded-xl border bg-sup px-4 text-base text-tinta outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-terc focus:border-brand focus:ring-4 focus:ring-brand/15 ${
-    error ? 'border-venc-tx' : 'border-borde-fuerte'
+    error ? 'border-venc-tx' : 'border-campo'
   }`
 
 /**

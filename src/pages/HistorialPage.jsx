@@ -68,7 +68,7 @@ export default function HistorialPage() {
                         <p className="font-semibold">{e.texto}</p>
                         <p className="text-sm text-suave">{horaLima(e.ts)}</p>
                       </div>
-                      <span className={`rounded-md px-2 py-0.5 text-[0.68rem] font-bold uppercase tracking-[0.08em] ${e.perfil === 'Gerente' ? 'bg-brand text-white' : 'border border-borde-fuerte bg-sup text-suave'}`}>{e.perfil}</span>
+                      <span className={`rounded-md px-2 py-0.5 text-xs font-bold uppercase tracking-[0.08em] ${e.perfil === 'Gerente' ? 'bg-brand text-sobre-brasa' : 'border border-borde-fuerte bg-sup text-suave'}`}>{e.perfil}</span>
                     </div>
                   )
                 })}

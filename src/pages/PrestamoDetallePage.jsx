@@ -19,7 +19,7 @@ export default function PrestamoDetallePage() {
   if (!p) {
     return (
       <Vacio icono={Landmark} titulo="No encontramos este préstamo">
-        <Link to="/prestamos" className="mt-3 inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-white">
+        <Link to="/prestamos" className="mt-3 inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-sobre-brasa">
           Ver préstamos
         </Link>
       </Vacio>
@@ -71,7 +71,7 @@ export default function PrestamoDetallePage() {
       <Tarjeta className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left">
-            <thead className="bg-sup3/70 text-[0.7rem] uppercase tracking-[0.08em] text-suave">
+            <thead className="bg-sup3/70 text-xs uppercase tracking-[0.08em] text-suave">
               <tr>
                 <th className="px-4 py-3 font-semibold">Cuota</th>
                 <th className="px-4 py-3 font-semibold">Fecha</th>

@@ -61,7 +61,7 @@ export default function PrestamoFormPage() {
   if (editando && !original) {
     return (
       <Vacio icono={Landmark} titulo="No encontramos este préstamo">
-        <Link to="/prestamos" replace className="mt-3 press inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-white hover:bg-brand-dark">
+        <Link to="/prestamos" replace className="mt-3 press inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-sobre-brasa hover:bg-brand-dark">
           Ver préstamos
         </Link>
       </Vacio>

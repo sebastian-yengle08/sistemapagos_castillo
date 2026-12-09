@@ -45,7 +45,7 @@ function Encabezado({ id, children, cantidad, punto, clase = 'text-tinta' }) {
     <h2 id={id} className={`mb-2.5 flex items-center gap-2.5 font-display text-xl font-semibold ${clase}`}>
       {punto && <span className={`h-2.5 w-2.5 rounded-full ${punto}`} aria-hidden="true" />}
       {children}
-      <span className="rounded-md bg-tinta/5 px-1.5 py-0.5 font-sans text-[0.72rem] font-bold text-suave">{cantidad}</span>
+      <span className="rounded-md bg-tinta/5 px-1.5 py-0.5 font-sans text-xs font-bold text-suave">{cantidad}</span>
     </h2>
   )
 }

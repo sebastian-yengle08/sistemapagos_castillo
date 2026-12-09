@@ -27,7 +27,7 @@ function Contador({ titulo, valor, barra, texto }) {
     <div className="relative overflow-hidden rounded-2xl border border-borde bg-sup px-5 py-3.5 shadow-[0_1px_0_rgba(11,13,16,.03),0_2px_8px_-3px_rgba(11,13,16,.07)] sm:py-4">
       <span className={`absolute inset-y-0 left-0 w-1.5 ${barra}`} aria-hidden="true" />
       <p className="font-display text-4xl font-semibold leading-none sm:text-5xl">{valor}</p>
-      <p className={`mt-2 text-[0.72rem] font-bold uppercase tracking-[0.1em] ${texto}`}>{titulo}</p>
+      <p className={`mt-2 text-xs font-bold uppercase tracking-[0.1em] ${texto}`}>{titulo}</p>
     </div>
   )
 }
@@ -35,9 +35,9 @@ function Contador({ titulo, valor, barra, texto }) {
 /** Título pequeño de una sección de la lista, con su cantidad. */
 function Subtitulo({ children, cantidad, alerta }) {
   return (
-    <h3 className={`mb-2 flex items-center gap-2 text-[0.72rem] font-bold uppercase tracking-[0.1em] ${alerta ? 'text-venc-tx' : 'text-suave'}`}>
+    <h3 className={`mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] ${alerta ? 'text-venc-tx' : 'text-suave'}`}>
       {children}
-      <span className="rounded-md bg-tinta/5 px-1.5 py-0.5 text-[0.7rem] text-suave">{cantidad}</span>
+      <span className="rounded-md bg-tinta/5 px-1.5 py-0.5 text-xs text-suave">{cantidad}</span>
     </h3>
   )
 }
@@ -126,7 +126,7 @@ export default function CalendarioPage() {
   const agregarDia = dia && dia >= hoy && dia <= fechaMaxRecibo && perfil === 'asistente' && (
     <Link
       to={`/recibos/nuevo?fecha=${dia}`}
-      className="press mt-3 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(11,13,16,.3)] hover:bg-brand-dark"
+      className="press mt-3 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-sobre-brasa shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(11,13,16,.3)] hover:bg-brand-dark"
     >
       <Plus size={20} aria-hidden="true" /> Agregar recibo a este día
     </Link>
@@ -142,7 +142,7 @@ export default function CalendarioPage() {
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="font-display text-2xl font-semibold leading-tight">{fechaLarga(dia)}</p>
-          <p className="mt-0.5 text-[0.72rem] font-bold uppercase tracking-[0.1em] text-suave">{nombreDia(dia)}</p>
+          <p className="mt-0.5 text-xs font-bold uppercase tracking-[0.1em] text-suave">{nombreDia(dia)}</p>
         </div>
         <button type="button" onClick={() => setDia(null)} aria-label="Cerrar" className="press hidden rounded-full p-2 text-suave hover:bg-tinta/5 hover:text-tinta xl:block">
           <X size={20} />
@@ -201,7 +201,7 @@ export default function CalendarioPage() {
 
         {/* Cuadrícula del mes */}
         <Tarjeta className="mt-5 overflow-hidden">
-          <div className="grid grid-cols-7 border-b border-borde bg-sup3/70 text-center text-[0.7rem] font-bold uppercase tracking-[0.1em] text-suave">
+          <div className="grid grid-cols-7 border-b border-borde bg-sup3/70 text-center text-xs font-bold uppercase tracking-[0.1em] text-suave">
             {SEMANA.map((d) => (
               <div key={d} className="py-2.5">
                 {d}
@@ -223,7 +223,7 @@ export default function CalendarioPage() {
                   aria-label={`${fechaLarga(f)}: ${lista.length} ${lista.length === 1 ? 'deuda por pagar' : 'deudas por pagar'}`}
                   className={`press flex min-h-14 flex-col items-center gap-1 rounded-2xl p-1 text-left hover:bg-sup3 sm:min-h-28 sm:items-stretch sm:rounded-none sm:border-b sm:border-r sm:border-borde sm:p-1.5 ${elegido ? 'bg-brand/[.07] ring-1 ring-inset ring-brand' : ''}`}
                 >
-                  <span className={`grid h-7 w-7 place-items-center self-center rounded-full text-[0.85rem] font-semibold sm:self-start ${esHoy ? 'bg-brand text-white' : 'text-tinta'}`}>{n}</span>
+                  <span className={`grid h-7 w-7 place-items-center self-center rounded-full text-[0.85rem] font-semibold sm:self-start ${esHoy ? 'bg-brand text-sobre-brasa' : 'text-tinta'}`}>{n}</span>
                   {/* Celular: puntos de color; escritorio: etiquetas con la empresa */}
                   <span className="flex flex-wrap justify-center gap-1 sm:hidden">
                     {lista.slice(0, 4).map((r) => (
@@ -232,11 +232,11 @@ export default function CalendarioPage() {
                   </span>
                   <span className="hidden flex-col gap-1 sm:flex">
                     {lista.slice(0, 2).map((r) => (
-                      <span key={r.id} className={`truncate rounded-[5px] border-l-[3px] bg-sup3 px-1.5 text-[0.72rem] font-medium leading-5 text-tinta ${MARCA[estadoVisible(r, hoy)]}`}>
+                      <span key={r.id} className={`truncate rounded-[5px] border-l-[3px] bg-sup3 px-1.5 text-xs font-medium leading-5 text-tinta ${MARCA[estadoVisible(r, hoy)]}`}>
                         {r.empresa}
                       </span>
                     ))}
-                    {lista.length > 2 && <span className="px-1 text-[0.72rem] font-semibold text-suave">+{lista.length - 2} más</span>}
+                    {lista.length > 2 && <span className="px-1 text-xs font-semibold text-suave">+{lista.length - 2} más</span>}
                   </span>
                 </button>
               )
@@ -317,7 +317,7 @@ export default function CalendarioPage() {
           {dia && (
             <>
               <p className="font-display text-2xl font-semibold leading-tight">{fechaLarga(dia)}</p>
-              <p className="mt-0.5 text-[0.72rem] font-bold uppercase tracking-[0.1em] text-suave">{nombreDia(dia)}</p>
+              <p className="mt-0.5 text-xs font-bold uppercase tracking-[0.1em] text-suave">{nombreDia(dia)}</p>
               {resumenDia}
               <div className="mt-3 flex flex-col gap-2">
                 {recibosDia.length === 0 ? <p className="rounded-xl bg-tinta/[.04] p-4 text-center text-suave">No hay deudas por pagar este día.</p> : recibosDia.map((r) => <ReciboDia key={r.id} r={r} hoy={hoy} />)}
@@ -340,7 +340,7 @@ function ReciboDia({ r, hoy }) {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-semibold">{r.empresa}</p>
-          <p className="truncate font-mono text-[0.78rem] text-suave">{r.codigo}</p>
+          <p className="truncate font-mono text-xs text-suave">{r.codigo}</p>
         </div>
         <p className="text-[1.02rem] font-semibold">{formatoSoles(r.monto)}</p>
       </div>
