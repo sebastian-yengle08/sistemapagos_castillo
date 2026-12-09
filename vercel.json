@@ -1,5 +1,8 @@
 {
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
-  "crons": [{ "path": "/api/reporte-mensual", "schedule": "0 13 1 * *" }],
-  "functions": { "api/reporte-mensual.js": { "maxDuration": 30 } }
+  "crons": [
+    { "path": "/api/reporte-mensual", "schedule": "0 13 1 * *" },
+    { "path": "/api/avisos-push", "schedule": "0 12 * * *" }
+  ],
+  "functions": { "api/reporte-mensual.js": { "maxDuration": 30 }, "api/avisos-push.js": { "maxDuration": 30 } }
 }

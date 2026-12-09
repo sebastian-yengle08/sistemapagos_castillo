@@ -6,6 +6,7 @@ import App from './App.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { refrescar } from './data/store'
 import { buscarVersionNueva } from './utils/actualizacion'
+import { registrarAvisos } from './utils/push'
 
 const raiz = createRoot(document.getElementById('root'))
 
@@ -33,11 +34,15 @@ window.addEventListener('pageshow', alVolver)
 window.addEventListener('online', alVolver)
 buscarVersionNueva()
 
-// Se quitaron las notificaciones: se desregistran los service workers que hayan quedado instalados.
+// El único service worker permitido es /sw.js (solo muestra los avisos de deudas que vencen hoy). Se desregistra cualquier otro.
 // También se borran las cachés antiguas para que no se siga mostrando una versión vieja de la app.
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {})
+  navigator.serviceWorker
+    .getRegistrations()
+    .then((regs) => regs.forEach((r) => !(r.active?.scriptURL ?? '').endsWith('/sw.js') && r.unregister()))
+    .catch(() => {})
 }
+registrarAvisos()
 if ('caches' in window) {
   window.caches.keys().then((claves) => Promise.all(claves.map((c) => window.caches.delete(c)))).catch(() => {})
 }

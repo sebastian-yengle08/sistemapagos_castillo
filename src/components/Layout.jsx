@@ -6,6 +6,7 @@ import { NavLink, Outlet, Link, useLocation } from 'react-router-dom'
 import { Timer, CalendarDays, FilePlus2, Landmark, History, LogOut, Plus } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { Atmosfera } from './Cristal'
+import AvisosPush from './AvisosPush'
 
 const MENU = {
   asistente: [
@@ -80,6 +81,7 @@ export default function Layout() {
                   <Plus size={16} aria-hidden="true" /> Nuevo recibo
                 </NavLink>
               )}
+              <AvisosPush />
               <button type="button" onClick={bloquear} className="press inline-flex min-h-11 items-center gap-2 text-[0.8rem] uppercase tracking-[0.12em] text-suave hover:text-tinta" aria-label={`Cerrar sesión (${nombre})`}>
                 <LogOut size={16} aria-hidden="true" /> {nombre}
               </button>
@@ -90,9 +92,12 @@ export default function Layout() {
         <header className="sticky top-0 z-30 border-b border-borde bg-fondo/95 px-4">
           <div className="flex h-14 items-center justify-between">
             <Marca />
-            <button type="button" onClick={bloquear} className="press inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-suave hover:text-tinta" aria-label={`Cerrar sesión (${nombre})`}>
-              <LogOut size={18} aria-hidden="true" /> Salir
-            </button>
+            <div className="flex items-center">
+              <AvisosPush compacto />
+              <button type="button" onClick={bloquear} className="press inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-suave hover:text-tinta" aria-label={`Cerrar sesión (${nombre})`}>
+                <LogOut size={18} aria-hidden="true" /> Salir
+              </button>
+            </div>
           </div>
         </header>
       )}
