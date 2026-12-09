@@ -36,7 +36,16 @@ export default async function handler(req, res) {
       }
       const { error } = await db.from('push_suscripciones').upsert({ endpoint: s.endpoint, datos: s, usuario_id: usuario.id, rol })
       if (error) return res.status(500).json({ ok: false, error: 'No se pudo guardar el aviso. ¿Se ejecutó el SQL de avisos?' })
-      return res.status(200).json({ ok: true })
+      // Aviso de confirmación por el mismo camino que el real: así se sabe en el momento si el dispositivo recibe
+      let probado = false
+      try {
+        webpush.setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY)
+        await webpush.sendNotification(s, JSON.stringify({ titulo: 'Avisos activados', texto: 'Te avisaremos el día que venza una deuda.', url: '/' }), { TTL: 300 })
+        probado = true
+      } catch (e) {
+        console.error('[avisos-push] prueba', e.statusCode, e.message)
+      }
+      return res.status(200).json({ ok: true, probado })
     }
 
     // ── Envío diario (solo Vercel Cron) ──

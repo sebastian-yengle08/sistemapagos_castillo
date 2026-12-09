@@ -21,10 +21,17 @@ export default function AvisosPush({ compacto = false }) {
     setOcupado(true)
     setMensaje('')
     try {
+      let probado = false
       if (estado === 'activo') await quitarAvisos()
-      else await activarAvisos()
+      else probado = await activarAvisos()
       setEstado(await estadoAvisos())
-      setMensaje(estado === 'activo' ? 'Avisos desactivados.' : 'Listo: te avisaremos el día que venza una deuda.')
+      setMensaje(
+        estado === 'activo'
+          ? 'Avisos desactivados.'
+          : probado
+            ? 'Listo: te acabamos de enviar un aviso de prueba. Si no lo ves en unos segundos, revisa que las notificaciones del navegador estén permitidas.'
+            : 'Avisos activados, pero no pudimos enviar el aviso de prueba. Quita y vuelve a activar los avisos.',
+      )
     } catch (e) {
       setEstado(await estadoAvisos())
       setMensaje(e.message)

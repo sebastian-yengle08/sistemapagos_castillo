@@ -41,6 +41,7 @@ async function pedir(cuerpo) {
   })
   const datos = await r.json().catch(() => ({}))
   if (!r.ok || !datos.ok) throw new Error(datos.error || 'No se pudo completar. Inténtalo de nuevo.')
+  return datos
 }
 
 /** Pide permiso, suscribe este dispositivo y lo registra en el servidor. Lanza un Error con un mensaje claro. */
@@ -52,7 +53,8 @@ export async function activarAvisos() {
   const sub =
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aBytes(CLAVE) }))
-  await pedir({ accion: 'suscribir', suscripcion: sub.toJSON() })
+  const { probado } = await pedir({ accion: 'suscribir', suscripcion: sub.toJSON() })
+  return !!probado // true si el servidor ya envió el aviso de prueba
 }
 
 /** Quita los avisos de este dispositivo. */
