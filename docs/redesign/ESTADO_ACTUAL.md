@@ -8,7 +8,7 @@ Actualizado el 9 de diciembre de 2026 a partir del código de `feat/frontend-red
 - El acceso con PIN y las restricciones por perfil funcionan en el cliente. Las rutas y el store aplican restricciones locales. Esto no verifica autorización de backend. El esquema de prototipo contiene políticas anónimas abiertas y almacenamiento público de comprobantes, por lo que requiere revisión antes de cualquier conexión real.
 - El gerente supervisa, administra y consulta proveedores. El asistente registra obligaciones, gestiona proveedores y préstamos y registra pagos manuales o simulados.
 - Etapa 1.1 aprobada visualmente en sus fundamentos. El bloque de cinco módulos pasó una revisión acotada en ambos perfiles, temas y tamaños. La etapa 2 no debe considerarse cerrada.
-- Evidencias existentes en `docs/redesign/evidencias/`. Son capturas y grabaciones de demostración y pueden corresponder a estados anteriores del código.
+- [INDICE_VISUAL.md](./INDICE_VISUAL.md) identifica las referencias originales y las evidencias de demostración, incluidas las que corresponden a estados anteriores del código.
 
 ## Módulos
 

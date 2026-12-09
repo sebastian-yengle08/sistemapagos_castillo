@@ -1,0 +1,64 @@
+# Índice visual del rediseño
+
+Inventario del 9 de diciembre de 2026. Las rutas son relativas a `docs/redesign/`. Las evidencias muestran demostraciones locales en el momento de su captura. Su fecha no garantiza que coincidan con cada detalle del código actual ni implica aprobación visual.
+
+## Orden de prioridad
+
+1. Los requisitos funcionales y decisiones aprobadas de [PROMPT_MAESTRO.md](./PROMPT_MAESTRO.md).
+2. Las referencias visuales originales como objetivo estético.
+3. Las evidencias recientes como representación del estado implementado en el momento de captura.
+4. El código actual como fuente de verdad del comportamiento efectivo.
+
+La prioridad visual no sustituye las reglas funcionales. Consultar [ESTADO_ACTUAL.md](./ESTADO_ACTUAL.md) para conocer las limitaciones y las verificaciones registradas.
+
+## Referencias originales
+
+| Recurso | Uso aprobado |
+| --- | --- |
+| [Dashboard financiero de Pagos Castillo.png](./referencias/Dashboard%20financiero%20de%20Pagos%20Castillo.png) | Referencia estética principal del dashboard claro. Composición financiera, azul, superficies y profundidad. Su contenido ilustrativo no define datos reales. |
+| [Fintech Platform Dashboard Design by Kyrylo Soliar for SOLAR Digital on Dribbble.jpg](./referencias/Fintech%20Platform%20Dashboard%20Design%20by%20Kyrylo%20Soliar%20for%20SOLAR%20Digital%20on%20Dribbble.jpg) | Flownex. Referencia de profundidad, iluminación y tema oscuro. |
+| [Captura de pantalla 2026-12-09 112612.png](./referencias/Captura%20de%20pantalla%202026-12-09%20112612.png) | Configuración móvil y tarjetas de medios de pago. Jerarquía, navegación y composición móvil premium. |
+| [Captura de pantalla 2026-12-09 112645.png](./referencias/Captura%20de%20pantalla%202026-12-09%20112645.png) | Tarjetas apiladas, selección y profundidad visual. |
+| [referencia_login.jpeg](./referencias/referencia_login.jpeg) | Login dividido, identidad azul y elemento tridimensional. La autenticación vigente usa PIN local. |
+| [animacion_entrada.mp4](./referencias/animacion_entrada.mp4) | Entrada del dashboard, contador progresivo, aparición de gráfica y movimiento sutil. |
+| [animaciones_botones.mp4](./referencias/animaciones_botones.mp4) | Selección visual, navegación interna y transiciones de configuración y tarjetas. |
+| [animaciones_tarjetas.mp4](./referencias/animaciones_tarjetas.mp4) | Intercambio de tarjetas apiladas, desplazamiento, profundidad y cambio de selección. |
+
+La carpeta contiene las cinco imágenes y los tres vídeos anteriores. El contexto del encargo también menciona un dashboard funcional del gerente como referencia de contenido financiero. No se identificó un archivo independiente con ese nombre en la carpeta. El documento maestro y los datos disponibles orientan ese contenido.
+
+## Evidencias representativas
+
+| Módulo | Recursos disponibles más recientes | Diferencia o límite conocido |
+| --- | --- | --- |
+| Login | [Escritorio](./evidencias/etapa-1-1/login-escritorio.png), [móvil](./evidencias/etapa-1-1/login-movil.png) | Fundamentos de etapa 1.1 aprobados. La vista usa PIN de demostración. |
+| Dashboard gerente | [Claro](./evidencias/etapa-1-1/gerente-escritorio.png), [oscuro](./evidencias/etapa-1-1/gerente-escritorio-oscuro.png), [móvil](./evidencias/etapa-1-1/gerente-movil.png) | Identidad aprobada. Comprobar coherencia financiera con Panorama. |
+| Dashboard asistente | [Escritorio](./evidencias/etapa-1-1/asistente-escritorio.png), [móvil](./evidencias/etapa-1-1/asistente-movil.png) | Fundamentos aprobados. Conservar prioridad de la cola y estados vacíos. |
+| Obligaciones | [Escritorio](./evidencias/etapa-2/obligaciones-escritorio.png), [móvil](./evidencias/etapa-2/obligaciones-movil.png) | Capturas de una iteración anterior. Unificar componentes, estados y formularios. |
+| Detalle y formularios de obligaciones | [Detalle mensual anterior](./evidencias/etapa-1/detalle-mensual.png) | No se identificó una captura específica reciente del detalle o formulario individual. El detalle mensual enlazado muestra otra pantalla. Requieren refinamiento visual. |
+| Pago manual | No se identificó una captura específica entre las evidencias disponibles. | El recorrido local con comprobante fue probado. El formulario requiere refinamiento y no demuestra un pago bancario. |
+| Calendario | [Escritorio claro](./evidencias/etapa-2-final/modulos/calendario.png) | Conserva elementos del diseño anterior y necesita coherencia con Dashboard y Obligaciones. No hay captura específica reciente de móvil en esta carpeta. |
+| Avisos | [Móvil oscuro](./evidencias/etapa-2-final/modulos/avisos.png) | Hay información redundante con Obligaciones y Calendario. La propuesta de centro de notificaciones desde la campana está pendiente de aprobación. |
+| Préstamos | [Escritorio claro](./evidencias/etapa-2-final/modulos/prestamos.png) | Mejorar composición y verificar cronograma, importes y cuotas pagadas. |
+| Proveedores | [Ficha móvil oscura](./evidencias/etapa-2-final/modulos/proveedores.png) | Mejorar navegación móvil entre directorio y ficha. |
+| Configuración | [Móvil oscuro](./evidencias/etapa-2-final/modulos/configuracion.png) | Acercar la composición a la referencia móvil aprobada. Las notificaciones al dispositivo siguen pendientes de integración. |
+| Panorama | [Escritorio oscuro](./evidencias/etapa-2-final/panorama-escritorio.png), [móvil oscuro](./evidencias/etapa-2-final/panorama-movil.png) | Verificar importes, barras, eje monetario y contraste. Las capturas muestran una iteración previa a la última revisión de los cinco módulos. |
+| Reportes | [Selector de período en escritorio](./evidencias/etapa-2-final/periodo-escritorio.png), [móvil](./evidencias/etapa-2-final/periodo-movil.png), [PDF de ejemplo anterior](./evidencias/etapa-2-actualizacion/reporte.pdf) | Completar PDF profesional, tablas y paginación. El PDF es una muestra histórica local y no representa necesariamente el generador actual. Envío simulado. |
+| Medios de pago | [Drawer escritorio](./evidencias/etapa-2-final/drawer-escritorio.png), [hoja móvil](./evidencias/etapa-2-final/drawer-movil.png), [tarjetas de la actualización](./evidencias/etapa-2-actualizacion/medios-escritorio.png) | Validar animación, desactivación, reactivación y estado vacío con el código actual. Los medios son ficticios. |
+| Historial | No se identificó una captura específica entre los archivos disponibles. | Revisar consistencia visual y cobertura de eventos. |
+
+## Movimiento aprobado y evidencia disponible
+
+| Movimiento | Referencia de dirección | Evidencia de implementación |
+| --- | --- | --- |
+| Entrada escalonada, contador, gráfica y figura flotante | [animacion_entrada.mp4](./referencias/animacion_entrada.mp4) | [Gerente de etapa 1.1](./evidencias/etapa-1-1/animaciones-gerente.webm) |
+| Botones, selección y navegación | [animaciones_botones.mp4](./referencias/animaciones_botones.mp4) | [Interacciones de escritorio](./evidencias/etapa-1/movimiento-escritorio.webm), [móvil](./evidencias/etapa-1/movimiento-movil.webm). Son evidencias anteriores. |
+| Cambio de tarjetas apiladas | [animaciones_tarjetas.mp4](./referencias/animaciones_tarjetas.mp4) | [Grabación de tarjetas](./evidencias/etapa-2-actualizacion/tarjetas.webm). Revalidar con la implementación actual. |
+
+Mantener animaciones en escritorio y móvil y respetar `prefers-reduced-motion`. Los vídeos expresan dirección de movimiento aprobada. Las grabaciones muestran ejecuciones concretas y no certifican que todos los efectos actuales estén aprobados.
+
+## Evidencias históricas
+
+- `evidencias/etapa-1/` documenta la primera implementación. Login y dashboards fueron refinados en `etapa-1-1/`, por lo que esas capturas anteriores sirven para comparación histórica.
+- `evidencias/etapa-2/` recoge una iteración temprana de medios, Panorama y reportes. Los paneles y el selector fueron modificados después.
+- `evidencias/etapa-2-actualizacion/` contiene medios, reportes y Panorama anteriores a `etapa-2-final/`. La captura de Configuración fue reemplazada por la de `etapa-2-final/modulos/`.
+- `evidencias/etapa-2-final/` contiene el estado anterior al último bloque para drawer, período y Panorama. Sus cinco capturas en `modulos/` son las más recientes de esos módulos. Las fechas indican orden de captura, no aprobación ni equivalencia automática con el código.

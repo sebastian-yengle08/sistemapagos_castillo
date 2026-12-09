@@ -1,6 +1,6 @@
 # PAGOS CASTILLO — REDISEÑO INTEGRAL DEL FRONTEND
 
-> **Actualización para el traspaso, 9 de diciembre de 2026.** Este documento conserva la especificación original. Las secciones siguientes describen requisitos y objetivos, mientras que [ESTADO_ACTUAL.md](./ESTADO_ACTUAL.md) registra el estado observado y [HANDOFF_CLAUDE.md](./HANDOFF_CLAUDE.md) define la continuación. La implementación actual es una demostración local y no constituye una integración financiera real.
+> **Actualización para el traspaso, 9 de diciembre de 2026.** Este documento conserva la especificación original. Las secciones siguientes describen requisitos y objetivos, mientras que [ESTADO_ACTUAL.md](./ESTADO_ACTUAL.md) registra el estado observado, [INDICE_VISUAL.md](./INDICE_VISUAL.md) organiza las referencias y evidencias, y [HANDOFF_CLAUDE.md](./HANDOFF_CLAUDE.md) define la continuación. La implementación actual es una demostración local y no constituye una integración financiera real.
 
 ## Estado y decisiones para la continuación
 

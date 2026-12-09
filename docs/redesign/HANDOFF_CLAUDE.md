@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Ejecutar la **etapa 2.1 de consolidación del sistema de diseño y refinamiento final del frontend**. Consultar primero `PROMPT_MAESTRO.md`, `ESTADO_ACTUAL.md` y las imágenes y vídeos de `referencias/`. Usar el estado actual y las evidencias existentes para evitar repetir inspecciones completas.
+Ejecutar la **etapa 2.1 de consolidación del sistema de diseño y refinamiento final del frontend**. Consultar primero `PROMPT_MAESTRO.md`, `ESTADO_ACTUAL.md` e [INDICE_VISUAL.md](./INDICE_VISUAL.md). El índice localiza referencias y evidencias sin repetir una exploración completa.
 
 Crear una rama independiente desde `feat/frontend-redesign` después de verificar el estado del árbol y preservar cambios locales. La documentación de rediseño puede aparecer sin seguimiento. Comprobar qué cambios forman parte de la base antes de crear la rama y no sobrescribir trabajo de otros integrantes.
 
