@@ -1,5 +1,5 @@
 // Piezas visuales básicas reutilizables: botones, chips, insignias, ventanas, etc.
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Check, AlertCircle, X } from 'lucide-react'
 
 /** Botón. variante: primario | secundario | peligro. Mínimo 48 px de alto. */
@@ -80,16 +80,45 @@ export const claseInput = (error) =>
 
 /** Ventana: centrada en escritorio, hoja inferior en celular. */
 export function Ventana({ abierta, onCerrar, titulo, children, ancho = 'max-w-lg' }) {
+  const contenedor = useRef(null)
+  const cerrarActual = useRef(onCerrar)
+  cerrarActual.current = onCerrar
   useEffect(() => {
     if (!abierta) return
-    const alTecla = (e) => e.key === 'Escape' && onCerrar?.()
+    const previo = document.activeElement
+    const elementos = () => [...(contenedor.current?.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])') || [])]
+      .filter((elemento) => elemento.getClientRects().length > 0)
+    const inicial = requestAnimationFrame(() => (elementos()[0] || contenedor.current)?.focus())
+    const alTecla = (e) => {
+      if (e.key === 'Escape') cerrarActual.current?.()
+      if (e.key !== 'Tab') return
+      const disponibles = elementos()
+      if (!disponibles.length) {
+        e.preventDefault()
+        contenedor.current?.focus()
+        return
+      }
+      const primero = disponibles[0]
+      const ultimo = disponibles[disponibles.length - 1]
+      if (e.shiftKey && (document.activeElement === primero || !contenedor.current?.contains(document.activeElement))) {
+        e.preventDefault()
+        ultimo.focus()
+      } else if (!e.shiftKey && (document.activeElement === ultimo || !contenedor.current?.contains(document.activeElement))) {
+        e.preventDefault()
+        primero.focus()
+      }
+    }
     window.addEventListener('keydown', alTecla)
-    return () => window.removeEventListener('keydown', alTecla)
-  }, [abierta, onCerrar])
+    return () => {
+      cancelAnimationFrame(inicial)
+      window.removeEventListener('keydown', alTecla)
+      if (previo?.isConnected) previo.focus()
+    }
+  }, [abierta])
   if (!abierta) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/45 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onCerrar?.()}>
-      <div role="dialog" aria-modal="true" aria-label={titulo} className={`subir max-h-[92vh] w-full ${ancho} overflow-y-auto rounded-t-[28px] border border-slate-300 bg-sup2 p-5 shadow-[0_24px_64px_-12px_rgba(15,23,42,.35)] sm:rounded-[28px] sm:p-6`}>
+      <div ref={contenedor} tabIndex={-1} role="dialog" aria-modal="true" aria-label={titulo} className={`subir max-h-[92vh] w-full ${ancho} overflow-y-auto rounded-t-[28px] border border-slate-300 bg-sup2 p-5 shadow-[0_24px_64px_-12px_rgba(15,23,42,.35)] sm:rounded-[28px] sm:p-6`}>
         {onCerrar && (
           <button type="button" onClick={onCerrar} aria-label="Cerrar" className="float-right -mr-1 -mt-1 rounded-full p-2 text-suave hover:bg-slate-900/10">
             <X size={22} />

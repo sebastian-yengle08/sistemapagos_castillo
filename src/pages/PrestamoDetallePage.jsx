@@ -82,7 +82,7 @@ export default function PrestamoDetallePage() {
               </tr>
             </thead>
             <tbody>
-              {s.cuotas.map((c) => {
+              {s.cuotas.filter((c) => c.estado !== 'Pagado').map((c) => {
                 const interes = interesCuota(c)
                 const total = totalPagoCuota(c)
                 return (

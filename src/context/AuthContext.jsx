@@ -4,7 +4,7 @@ import { hashPin } from '../utils/hash'
 import { definirActor } from '../data/store'
 import { INACTIVIDAD_MIN } from '../config/constantes'
 
-const CLAVE_SESION = 'pagosCastillo.sesion'
+const CLAVE_SESION = 'pagosCastillo.demo.sesion.v2'
 const AuthContext = createContext(null)
 
 function leerSesion() {

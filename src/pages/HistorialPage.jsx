@@ -27,7 +27,7 @@ export default function HistorialPage() {
 
   // Agrupa por día (hora de Lima), de lo más reciente a lo más antiguo
   const grupos = useMemo(() => {
-    const orden = [...historial].sort((a, b) => (a.ts < b.ts ? 1 : -1))
+    const orden = historial.filter((e) => e.accion !== 'pago' && e.accion !== 'corregir-pago').sort((a, b) => (a.ts < b.ts ? 1 : -1))
     const mapa = new Map()
     for (const e of orden) {
       const f = fechaLimaDeInstante(e.ts)
@@ -40,7 +40,7 @@ export default function HistorialPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-2xl font-bold sm:text-3xl">Historial</h1>
-      <p className="mt-1 text-suave">Todo lo que se hizo en el sistema, de lo más reciente a lo más antiguo.</p>
+      <p className="mt-1 text-suave">Actividad de registro y edición, de lo más reciente a lo más antiguo.</p>
 
       {grupos.length === 0 ? (
         <div className="mt-6">

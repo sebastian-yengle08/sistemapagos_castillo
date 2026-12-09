@@ -7,7 +7,7 @@ import { Boton, Campo, Insignia, Tarjeta, Vacio, claseInput } from '../component
 import { calcularCuotas, crearPrestamo, editarPrestamo, motivoRechazo, obtenerPrestamo, planEdicionPrestamo } from '../data/store'
 import { useDatos } from '../data/useDatos'
 import { LIMITE_PRESTAMO, LIMITE_CUOTA, MAX_CUOTAS, NOMBRE_MIN, NOMBRE_MAX } from '../config/constantes'
-import { formatoFecha, hoyISO, FECHA_MINIMA, fechaMaxima } from '../utils/fechas'
+import { formatoFecha, hoyISO, fechaReal } from '../utils/fechas'
 import { formatoSoles, leerMonto } from '../utils/dinero'
 import { limpiarNombre, soloLetras, soloMontoCuota } from '../utils/validacion'
 
@@ -17,8 +17,6 @@ export default function PrestamoFormPage() {
   const navegar = useNavigate()
   const hoy = hoyISO() // fecha de hoy en Lima
   // La fecha de la cuota puede ir desde el inicio del año; una fecha pasada deja esa cuota como Vencida.
-  const fechaMinima = FECHA_MINIMA
-  const fechaMax = fechaMaxima() // hoy + 24 años
   const [original] = useState(() => (id ? obtenerPrestamo(id) : null))
   const { recibos } = useDatos()
 
@@ -42,7 +40,7 @@ export default function PrestamoFormPage() {
   const etiquetaFecha = primeraPendiente && primeraPendiente.cuota > 1 ? `Fecha de la cuota ${primeraPendiente.cuota}` : 'Fecha de la primera cuota'
   const fechaPendienteActual = primeraPendiente?.fechaLimite ?? null
   const fechaEsLaActual = editando && !!fechaPendienteActual && primera === fechaPendienteActual
-  const fechaOk = todasPagadas || (!!primera && primera <= fechaMax && (primera >= fechaMinima || fechaEsLaActual))
+  const fechaOk = todasPagadas || fechaReal(primera)
 
   const nCuotas = Number(num)
   const mCuota = leerMonto(cuota)
@@ -86,17 +84,11 @@ export default function PrestamoFormPage() {
     } else if (nombreTitular.length < NOMBRE_MIN) er.titular = `El nombre del titular debe tener al menos ${NOMBRE_MIN} caracteres.`
     if (!(Number.isInteger(nCuotas) && nCuotas >= 1 && nCuotas <= MAX_CUOTAS)) er.num = `Escribe cuántas cuotas son (de 1 a ${MAX_CUOTAS}).`
     else if (editando && cuotasOk && nCuotas < plan.minimoCuotas) er.num = `Ya hay cuotas pagadas hasta la ${plan.minimoCuotas}: no puede haber menos.`
-    if (cuotasOk && ultimaFecha > fechaMax) {
-      const mensaje = `La última cuota caería el ${formatoFecha(ultimaFecha)}, después del ${formatoFecha(fechaMax)}. ${editando ? 'Adelanta la fecha de las cuotas pendientes.' : 'Baja el número de cuotas o adelanta la primera fecha.'}`
-      if (editando) er.primera = mensaje
-      else er.num = mensaje
-    }
     if (!(montoCuotaEfectivo > 0)) er.cuota = 'Escribe el monto de cada cuota.'
     else if (montoCuotaEfectivo > LIMITE_CUOTA) er.cuota = 'El monto de cada cuota no puede superar los 10 dígitos.'
     if (!todasPagadas) {
       if (!primera) er.primera = `Elige la fecha de ${sujetoFecha}.`
-      else if (primera < fechaMinima && !fechaEsLaActual) er.primera = `La fecha de ${sujetoFecha} no puede ser anterior al ${formatoFecha(fechaMinima)}.`
-      else if (primera > fechaMax) er.primera = `La fecha de ${sujetoFecha} no puede ser posterior al ${formatoFecha(fechaMax)}.`
+      else if (!fechaReal(primera)) er.primera = 'Elige una fecha válida.'
     }
     if (montoTotal > LIMITE_PRESTAMO) er.cuota = `El monto total del préstamo (suma de las cuotas) no puede superar ${formatoSoles(LIMITE_PRESTAMO)}. Baja el monto o el número de cuotas.`
     setErrores(er)
@@ -183,15 +175,13 @@ export default function PrestamoFormPage() {
               todasPagadas
                 ? 'Todas las cuotas están pagadas.'
                 : primeraPendiente && primeraPendiente.cuota > 1
-                  ? `Desde el ${formatoFecha(fechaMinima)}. Las cuotas pendientes se reprograman desde esta fecha; las que queden en el pasado figuran como Vencidas.`
-                  : `Desde el ${formatoFecha(fechaMinima)}. Las cuotas con fecha pasada figuran como Vencidas.`
+                  ? 'Las cuotas pendientes se reprograman desde esta fecha.'
+                  : 'Las cuotas con fecha pasada figuran como vencidas.'
             }
           >
             <input
               id="p-fec"
               type="date"
-              min={fechaMinima}
-              max={fechaMax}
               value={primera}
               onChange={(e) => setPrimeraManual(e.target.value)}
               disabled={todasPagadas}
@@ -227,7 +217,7 @@ export default function PrestamoFormPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {plan.cuotas.map((c) => (
+                  {plan.cuotas.filter((c) => !c.pagada).map((c) => (
                     <tr key={c.numero} className="border-t border-borde">
                       <td className="px-4 py-2 font-semibold">
                         {c.numero} de {plan.cuotas.length}

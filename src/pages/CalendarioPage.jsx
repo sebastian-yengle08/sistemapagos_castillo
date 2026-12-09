@@ -36,7 +36,8 @@ function Contador({ titulo, valor, Icono, clase }) {
 }
 
 export default function CalendarioPage() {
-  const { recibos } = useDatos()
+  const { recibos: todosLosRecibos } = useDatos()
+  const recibos = useMemo(() => todosLosRecibos.filter((r) => r.estado !== 'Pagado'), [todosLosRecibos])
   const { perfil } = useAuth()
   const { state } = useLocation()
   const hoy = hoyISO()
@@ -108,16 +109,12 @@ export default function CalendarioPage() {
       </span>
     </div>
   )
-  const agregarDia = dia && dia >= hoy && dia <= fechaMaxRecibo && perfil === 'asistente' && (
+  const agregarDia = dia && perfil === 'asistente' && (
     <Link to={`/recibos/nuevo?fecha=${dia}`} className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand font-semibold text-white shadow-sm hover:brightness-110">
       <Plus size={20} aria-hidden="true" /> Agregar recibo a este día
     </Link>
   )
-  const avisoFecha = dia && dia > fechaMaxRecibo && perfil === 'asistente' && (
-    <p className="mt-3 rounded-xl border border-dashed border-slate-300 bg-slate-900/[.03] px-4 py-3 text-center text-sm text-suave">
-      Solo puedes registrar recibos con fecha hasta el {fechaLarga(fechaMaxRecibo)}.
-    </p>
-  )
+  const avisoFecha = null
 
   const panelDia = dia && (
     <Tarjeta className="p-4">
@@ -152,7 +149,7 @@ export default function CalendarioPage() {
           </p>
         )}
         {/* Navegación de mes */}
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center rounded-xl border border-borde bg-sup">
             <button type="button" onClick={() => movimiento(-1)} disabled={totalVista <= TOTAL_MIN} aria-label="Mes anterior" className="grid h-12 w-12 place-items-center rounded-l-xl hover:bg-slate-900/5 disabled:cursor-not-allowed disabled:opacity-40">
               <ChevronLeft size={22} />
@@ -170,7 +167,6 @@ export default function CalendarioPage() {
         {/* Contadores: solo cantidades del mes visto */}
         <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-4" aria-label="Resumen del mes">
           <Contador titulo="Pendientes" valor={conteo.Pendiente} Icono={Clock} clase="border-pend-bd bg-pend-bg/60 text-pend-tx" />
-          <Contador titulo="Pagados" valor={conteo.Pagado} Icono={CheckCircle2} clase="border-pag-bd bg-pag-bg/60 text-pag-tx" />
           <Contador titulo="Vencidos" valor={conteo.Vencido} Icono={AlertCircle} clase="border-venc-bd bg-venc-bg/60 text-venc-tx" />
         </div>
 
@@ -218,7 +214,7 @@ export default function CalendarioPage() {
             })}
           </div>
           <div className="flex justify-center gap-5 border-t border-borde p-3 text-sm text-suave sm:hidden" aria-label="Significado de los colores">
-            {['Pendiente', 'Pagado', 'Vencido'].map((e) => (
+            {['Pendiente', 'Vencido'].map((e) => (
               <span key={e} className="flex items-center gap-1.5">
                 <span className={`h-2.5 w-2.5 rounded-full ${PUNTO[e]}`} aria-hidden="true" /> {e}
               </span>
@@ -247,7 +243,6 @@ export default function CalendarioPage() {
               className="h-11 rounded-xl border border-borde bg-sup px-3 text-sm font-semibold text-tinta outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/25"
             >
               <option value="Todos">Todos</option>
-              <option value="Pagado">Pagados</option>
               <option value="Pendiente">Pendientes</option>
               <option value="Vencido">Vencidos</option>
             </select>

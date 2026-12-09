@@ -66,22 +66,6 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
     try {
       const blob = await comprimirImagen(archivo)
       const hash = await hashBlob(blob)
-      // Al corregir, la foto no puede ser la misma que ya tiene este pago...
-      const misma = corrigiendo && !!previo?.fotoHash && hash === previo.fotoHash
-      // ...ni la misma que ya se usó en otro pago.
-      const repetida = buscarFotoRepetida(hash, recibo.id)
-      if (misma || repetida) {
-        setFotoNueva(null) // se descarta la foto rechazada y se vuelve a la guardada
-        setFotoRechazada(true) // bloquea "Guardar corrección" hasta elegir otra o mantener la actual
-        throw Object.assign(
-          new Error(
-            misma
-              ? 'Esta es la misma foto que ya tiene este pago. Elige una foto distinta.'
-              : `Esta foto ya se usó en el pago del recibo de ${repetida.empresa} (${repetida.codigo}). Cada pago necesita su propio voucher.`,
-          ),
-          { usuario: true },
-        )
-      }
       setFotoNueva({ blob, hash, vista: URL.createObjectURL(blob) })
       setFotoRechazada(false)
       setErrores((x) => ({ ...x, foto: undefined }))
@@ -108,7 +92,6 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
     else if (agregarInteres && interesNum > montoBase) e.interes = 'La mora o interés no puede ser mayor al monto de la cuota. Revisa que no tenga un dígito de más.'
     if (!fecha) e.fecha = 'Elige la fecha de pago.'
     else if (fecha > hoy) e.fecha = 'La fecha de pago no puede ser posterior a hoy.'
-    else if (fecha < FECHA_MINIMA) e.fecha = 'La fecha de pago no puede ser anterior al 1 de enero de 2026.'
     if (!medio) e.medio = 'Elige cómo se pagó.'
     if (!vista) e.foto = 'Sube la foto del voucher.'
     setErrores(e)

@@ -12,6 +12,9 @@ import PrestamosPage from './pages/PrestamosPage'
 import PrestamoFormPage from './pages/PrestamoFormPage'
 import PrestamoDetallePage from './pages/PrestamoDetallePage'
 import HistorialPage from './pages/HistorialPage'
+import { DeudasPage, PagoSimuladoPage } from './pages/DeudasDemoPages'
+import { ProveedoresPage, MetodosPage, EstadisticasPage, ReportesPage } from './pages/AdministracionDemoPages'
+import { ConfiguracionPage } from './pages/ConfiguracionDemoPage'
 
 /** Deja pasar solo al perfil indicado; a los demás los manda al calendario. */
 function Solo({ perfil: permitido, children }) {
@@ -28,7 +31,14 @@ export default function App() {
     <AvisoError />
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<CalendarioPage />} />
+        <Route index element={<DeudasPage />} />
+        <Route path="calendario" element={<CalendarioPage />} />
+        <Route path="proveedores" element={<Solo perfil="asistente"><ProveedoresPage /></Solo>} />
+        <Route path="metodos" element={<Solo perfil="gerente"><MetodosPage /></Solo>} />
+        <Route path="estadisticas" element={<Solo perfil="gerente"><EstadisticasPage /></Solo>} />
+        <Route path="reportes" element={<Solo perfil="gerente"><ReportesPage /></Solo>} />
+        <Route path="configuracion" element={<ConfiguracionPage />} />
+        <Route path="recibos/:id/pagar" element={<Solo perfil="asistente"><PagoSimuladoPage /></Solo>} />
         <Route path="avisos" element={<AvisosPage />} />
         <Route path="recibos/:id" element={<ReciboDetallePage />} />
         {/* Solo asistente (recibos y préstamos) */}

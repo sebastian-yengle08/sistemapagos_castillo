@@ -6,7 +6,7 @@ import { MAX_INTENTOS_PIN, BLOQUEO_PIN_SEG } from '../config/constantes'
 
 // Intentos fallidos: se guardan en este dispositivo para que recargar la página no los reinicie.
 // Tras MAX_INTENTOS_PIN fallos se bloquea el teclado y cada bloqueo dura el doble que el anterior.
-const CLAVE_INTENTOS = 'pagosCastillo.intentosPin'
+const CLAVE_INTENTOS = 'pagosCastillo.demo.intentosPin.v2'
 const SIN_FALLOS = { fallos: 0, hasta: 0, bloqueos: 0 }
 function leerIntentos() {
   try {

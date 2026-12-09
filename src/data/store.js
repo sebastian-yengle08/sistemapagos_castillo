@@ -10,13 +10,14 @@
 // historial desde adentro (función `anotar`), para que no se pueda olvidar.
 // ─────────────────────────────────────────────────────────────────────────────
 import { crearDatosEjemplo } from './seed'
+import { resolverPago } from './demoRules'
 import { hayNube, leerNube, sincronizarNube, suscribirCambios, borrarVoucher, confirmarVersiones } from './persistencia'
-import { hoyISO, FECHA_MINIMA, fechaMaximaRecibo, fechaMaxima, fechaEnRango, formatoFecha, sumarMeses, partes, textoRangoFechas } from '../utils/fechas'
+import { hoyISO, FECHA_MINIMA, fechaMaximaRecibo, fechaMaxima, fechaEnRango, formatoFecha, sumarMeses, partes, textoRangoFechas, fechaReal } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { PERFILES, MAX_CUOTAS, LIMITE_CUOTA, LIMITE_PRESTAMO, LIMITE_MONTO, NOMBRE_MIN, NOMBRE_MAX, DIAS_MAXIMOS_RECIBO, CODIGO_MAX } from '../config/constantes'
 import { codigoValido, limpiarNombre, sinTildes } from '../utils/validacion'
 
-const CLAVE = 'pagosCastillo.datos.v1'
+const CLAVE = 'pagosCastillo.demo.datos.v2'
 const ESPERA_CARGA_MS = 10000 // si la base no responde en este tiempo, se usan los datos de este dispositivo
 
 // ── Estado en memoria + suscriptores (para que React se entere de los cambios) ──
@@ -47,7 +48,7 @@ function guardarLocal(datos) {
   try {
     localStorage.setItem(CLAVE, JSON.stringify(datos))
   } catch {
-    /* sin espacio o bloqueado: la app sigue funcionando en memoria */
+    avisarError('No se pudieron guardar los datos locales.', 'No se pudieron guardar los datos en este dispositivo. Libera espacio o revisa la configuración del navegador.')
   }
 }
 
@@ -75,6 +76,19 @@ export async function iniciarDatos() {
   estado = leerLocal() ?? crearDatosEjemplo()
   guardarLocal(estado)
 }
+
+window.addEventListener('storage', (evento) => {
+  if (evento.key !== CLAVE || !evento.newValue) return
+  try {
+    const nuevo = JSON.parse(evento.newValue)
+    if (Array.isArray(nuevo.recibos) && Array.isArray(nuevo.prestamos)) {
+      estado = nuevo
+      notificar()
+    }
+  } catch {
+    // Mantener la copia en memoria si otra pestaña escribió datos inválidos.
+  }
+})
 
 // Huella de los datos (sin importar el orden) para saber si algo cambió de verdad
 const huella = (e) => JSON.stringify([e.recibos, e.prestamos, e.historial].map((l) => [...l].sort((a, b) => (a.id < b.id ? -1 : 1))))
@@ -168,6 +182,57 @@ export const suscribir = (f) => {
 }
 export const obtenerEstado = () => estado
 
+// Entidades y operaciones exclusivas de la demostración local.
+export function guardarProveedor(datos) {
+  const destino = ['Yape', 'Plin'].includes(datos.medio) ? datos.celular : datos.referencia
+  if (!esAsistente() || !datos.nombre?.trim() || !destino?.trim()) return null
+  const proveedor = { ...datos, id: datos.id || nuevoId('prov'), nombre: datos.nombre.trim() }
+  publicar({ ...estado, proveedores: [...(estado.proveedores || []).filter((p) => p.id !== proveedor.id), proveedor] })
+  return proveedor
+}
+
+export function guardarMetodo(datos) {
+  if (actor !== 'gerente' || !datos.alias?.trim()) return null
+  const metodo = { ...datos, id: datos.id || nuevoId('met'), activo: datos.activo !== false }
+  if (!metodo.activo) metodo.predeterminado = false
+  let metodos = (estado.metodos || []).filter((m) => m.id !== metodo.id)
+  if (metodo.predeterminado) metodos = metodos.map((m) => ({ ...m, predeterminado: false }))
+  publicar({ ...estado, metodos: [...metodos, metodo] })
+  return metodo
+}
+
+export function guardarPreferencias(cambios) {
+  if (actor !== 'gerente') return false
+  publicar({ ...estado, preferencias: { ...estado.preferencias, ...cambios } })
+  return true
+}
+
+export function restablecerDemo() {
+  if (!actor) return false
+  publicar(crearDatosEjemplo())
+  return true
+}
+
+export function iniciarPagoSimulado(id, metodoId) {
+  if (!esAsistente()) return null
+  const actual = obtenerRecibo(id)
+  const metodo = (estado.metodos || []).find((m) => m.id === metodoId && m.activo)
+  const proveedor = (estado.proveedores || []).find((p) => actual?.proveedorId ? p.id === actual.proveedorId : p.nombre === actual?.empresa)
+  const destino = ['Yape', 'Plin'].includes(proveedor?.medio) ? proveedor?.celular : proveedor?.referencia
+  if (!actual || actual.tipo !== 'Proveedor' || actual.estado === 'Pagado' || actual.transaccion?.estado === 'Procesando' || !metodo || !proveedor || !destino?.trim()) return null
+  const transaccion = { estado: 'Procesando', medio: metodo.alias, destino: `${proveedor.medio} · ${destino}`, referencia: `DEMO-${crypto.randomUUID().slice(0, 8).toUpperCase()}` }
+  publicar({ ...estado, recibos: estado.recibos.map((r) => r.id === id ? { ...r, transaccion } : r) })
+  return transaccion
+}
+
+export function resolverPagoSimulado(id, resultado) {
+  if (!esAsistente()) return null
+  const resuelto = resolverPago(obtenerRecibo(id), resultado, hoyISO())
+  if (!resuelto) return null
+  publicar({ ...estado, recibos: estado.recibos.map((r) => r.id === id ? resuelto : r) })
+  return resuelto
+}
+
 /** Define quién está usando el sistema (para el historial y los permisos). */
 export function definirActor(perfil) {
   actor = perfil
@@ -215,7 +280,7 @@ const montoValido = (m) => Number.isFinite(m) && m > 0 && m <= LIMITE_MONTO
 /** Largo del nombre de una empresa, entidad o banco. Devuelve el mensaje de error o null. */
 function errorDeNombre(nombre) {
   const largo = limpiarNombre(nombre).length
-  if (largo < NOMBRE_MIN) return `El nombre debe tener al menos ${NOMBRE_MIN} caracteres.`
+  if (!largo) return 'Escribe un nombre.'
   if (largo > NOMBRE_MAX) return `El nombre no puede tener más de ${NOMBRE_MAX} caracteres.`
   return null
 }
@@ -224,7 +289,6 @@ function errorDeNombre(nombre) {
 function errorDeTitular(titular, obligatorio = true) {
   const largo = limpiarNombre(titular).length
   if (largo === 0) return obligatorio ? 'Escribe el nombre del titular.' : null
-  if (largo < NOMBRE_MIN) return `El nombre del titular debe tener al menos ${NOMBRE_MIN} caracteres.`
   if (largo > NOMBRE_MAX) return `El nombre del titular no puede tener más de ${NOMBRE_MAX} caracteres.`
   return null
 }
@@ -233,12 +297,8 @@ function errorDeTitular(titular, obligatorio = true) {
 function prestamoValido(datos, cuotaBase = 1) {
   const errNombre = errorDeNombre(datos.entidad)
   if (errNombre) return rechazar(errNombre, 'entidad')
-  if (!fechaEnRango(datos.primeraFecha)) return rechazar(`La fecha de la primera cuota debe estar ${textoRangoFechas()}.`, 'primera')
+  if (!fechaReal(datos.primeraFecha)) return rechazar('Elige una fecha válida para la primera cuota.', 'primera')
   if (!Number.isInteger(datos.numCuotas) || datos.numCuotas < 1 || datos.numCuotas > MAX_CUOTAS) return rechazar(`El número de cuotas debe ser de 1 a ${MAX_CUOTAS}.`, 'num')
-  if (cuotaBase <= datos.numCuotas) {
-    const ultima = sumarMeses(datos.primeraFecha, datos.numCuotas - cuotaBase, partes(datos.primeraFecha).d)
-    if (ultima > fechaMaxima()) return rechazar(`La última cuota caería el ${formatoFecha(ultima)}, después del ${formatoFecha(fechaMaxima())}. Baja el número de cuotas o adelanta la primera fecha.`, 'num')
-  }
   if (!(datos.montoCuota > 0)) return rechazar('Escribe el monto de cada cuota.', 'cuota')
   if (datos.montoCuota > LIMITE_CUOTA) return rechazar('El monto de cada cuota no puede superar los 10 dígitos enteros.', 'cuota')
   if (!(datos.montoTotal > 0)) return rechazar('El monto total del préstamo debe ser mayor a cero.', 'cuota')
@@ -285,11 +345,9 @@ export function crearRecibo(datos) {
   if (!esAsistente()) return rechazar(SOLO_ASISTENTE)
   const errNombre = errorDeNombre(datos.empresa)
   if (errNombre) return rechazar(errNombre, 'empresa')
-  const errTitular = errorDeTitular(datos.titular)
+  const errTitular = errorDeTitular(datos.titular, false)
   if (errTitular) return rechazar(errTitular, 'titular')
-  const fechaMin = FECHA_MINIMA
-  const fechaMax = fechaMaximaRecibo()
-  if (!fechaEnRango(datos.fechaLimite, fechaMin, fechaMax)) return rechazar(`La fecha límite debe estar entre el ${formatoFecha(fechaMin)} y el ${formatoFecha(fechaMax)} (hoy + ${DIAS_MAXIMOS_RECIBO} días).`, 'fecha')
+  if (!fechaReal(datos.fechaLimite)) return rechazar('Elige una fecha válida.', 'fecha')
   if (!codigoValido(datos.codigo)) return rechazar(MSG_CODIGO, 'codigo')
   if (!montoValido(datos.monto)) return rechazar(MSG_MONTO, 'monto')
   if (buscarDuplicado(datos)) return rechazar(MSG_DUPLICADO, 'codigo')
@@ -297,6 +355,8 @@ export function crearRecibo(datos) {
     id: nuevoId('r'),
     tipo: datos.tipo,
     empresa: limpiarNombre(datos.empresa),
+    concepto: datos.concepto?.trim() || '',
+    proveedorId: datos.proveedorId || null,
     titular: limpiarNombre(datos.titular),
     codigo: datos.codigo.trim(),
     fechaLimite: datos.fechaLimite,
@@ -319,6 +379,8 @@ export function crearRecibo(datos) {
 const CAMPOS_RECIBO = {
   tipo: ['el tipo', (v) => v],
   empresa: ['la empresa', (v) => v],
+  concepto: ['el concepto', (v) => v || 'sin concepto'],
+  proveedorId: ['el proveedor', (v) => v ?? 'sin vincular'],
   titular: ['el titular', (v) => v ?? 'sin titular'],
   codigo: ['el código', (v) => v],
   fechaLimite: ['la fecha límite', formatoFecha],
@@ -330,6 +392,7 @@ export function editarRecibo(id, cambios) {
   const actual = obtenerRecibo(id)
   // Las cuotas de préstamo y los recibos pagados no se editan (un pagado se corrige con corregirPago)
   if (!actual) return rechazar('Este recibo ya no existe. Vuelve al calendario y actualiza la pantalla.')
+  if (actual.transaccion?.estado === 'Procesando') return rechazar('Hay un pago simulado en procesamiento.')
   if (actual.prestamoId) return rechazar('Las cuotas de un préstamo no se pueden editar.')
   if (actual.estado === 'Pagado') return rechazar('Este recibo ya fue pagado (puede haberse pagado desde otro dispositivo), por eso no se puede editar. Vuelve al detalle para ver su estado actual.')
   // El tipo de un recibo no cambia: cada tipo tiene su propio formato de código y sus reglas
@@ -343,10 +406,7 @@ export function editarRecibo(id, cambios) {
     const errTitular = errorDeTitular(cambios.titular, !!actual.titular)
     if (errTitular) return rechazar(errTitular, 'titular')
   }
-  const fechaMax = fechaMaximaRecibo()
-  if (cambios.fechaLimite !== undefined && !fechaEnRango(cambios.fechaLimite, FECHA_MINIMA, fechaMax) && cambios.fechaLimite !== actual.fechaLimite) {
-    return rechazar(`La fecha límite debe estar entre el ${formatoFecha(FECHA_MINIMA)} y el ${formatoFecha(fechaMax)} (hoy + ${DIAS_MAXIMOS_RECIBO} días).`, 'fecha')
-  }
+  if (cambios.fechaLimite !== undefined && !fechaReal(cambios.fechaLimite)) return rechazar('Elige una fecha válida.', 'fecha')
   if (cambios.monto !== undefined && !montoValido(cambios.monto)) return rechazar(MSG_MONTO, 'monto')
   const nuevo = { ...actual, ...cambios, empresa: limpiarNombre(cambios.empresa ?? actual.empresa), codigo: (cambios.codigo ?? actual.codigo).trim(), titular: cambios.titular !== undefined ? limpiarNombre(cambios.titular) || undefined : actual.titular }
   if (!codigoValido(nuevo.codigo)) return rechazar(MSG_CODIGO, 'codigo')
@@ -371,7 +431,7 @@ export function eliminarRecibo(id) {
   }
   const actual = obtenerRecibo(id)
   // No se eliminan cuotas de préstamo ni recibos pagados
-  if (!actual || actual.prestamoId || actual.estado === 'Pagado') return false
+  if (!actual || actual.prestamoId || actual.estado === 'Pagado' || actual.transaccion?.estado === 'Procesando') return false
   publicar({
     ...estado,
     recibos: estado.recibos.filter((r) => r.id !== id),
@@ -382,7 +442,7 @@ export function eliminarRecibo(id) {
 
 /** La fecha de pago debe estar dentro del rango y no puede ser futura. */
 function fechaPagoValida(fecha) {
-  return fechaEnRango(fecha, FECHA_MINIMA, hoyISO())
+  return fechaReal(fecha) && fecha <= hoyISO()
 }
 
 /** Primera cuota anterior del mismo préstamo que sigue sin pagarse (las cuotas se pagan en orden), o null. */
@@ -398,7 +458,7 @@ export function cuotaPendienteAnterior(recibo) {
  * después del pago de la cuota siguiente.
  */
 export function rangoDePago(recibo) {
-  let min = FECHA_MINIMA
+  let min = '0001-01-01'
   let motivoMin = 'inicio permitido'
   let max = hoyISO()
   let motivoMax = 'hoy'
@@ -440,6 +500,8 @@ export function registrarPago(id, datos) {
   if (!esAsistente()) return rechazar(SOLO_ASISTENTE)
   const actual = obtenerRecibo(id)
   if (!actual) return rechazar('Este recibo ya no existe. Vuelve al calendario y actualiza la pantalla.')
+  if (actual.transaccion?.estado === 'Procesando') return rechazar('Hay un pago simulado en procesamiento.')
+  if (!datos.foto) return rechazar('Adjunta el voucher del pago.', 'foto')
   if (actual.estado === 'Pagado') return rechazar('Este recibo ya figura como pagado (puede haberse pagado desde otro dispositivo). Cierra esta ventana para ver su estado actual.')
   if (!fechaPagoValida(datos.fecha)) return rechazar('La fecha de pago debe estar entre el 1 de enero de 2026 y hoy.', 'fecha')
   const anteriorPendiente = cuotaPendienteAnterior(actual)
@@ -451,8 +513,6 @@ export function registrarPago(id, datos) {
   if (interes > actual.monto) return rechazar('La mora o interés no puede ser mayor al monto de la cuota. Revisa que no tenga un dígito de más.', 'interes')
   const monto = actual.prestamoId ? Math.round((actual.monto + interes) * 100) / 100 : actual.monto
   if (!(monto > 0) || monto < actual.monto) return rechazar('El monto pagado no puede ser menor al monto del recibo.', 'monto')
-  const repetida = buscarFotoRepetida(datos.fotoHash, id)
-  if (repetida) return rechazar(`Esta foto ya se usó en el pago del recibo de ${repetida.empresa} (${repetida.codigo}). Cada pago necesita su propio voucher.`, 'foto')
   const pagado = {
     ...actual,
     estado: 'Pagado',
@@ -464,6 +524,7 @@ export function registrarPago(id, datos) {
       foto: datos.foto ?? null,
       fotoPath: datos.fotoPath ?? null,
       fotoHash: datos.fotoHash ?? null,
+      referencia: `VCH-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
     },
   }
   const cuotas = actual.prestamoId ? obtenerPrestamo(actual.prestamoId)?.numCuotas : null

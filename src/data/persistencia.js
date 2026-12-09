@@ -6,7 +6,8 @@ import { blobADataUrl } from '../utils/imagen'
 const URL = import.meta.env.VITE_SUPABASE_URL
 const CLAVE = import.meta.env.VITE_SUPABASE_ANON_KEY
 
-export const hayNube = !!(URL && CLAVE)
+// La demostración permanece aislada incluso cuando hay variables de Supabase.
+export const hayNube = false
 const nube = hayNube ? createClient(URL, CLAVE, { auth: { persistSession: false } }) : null
 
 const iso = (t) => (t ? new Date(t).toISOString() : t)

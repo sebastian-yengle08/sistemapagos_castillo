@@ -40,7 +40,8 @@ function agruparPorMes(lista, recientePrimero) {
 }
 
 export default function AvisosPage() {
-  const { recibos } = useDatos()
+  const { recibos: todosLosRecibos } = useDatos()
+  const recibos = todosLosRecibos.filter((r) => r.estado !== 'Pagado')
   const hoy = hoyISO()
   const [filtro, setFiltro] = useState('Todos') // Todos | Pagado | Pendiente | Vencido
   const g = agruparAvisos(recibos, hoy)
@@ -63,7 +64,6 @@ export default function AvisosPage() {
           className="h-11 rounded-xl border border-borde bg-sup px-3 text-sm font-semibold text-tinta outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/25"
         >
           <option value="Todos">Todos</option>
-          <option value="Pagado">Pagados</option>
           <option value="Pendiente">Pendientes</option>
           <option value="Vencido">Vencidos</option>
         </select>

@@ -2,7 +2,7 @@
 // Asistente: Pendiente/Vencido → registrar pago, editar, eliminar. Pagado → corregir el pago.
 // Cuotas de préstamo: no se editan ni eliminan. Gerente: solo consulta.
 import { useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2, Pencil, Trash2, Wallet, FileX, Banknote, ZoomIn } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
@@ -61,6 +61,8 @@ export default function ReciboDetallePage() {
   const esAsistente = perfil === 'asistente'
   const esCuota = !!r.prestamoId
   const pagado = r.estado === 'Pagado'
+  if (pagado && !pagando) return <Navigate to="/" replace />
+  const procesando = r.transaccion?.estado === 'Procesando'
   const cuotaPrevia = !pagado ? cuotaPendienteAnterior(r) : null // las cuotas se pagan en orden
   const interes = esCuota ? interesCuota(r) : 0
   const dias = diasEntre(hoy, r.fechaLimite)
@@ -68,6 +70,7 @@ export default function ReciboDetallePage() {
 
   return (
     <div className="mx-auto max-w-2xl">
+      <div hidden={pagado}>
       <button type="button" onClick={volver} className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
         <ArrowLeft size={20} aria-hidden="true" /> Volver
       </button>
@@ -136,12 +139,14 @@ export default function ReciboDetallePage() {
       {/* Acciones del asistente según el estado */}
       {esAsistente && (
         <div className="mt-5 flex flex-col gap-3">
+          {r.tipo === 'Proveedor' && <Link to={`/recibos/${r.id}/pagar`} className="inline-flex min-h-12 items-center justify-center rounded-full border border-brand px-5 font-semibold text-brand">{procesando ? 'Ver pago en procesamiento' : 'Pagar desde el sistema · simulado'}</Link>}
+          {procesando && <p role="status" className="rounded-xl bg-pend-bg p-3">Pago simulado en procesamiento. Resuelve la operación antes de continuar.</p>}
           {!pagado && cuotaPrevia && (
             <p className="flex items-center gap-2 rounded-xl border border-pend-bd bg-pend-bg p-3 text-sm font-semibold text-pend-tx">
               <Banknote size={18} aria-hidden="true" /> Primero hay que pagar la cuota {cuotaPrevia} de este préstamo.
             </p>
           )}
-          {!pagado && !cuotaPrevia && (
+          {!pagado && !cuotaPrevia && !procesando && (
             <Boton variante="primario" grande onClick={() => setPagando(true)}>
               <Wallet size={22} aria-hidden="true" /> Registrar pago
             </Boton>
@@ -153,7 +158,7 @@ export default function ReciboDetallePage() {
             </Boton>
           )}
 
-          {!pagado && !esCuota && (
+          {!pagado && !esCuota && !procesando && (
             <div className="grid grid-cols-2 gap-3">
               <Boton onClick={() => navegar(`/recibos/${r.id}/editar`, { state: { origen } })}>
                 <Pencil size={18} aria-hidden="true" /> Editar
@@ -173,6 +178,7 @@ export default function ReciboDetallePage() {
         </div>
       )}
 
+      </div>
       {pagando && (
         <RegistrarPagoModal
           recibo={r}
