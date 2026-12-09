@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { claseInput } from '../components/ui'
+import { Cristal, Halo } from '../components/Cristal'
 
 export default function LoginPage() {
   const { ingresar } = useAuth()
@@ -31,16 +32,15 @@ export default function LoginPage() {
 
   return (
     <div className="relative grid min-h-dvh place-items-center overflow-hidden bg-fondo px-4 py-10">
-      {/* Decoración: cuadrícula tenue y brasa detrás del cuadro (solo adorno) */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 [background-image:linear-gradient(to_right,rgba(255,255,255,.04)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,.04)_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
-      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-ember-glow/40 blur-[120px]" />
+      {/* Decoración: un anillo de luz fría alrededor y dos racimos de vidrio a los lados (solo adorno) */}
+      <Halo className="-left-[30%] -top-[50%] h-[1000px] w-[1200px]" fuerza={0.75} />
+      <Halo className="-bottom-[55%] -right-[30%] h-[1000px] w-[1200px]" fuerza={0.6} />
+      <Cristal className="absolute -left-10 bottom-[6%] w-[11rem] opacity-80 sm:left-[7%] sm:w-[17rem] lg:w-[22rem]" />
+      <Cristal className="absolute -right-12 top-[5%] w-[10rem] opacity-70 sm:right-[8%] sm:w-[15rem] lg:w-[20rem]" />
 
-      <main className="relative w-full max-w-md border border-borde-fuerte bg-sup px-6 py-8 shadow-[0_30px_80px_-20px_rgba(0,0,0,.9)] sm:px-10 sm:py-10">
-        <div className="flex items-center gap-3">
-          <span className="h-7 w-7 rounded-full bg-obra" aria-hidden="true" />
-          <p className="text-xl font-bold tracking-tight">pagos castillo</p>
-        </div>
-          <h1 className="mt-6 text-4xl">Inicia sesión</h1>
+      <main className="relative w-full max-w-md bg-sup/95 px-6 py-8 sm:px-10 sm:py-10">
+        <p className="text-[1.25rem] leading-none tracking-[-0.01em]">pagos castillo</p>
+          <h1 className="mt-10 text-[2.6rem] sm:text-5xl">Inicia sesión</h1>
           <p className="mt-2 text-suave">Entra con el correo y la contraseña de tu cuenta.</p>
 
           <form onSubmit={enviar} noValidate className="mt-8 flex flex-col gap-5">
@@ -90,7 +90,7 @@ export default function LoginPage() {
               )}
             </div>
 
-            <button type="submit" disabled={enviando} className="press brillo inline-flex min-h-12 items-center justify-center gap-2 rounded-[4px] bg-obra px-5 font-medium text-sobre-brasa disabled:opacity-60">
+            <button type="submit" disabled={enviando} className="press inline-flex min-h-12 items-center justify-center gap-2 bg-tinta px-5 text-sobre-brasa disabled:opacity-60">
               {enviando ? <Loader2 size={20} className="animate-spin" aria-hidden="true" /> : null}
               {enviando ? 'Entrando…' : 'Entrar'}
             </button>

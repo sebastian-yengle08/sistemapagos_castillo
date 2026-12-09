@@ -5,8 +5,7 @@ import Layout from './components/Layout'
 import AvisoError from './components/AvisoError'
 import LoginPage from './pages/LoginPage'
 import PlazosPage from './pages/PlazosPage'
-import CalendarioPage from './pages/CalendarioPage'
-import AvisosPage from './pages/AvisosPage'
+import PanoramaPage from './pages/PanoramaPage'
 import ReciboFormPage from './pages/ReciboFormPage'
 import ReciboDetallePage from './pages/ReciboDetallePage'
 import PrestamosPage from './pages/PrestamosPage'
@@ -31,8 +30,10 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<PlazosPage />} />
-        <Route path="calendario" element={<CalendarioPage />} />
-        <Route path="avisos" element={<AvisosPage />} />
+        <Route path="panorama" element={<PanoramaPage />} />
+        {/* Pantallas retiradas: el calendario pasó a Panorama y los avisos a Inicio */}
+        <Route path="calendario" element={<Navigate to="/panorama" replace />} />
+        <Route path="avisos" element={<Navigate to="/" replace />} />
         <Route path="recibos/:id" element={<ReciboDetallePage />} />
         {/* Solo asistente (recibos y préstamos) */}
         <Route path="recibos/nuevo" element={<Solo perfil="asistente"><ReciboFormPage /></Solo>} />
