@@ -6,52 +6,54 @@
   Títulos y cifras en Space Grotesk, interfaz en Inter, códigos en JetBrains Mono.
 */
 @theme {
-  --font-sans: "Public Sans", system-ui, sans-serif;
-  --font-display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+  --font-sans: "Helvetica Neue", "Inter", system-ui, sans-serif;
+  --font-display: "Helvetica Neue", "Inter", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Marca */
-  --color-brand: #141517;
-  --color-obra: #f5c400;
-  --color-brand-dark: #34363b;
-  --color-brand-darker: #0c0d0e;
-  --color-marino: #0c0d0e;
+  --color-brand: #ff4700;
+  --color-obra: #ff4700;
+  --color-ember-glow: #8b2e09;
+  --color-ember-smoke: #451e0e;
+  --color-brand-dark: #e03f00;
+  --color-brand-darker: #0f0d0a;
+  --color-marino: #0f0d0a;
 
   /* Papel y tinta */
-  --color-fondo: #e7e5e0;
-  --color-lienzo2: #f4f3ef;
-  --color-sup: #f4f3ef;
-  --color-sup2: #f4f3ef;
-  --color-sup3: #dddbd5;
-  --color-borde: #cfccc4;
-  --color-borde-fuerte: #b3afa5;
-  --color-tinta: #141517;
-  --color-suave: #54524c;
-  --color-terc: #66635b;
+  --color-fondo: #0f0d0a;
+  --color-lienzo2: #161412;
+  --color-sup: #161412;
+  --color-sup2: #161412;
+  --color-sup3: #1f1c19;
+  --color-borde: #2b2723;
+  --color-borde-fuerte: #4a443d;
+  --color-tinta: #ffffff;
+  --color-suave: #cccccc;
+  --color-terc: #9a948c;
 
   /* Estados (siempre color + palabra, nunca solo color) */
-  --color-pend-bg: #fbf0d4;
-  --color-pend-tx: #8a5a0b;
-  --color-pend-bd: #ecd49b;
-  --color-pag-bg: #dff0e3;
-  --color-pag-tx: #1f6b3b;
-  --color-pag-bd: #b6dbc0;
-  --color-venc-bg: #fbe3df;
-  --color-venc-tx: #a52a1d;
-  --color-venc-bd: #efbdb5;
+  --color-pend-bg: #2a2110;
+  --color-pend-tx: #f0c36d;
+  --color-pend-bd: #4a3a18;
+  --color-pag-bg: #12261a;
+  --color-pag-tx: #7fd39a;
+  --color-pag-bd: #1f4630;
+  --color-venc-bg: #2e1510;
+  --color-venc-tx: #ff8a73;
+  --color-venc-bd: #5a2a20;
 
   /* Curvas de movimiento: salida fuerte para lo que entra, curva tipo iOS para hojas */
   /* Esquinas casi rectas */
   --radius-lg: 0.25rem;
   --radius-xl: 0.25rem;
-  --radius-2xl: 0.3125rem;
-  --radius-3xl: 0.375rem;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
 
   --ease-salida: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-hoja: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-html { color-scheme: light; -webkit-tap-highlight-color: transparent; }
+html { color-scheme: dark; -webkit-tap-highlight-color: transparent; }
 html, body, #root { min-height: 100%; }
 body {
   background: var(--color-fondo);
@@ -66,18 +68,17 @@ body {
 
 /* Los títulos de página van en la serif de la marca */
 h1 {
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -0.021em;
   line-height: 0.95;
 }
 
-::selection { background: rgba(21, 24, 29, 0.16); }
+::selection { background: rgba(255, 71, 0, 0.35); }
 
 /* Foco visible para accesibilidad */
 :focus-visible {
-  outline: 2px solid rgba(21, 24, 29, 0.85);
+  outline: 2px solid rgba(255, 71, 0, 0.9);
   outline-offset: 2px;
 }
 
@@ -152,7 +153,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 
 
 /* ── Obra: franja de peligro (solo para lo vencido), línea de tiempo y sello ── */
-.peligro { background-image: repeating-linear-gradient(-45deg, #f5c400 0 9px, #141517 9px 18px); }
+.peligro { background-image: none; }
 .peligro-fino { background-image: repeating-linear-gradient(-45deg, #c8372a 0 5px, transparent 5px 10px); }
 @keyframes riel { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 .riel { transform-origin: top; animation: riel 1000ms var(--ease-hoja) both; }
@@ -167,3 +168,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 @media (prefers-reduced-motion: reduce) {
   .riel, .sello, .cuenta { animation: velo-entra 150ms ease-out both !important; }
 }
+
+/* Botón principal con brillo de brasa: el único lugar con elevación */
+.brillo { box-shadow: 0 0 0 1px var(--color-ember-smoke), 0 0 24px 4px var(--color-ember-glow); transition: box-shadow 200ms var(--ease-salida), transform 160ms var(--ease-salida); }
+@media (hover: hover) { .brillo:hover { box-shadow: 0 0 0 1px var(--color-ember-smoke), 0 0 32px 8px var(--color-ember-glow); } }

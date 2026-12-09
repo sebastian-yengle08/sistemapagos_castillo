@@ -168,7 +168,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
           <p className="truncate text-lg font-semibold">{recibo.empresa}</p>
           <p className="text-sm text-suave">Vence {formatoFecha(recibo.fechaLimite)}</p>
         </div>
-        <p className="font-display text-2xl font-semibold text-brand">{formatoSoles(recibo.monto)}</p>
+        <p className="font-display text-2xl font-semibold text-tinta">{formatoSoles(recibo.monto)}</p>
       </div>
 
       <div className="mt-5 flex flex-col gap-4">

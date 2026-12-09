@@ -8,9 +8,9 @@ import { diasEntre, hoyISO, fechaLarga } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 
 const GRUPOS = [
-  { id: 'vencidas', titulo: 'Vencidas', nota: 'ya pasó la fecha', color: 'bg-venc-tx' },
+  { id: 'vencidas', titulo: 'Vencidas', nota: 'ya pasó la fecha', color: 'bg-ember-smoke' },
   { id: 'hoy', titulo: 'Hoy', nota: 'vencen hoy', color: 'bg-obra' },
-  { id: 'semana', titulo: 'Esta semana', nota: 'en los próximos 7 días', color: 'bg-brand' },
+  { id: 'semana', titulo: 'Esta semana', nota: 'en los próximos 7 días', color: 'bg-white' },
   { id: 'despues', titulo: 'Más adelante', nota: 'a más de 7 días', color: 'bg-borde-fuerte' },
 ]
 
@@ -62,23 +62,17 @@ export default function PlazosPage() {
   let indice = 0
   return (
     <div className="mx-auto max-w-5xl">
-      {/* Portada: la cifra manda */}
-      <section aria-label="Resumen" className={`relative overflow-hidden rounded-[4px] ${urgente ? 'bg-brand-darker text-white' : 'bg-brand text-white'}`}>
-        <div className={urgente ? 'peligro h-3 w-full' : 'h-3 w-full bg-obra'} aria-hidden="true" />
-        <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[auto_1fr_auto] lg:items-end lg:gap-10">
-          <p key={cifra} className="cuenta font-display text-[7.5rem] font-black leading-[0.8] text-obra sm:text-[10rem]" aria-hidden="true">
-            {cifra}
-          </p>
-          <div>
-            <h1 className="text-[2.4rem] text-white sm:text-[3.4rem]">{frase}</h1>
-            <p className="mt-2 max-w-md text-white/75">{detalle}</p>
-            <p className="mt-3 text-sm text-white/55">{fechaLarga(hoy)}</p>
-          </div>
-          <div className="flex flex-col items-start gap-1 border-white/20 lg:items-end lg:border-l lg:pl-8">
-            <span className="text-xs font-bold uppercase tracking-[0.08em] text-white/60">Total por pagar</span>
-            <span className="font-display text-5xl font-extrabold leading-none text-white">{formatoSoles(suma([...grupos.vencidas, ...grupos.hoy, ...grupos.semana, ...grupos.despues]))}</span>
-          </div>
-        </div>
+      {/* Portada: un titular gigante y una línea de apoyo, centrados sobre el lienzo oscuro */}
+      <section aria-label="Resumen" className="flex flex-col items-center px-2 pb-16 pt-8 text-center sm:pt-14">
+        <p className="cuenta rounded-full border border-borde-fuerte bg-sup px-4 py-1.5 text-[0.82rem] text-suave">
+          Total por pagar <b className="font-medium text-white">{formatoSoles(suma([...grupos.vencidas, ...grupos.hoy, ...grupos.semana, ...grupos.despues]))}</b>
+        </p>
+        <h1 key={cifra + frase} className="cuenta mt-8 text-[clamp(3.4rem,13vw,8.75rem)] font-bold leading-[0.9] tracking-[-0.021em] text-white" style={{ animationDelay: '80ms' }}>
+          {cifra} {frase.toLowerCase()}
+        </h1>
+        <p className="cuenta mt-8 max-w-md text-[0.95rem] leading-relaxed text-suave" style={{ animationDelay: '180ms' }}>
+          {detalle} <span className="text-terc">{fechaLarga(hoy)}.</span>
+        </p>
       </section>
 
       {total === 0 ? (
@@ -89,12 +83,12 @@ export default function PlazosPage() {
       ) : (
         /* Línea de tiempo: el riel se dibuja una vez al entrar; cada grupo es una parada */
         <div className="relative mt-10 pl-7 sm:pl-10">
-          <span className={`absolute bottom-2 left-[0.6rem] top-2 w-[3px] bg-brand sm:left-[0.95rem] ${primeraVez ? 'riel' : ''}`} aria-hidden="true" />
+          <span className={`absolute bottom-2 left-[0.6rem] top-2 w-px bg-borde-fuerte sm:left-[0.95rem] ${primeraVez ? 'riel' : ''}`} aria-hidden="true" />
           {GRUPOS.filter((g) => grupos[g.id].length > 0).map((g) => (
             <section key={g.id} aria-label={g.titulo} className="relative mb-10 last:mb-0">
-              <span className={`absolute -left-[1.55rem] top-1.5 h-4 w-4 border-[3px] border-fondo sm:-left-[2.3rem] sm:h-5 sm:w-5 ${g.color}`} aria-hidden="true" />
+              <span className={`absolute -left-[1.55rem] top-1.5 h-3 w-3 border-2 border-fondo sm:-left-[2.3rem] sm:h-4 sm:w-4 ${g.color}`} aria-hidden="true" />
               <div className="mb-3 flex flex-wrap items-baseline gap-x-3">
-                <h2 className="font-display text-3xl font-extrabold uppercase leading-none">{g.titulo}</h2>
+                <h2 className="text-[1.4rem] font-bold leading-none tracking-tight">{g.titulo}</h2>
                 <span className="text-sm text-suave">
                   {grupos[g.id].length} {grupos[g.id].length === 1 ? 'deuda' : 'deudas'} · {formatoSoles(suma(grupos[g.id]))}
                 </span>

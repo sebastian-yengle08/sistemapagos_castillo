@@ -120,7 +120,7 @@ export default function PrestamoFormPage() {
       <h1 className="mt-1 text-4xl leading-none sm:text-5xl">{editando ? 'Editar préstamo' : 'Nuevo préstamo'}</h1>
       <p className="mt-1 text-suave">Escribe la cuota tal como la cobra el banco: el sistema no calcula intereses, solo suma las cuotas para obtener el monto total. La mora o interés se agrega al registrar cada pago.</p>
       {editando && (
-        <p className={`mt-2 rounded-xl px-4 py-2 text-sm font-semibold ${hayPagos ? 'bg-pend-bg text-pend-tx' : 'bg-brand/10 text-brand'}`}>
+        <p className={`mt-2 rounded-xl px-4 py-2 text-sm font-semibold ${hayPagos ? 'bg-pend-bg text-pend-tx' : 'bg-tinta/10 text-tinta'}`}>
           {todasPagadas
             ? 'Todas las cuotas están pagadas. El monto de cada cuota ya no se puede cambiar.'
             : hayPagos
@@ -207,7 +207,7 @@ export default function PrestamoFormPage() {
             <p className="font-semibold">Monto total del préstamo</p>
             <p className="text-sm text-suave">{montoTotal > 0 ? `${plan.cuotas.length} cuotas` : 'Se calcula con el número de cuotas y el monto de cada cuota'}</p>
           </div>
-          <p className="font-display text-3xl font-semibold text-brand">{formatoSoles(montoTotal)}</p>
+          <p className="font-display text-3xl font-semibold text-tinta">{formatoSoles(montoTotal)}</p>
         </div>
 
         {/* Vista previa de las cuotas */}

@@ -7,11 +7,11 @@ import ReporteMensual from '../components/ReporteMensual'
 import { fechaLarga, fechaLimaDeInstante, horaLima, hoyISO, nombreDia, sumarDias } from '../utils/fechas'
 
 const ICONOS = {
-  crear: [FilePlus2, 'bg-brand/10 text-brand'],
+  crear: [FilePlus2, 'bg-tinta/10 text-tinta'],
   editar: [Pencil, 'bg-pend-bg text-pend-tx'],
   eliminar: [Trash2, 'bg-venc-bg text-venc-tx'],
   pago: [Wallet, 'bg-pag-bg text-pag-tx'],
-  prestamo: [Landmark, 'bg-brand/10 text-brand'],
+  prestamo: [Landmark, 'bg-tinta/10 text-tinta'],
   'corregir-pago': [Pencil, 'bg-pend-bg text-pend-tx'],
   otro: [History, 'bg-tinta/5 text-suave'],
 }

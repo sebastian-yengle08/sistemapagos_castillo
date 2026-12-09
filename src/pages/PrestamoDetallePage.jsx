@@ -63,7 +63,7 @@ export default function PrestamoDetallePage() {
         </Tarjeta>
         <Tarjeta className="p-4">
           <p className="text-sm text-suave">Saldo pendiente</p>
-          <p className="font-display text-3xl font-semibold text-brand">{formatoSoles(s.saldo)}</p>
+          <p className="font-display text-3xl font-semibold text-tinta">{formatoSoles(s.saldo)}</p>
         </Tarjeta>
       </div>
 
@@ -88,7 +88,7 @@ export default function PrestamoDetallePage() {
                 return (
                   <tr key={c.id} className="border-t border-borde hover:bg-sup3/50">
                     <td className="px-4 py-3 font-semibold">
-                      <Link to={`/recibos/${c.id}`} state={{ origen: `/prestamos/${p.id}` }} className="text-brand underline-offset-2 hover:underline">
+                      <Link to={`/recibos/${c.id}`} state={{ origen: `/prestamos/${p.id}` }} className="text-tinta underline-offset-2 hover:underline">
                         {c.cuota} de {s.total}
                       </Link>
                     </td>

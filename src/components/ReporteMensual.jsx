@@ -49,7 +49,7 @@ export default function ReporteMensual() {
   return (
     <Tarjeta className="p-4 sm:p-5">
       <div className="flex items-start gap-3">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-tinta/10 text-tinta">
           <Mail size={22} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">

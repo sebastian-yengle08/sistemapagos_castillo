@@ -28,9 +28,8 @@ function Cuenta({ estado, dias }) {
   const cifra = hoy ? 'HOY' : Math.abs(dias)
   const rotulo = hoy ? 'vence' : vencido ? (dias === -1 ? 'día de atraso' : 'días de atraso') : dias === 1 ? 'día' : 'días'
   return (
-    <span className={`relative flex w-[3.8rem] shrink-0 flex-col items-center justify-center self-stretch px-1 text-center sm:w-[5.4rem] ${vencido ? 'bg-venc-tx text-white' : hoy ? 'bg-obra text-brand' : 'bg-sup3 text-tinta'}`}>
-      {vencido && <span className="peligro-fino absolute inset-x-0 top-0 h-1.5 opacity-60" aria-hidden="true" />}
-      <span className="font-display text-[2.1rem] font-extrabold leading-none sm:text-[2.5rem]">{cifra}</span>
+    <span className={`relative flex w-[3.8rem] shrink-0 flex-col items-center justify-center self-stretch px-1 text-center sm:w-[5.4rem] ${vencido ? 'bg-ember-smoke text-white' : hoy ? 'bg-obra text-white' : 'bg-sup3 text-tinta'}`}>
+      <span className="text-[2.1rem] font-bold tracking-tight leading-none sm:text-[2.5rem]">{cifra}</span>
       <span className="mt-0.5 text-[0.62rem] font-bold uppercase leading-tight tracking-[0.06em]">{rotulo}</span>
     </span>
   )
@@ -50,7 +49,7 @@ export default function ReciboFila({ recibo, hoy, indice }) {
       to={`/recibos/${recibo.id}`}
       state={{ origen: pathname }}
       style={indice != null ? { '--i': indice } : undefined}
-      className={`press press-suave relative flex items-stretch overflow-hidden rounded-[4px] border bg-sup hover:bg-white ${estado === 'Vencido' ? 'border-venc-tx' : 'border-borde-fuerte'} ${indice != null ? 'entra' : ''}`}
+      className={`press press-suave relative flex items-stretch overflow-hidden border bg-sup hover:bg-sup3 ${estado === 'Vencido' ? 'border-venc-bd' : 'border-borde'} ${indice != null ? 'entra' : ''}`}
     >
       <Cuenta estado={estado} dias={dias} />
       <span className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 pr-2.5 sm:pl-5 sm:pr-4">
@@ -63,7 +62,7 @@ export default function ReciboFila({ recibo, hoy, indice }) {
           <span className="block truncate font-mono text-[0.72rem] leading-snug text-terc">{cuando(estado, dias, recibo.fechaLimite)} · {recibo.codigo}</span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
-          <span className="font-display text-[1.3rem] font-bold leading-none sm:text-[1.6rem]">{formatoSoles(recibo.monto)}</span>
+          <span className="text-[1.2rem] font-bold leading-none tracking-tight sm:text-[1.4rem]">{formatoSoles(recibo.monto)}</span>
           <Insignia estado={estado} />
         </span>
         <ChevronRight size={18} className="hidden shrink-0 text-terc sm:block" aria-hidden="true" />

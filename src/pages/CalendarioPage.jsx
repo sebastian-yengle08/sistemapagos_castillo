@@ -350,7 +350,7 @@ function ReciboDia({ r, hoy }) {
         <Link
           to={`/recibos/${r.id}`}
           state={{ origen: '/' }}
-          className="press inline-flex min-h-11 items-center rounded-xl border border-borde-fuerte bg-sup px-4 text-sm font-semibold text-brand hover:bg-sup3"
+          className="press inline-flex min-h-11 items-center rounded-xl border border-borde-fuerte bg-sup px-4 text-sm font-semibold text-tinta hover:bg-sup3"
         >
           Ver detalle
         </Link>

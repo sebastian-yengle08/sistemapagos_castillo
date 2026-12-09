@@ -84,7 +84,7 @@ export default function ReciboDetallePage() {
 
       <Tarjeta className="p-5 sm:p-6">
         <div className="flex items-start gap-4">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-tinta/10 text-tinta">
             <Icono size={28} aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
@@ -133,7 +133,7 @@ export default function ReciboDetallePage() {
             {r.pago.foto && urlFotoValida(r.pago.foto) ? (
               <button type="button" onClick={() => setVerFoto(true)} className="group relative block overflow-hidden rounded-2xl border border-borde" aria-label="Ver la foto del voucher en grande">
                 <img src={r.pago.foto} alt="Voucher del pago" loading="lazy" className="h-40 w-full max-w-xs object-cover transition group-hover:opacity-90" />
-                <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-tinta/60 py-1 text-sm font-semibold text-white">
+                <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-black/75 py-1 text-sm font-semibold text-white">
                   <ZoomIn size={16} aria-hidden="true" /> Ver en grande
                 </span>
               </button>
@@ -210,7 +210,7 @@ export default function ReciboDetallePage() {
         <Ventana abierta={verFoto} onCerrar={() => setVerFoto(false)} titulo="Foto del voucher" ancho="max-w-2xl">
           <h2 className="mb-3 pr-10 font-display text-2xl font-semibold">Voucher de {r.empresa}</h2>
           <img src={r.pago.foto} alt="Voucher del pago" className="max-h-[70vh] w-full rounded-2xl object-contain" />
-          <a href={r.pago.foto} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand underline">
+          <a href={r.pago.foto} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center font-semibold text-tinta underline">
             Abrir imagen en otra pestaña
           </a>
         </Ventana>

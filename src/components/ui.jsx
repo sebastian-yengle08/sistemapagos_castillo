@@ -44,7 +44,7 @@ export function Chip({ activo, onClick, children, nota }) {
       aria-checked={!!activo}
       onClick={onClick}
       className={`press inline-flex min-h-12 items-center gap-1.5 rounded-xl px-4 text-base sm:min-h-11 ${
-        activo ? 'border border-brand bg-brand/10 font-semibold text-brand ring-1 ring-brand' : 'border border-borde-fuerte bg-sup text-tinta hover:bg-sup3'
+        activo ? 'border border-brand bg-brand/10 font-semibold text-tinta ring-1 ring-brand' : 'border border-borde-fuerte bg-sup text-tinta hover:bg-sup3'
       }`}
     >
       {activo && <Check size={18} aria-hidden="true" />}
@@ -113,7 +113,7 @@ export function Ventana({ abierta, onCerrar, titulo, children, ancho = 'max-w-lg
   const marca = saliendo ? { 'data-saliendo': '' } : {}
   return (
     <div
-      className="velo fixed inset-0 z-50 flex items-end justify-center bg-tinta/45 sm:items-center sm:p-4"
+      className="velo fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onCerrar?.()}
       {...marca}
     >
@@ -141,7 +141,7 @@ export function Vacio({ icono: Icono, titulo, texto, children }) {
   return (
     <div className="flex flex-col items-center gap-2 rounded-2xl border border-borde bg-sup/60 px-6 py-10 text-center">
       {Icono && (
-        <span className="mb-1 grid h-14 w-14 place-items-center rounded-2xl bg-brand/10 text-brand">
+        <span className="mb-1 grid h-14 w-14 place-items-center rounded-2xl bg-tinta/10 text-tinta">
           <Icono size={26} aria-hidden="true" />
         </span>
       )}

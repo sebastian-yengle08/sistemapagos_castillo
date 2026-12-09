@@ -40,7 +40,7 @@ export default function PrestamosPage() {
               <Link key={p.id} to={`/prestamos/${p.id}`} className="press press-suave block rounded-2xl">
                 <Tarjeta className="p-5 transition-colors hover:bg-sup3">
                   <div className="flex items-center gap-3">
-                    <span className="grid h-12 w-12 place-items-center rounded-xl bg-brand/10 text-brand">
+                    <span className="grid h-12 w-12 place-items-center rounded-xl bg-tinta/10 text-tinta">
                       <Landmark size={24} aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
