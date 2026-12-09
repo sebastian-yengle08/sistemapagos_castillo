@@ -155,11 +155,11 @@ export default function ReciboFormPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <Link to={editando ? `/recibos/${id}` : '/'} replace state={{ origen }} className="press -ml-2 mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-semibold text-suave hover:bg-tinta/5 hover:text-tinta">
+    <div className="max-w-3xl lg:ml-[14%]">
+      <Link to={editando ? `/recibos/${id}` : '/'} replace state={{ origen }} className="press mt-6 inline-flex min-h-11 items-center gap-2 text-[0.8rem] uppercase tracking-[0.12em] text-suave hover:text-tinta">
         <ArrowLeft size={20} aria-hidden="true" /> Volver
       </Link>
-      <h1 className="text-4xl leading-none sm:text-6xl">{editando ? 'Editar recibo' : 'Nuevo recibo'}</h1>
+      <h1 className="mt-8 text-[clamp(2.6rem,7vw,6rem)] tracking-[-0.02em]">{editando ? 'Editar recibo' : 'Nuevo recibo'}</h1>
 
       <form
         noValidate
@@ -168,7 +168,7 @@ export default function ReciboFormPage() {
           e.preventDefault()
           guardar()
         }}
-        className="mt-5 flex flex-col gap-5 rounded-2xl border border-borde bg-sup p-4 sm:p-6"
+        className="mt-10 flex flex-col gap-6 border-t border-regla-fria/60 pt-8"
       >
         <fieldset>
           <legend className="mb-1.5 text-base font-semibold">Tipo de recibo</legend>

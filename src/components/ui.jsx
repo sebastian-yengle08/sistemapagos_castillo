@@ -4,10 +4,10 @@ import { Check, AlertCircle, X } from 'lucide-react'
 
 /** Botón. variante: primario | secundario | peligro | fantasma. Mínimo 48 px de alto en celular, 44 en escritorio. */
 export function Boton({ variante = 'secundario', className = '', grande, children, ...props }) {
-  const base = 'press inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-[0.95rem] font-semibold sm:min-h-11 '
+  const base = 'press inline-flex min-h-12 items-center justify-center gap-2 px-5 text-[0.95rem] font-medium sm:min-h-11 '
   const v = {
-    primario: 'bg-brand text-sobre-brasa shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_1px_2px_rgba(11,13,16,.3)] hover:bg-brand-dark',
-    secundario: 'border border-campo bg-sup text-tinta hover:bg-sup3',
+    primario: 'bg-brand text-sobre-brasa hover:bg-brand-dark',
+    secundario: 'border border-campo bg-transparent text-tinta hover:border-tinta',
     peligro: 'bg-venc-tx text-white hover:brightness-110',
     fantasma: 'text-suave hover:bg-tinta/5 hover:text-tinta',
   }[variante]
@@ -43,8 +43,8 @@ export function Chip({ activo, onClick, children, nota }) {
       role="radio"
       aria-checked={!!activo}
       onClick={onClick}
-      className={`press inline-flex min-h-12 items-center gap-1.5 rounded-xl px-4 text-base sm:min-h-11 ${
-        activo ? 'border border-brand bg-brand/10 font-semibold text-tinta ring-1 ring-brand' : 'border border-campo bg-sup text-tinta hover:bg-sup3'
+      className={`press inline-flex min-h-12 items-center gap-1.5 px-4 text-base sm:min-h-11 ${
+        activo ? 'border border-tinta bg-tinta/10 text-tinta' : 'border border-campo bg-transparent text-tinta hover:border-tinta'
       }`}
     >
       {activo && <Check size={18} aria-hidden="true" />}
@@ -75,7 +75,7 @@ export function Campo({ etiqueta, id, error, ayuda, children }) {
 }
 
 export const claseInput = (error) =>
-  `h-12 w-full rounded-xl border bg-sup px-4 text-base text-tinta outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-terc focus:border-brand focus:ring-4 focus:ring-brand/15 ${
+  `h-12 w-full border bg-transparent px-4 text-base text-tinta outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-terc focus:border-tinta ${
     error ? 'border-venc-tx' : 'border-campo'
   }`
 
@@ -121,7 +121,7 @@ export function Ventana({ abierta, onCerrar, titulo, children, ancho = 'max-w-lg
         role="dialog"
         aria-modal="true"
         aria-label={titulo}
-        className={`hoja max-h-[92vh] w-full ${ancho} overflow-y-auto rounded-t-3xl border border-borde bg-sup2 p-5 shadow-[0_24px_60px_-16px_rgba(11,13,16,.4)] sm:rounded-3xl sm:p-6`}
+        className={`hoja max-h-[92vh] w-full ${ancho} overflow-y-auto border border-regla-fria bg-sup2 p-5 sm:p-8`}
         {...marca}
       >
         <span className="mx-auto -mt-1 mb-3 block h-1 w-10 rounded-full bg-borde-fuerte sm:hidden" aria-hidden="true" />
@@ -139,14 +139,14 @@ export function Ventana({ abierta, onCerrar, titulo, children, ancho = 'max-w-lg
 /** Estado vacío amable. */
 export function Vacio({ icono: Icono, titulo, texto, children }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-2xl border border-borde bg-sup/60 px-6 py-10 text-center">
+    <div className="flex flex-col items-start gap-2 border-t border-regla-fria/60 py-14 sm:py-20 lg:ml-[14%]">
       {Icono && (
-        <span className="mb-1 grid h-14 w-14 place-items-center rounded-2xl bg-tinta/10 text-tinta">
+        <span className="mb-3 text-terc">
           <Icono size={26} aria-hidden="true" />
         </span>
       )}
-      <p className="font-display text-xl font-semibold">{titulo}</p>
-      {texto && <p className="max-w-xs text-suave">{texto}</p>}
+      <p className="text-[1.6rem] leading-tight sm:text-[2.4rem]">{titulo}</p>
+      {texto && <p className="max-w-md text-[1.05rem] text-suave sm:text-[1.25rem]">{texto}</p>}
       {children}
     </div>
   )
@@ -154,7 +154,7 @@ export function Vacio({ icono: Icono, titulo, texto, children }) {
 
 export function Tarjeta({ className = '', children, ...p }) {
   return (
-    <div className={`rounded-2xl border border-borde bg-sup shadow-[0_1px_0_rgba(11,13,16,.03),0_2px_8px_-3px_rgba(11,13,16,.07)] ${className}`} {...p}>
+    <div className={`border-y border-regla-fria/60 bg-transparent ${className}`} {...p}>
       {children}
     </div>
   )

@@ -1,10 +1,12 @@
-// HU-08: detalle de un préstamo, con su tabla de cuotas. El asistente puede editarlo; el gerente solo lo consulta.
+// Detalle de un préstamo: el saldo como titular, la regla de cuotas en grande y las cuotas como un libro de filas.
+// El asistente puede editarlo; el gerente solo lo consulta.
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, Landmark, Pencil } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Landmark } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useDatos } from '../data/useDatos'
 import { resumenPrestamo } from '../data/store'
-import { Insignia, Tarjeta, Vacio } from '../components/ui'
+import { Insignia, Vacio } from '../components/ui'
+import { ReglaCuotas } from './PrestamosPage'
 import { estadoVisible } from '../utils/estado'
 import { formatoFecha, hoyISO } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
@@ -19,7 +21,7 @@ export default function PrestamoDetallePage() {
   if (!p) {
     return (
       <Vacio icono={Landmark} titulo="No encontramos este préstamo">
-        <Link to="/prestamos" className="mt-3 inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-sobre-brasa">
+        <Link to="/prestamos" className="mt-3 inline-flex min-h-12 items-center bg-brand px-5 text-sobre-brasa">
           Ver préstamos
         </Link>
       </Vacio>
@@ -29,83 +31,59 @@ export default function PrestamoDetallePage() {
   const hoy = hoyISO()
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <Link to="/prestamos" className="press -ml-2 mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-semibold text-suave hover:bg-tinta/5 hover:text-tinta">
-        <ArrowLeft size={20} aria-hidden="true" /> Volver
+    <div>
+      <Link to="/prestamos" className="press mt-6 inline-flex min-h-11 items-center gap-2 text-[0.8rem] uppercase tracking-[0.12em] text-suave hover:text-tinta">
+        <ArrowLeft size={16} aria-hidden="true" /> Préstamos
       </Link>
       {state?.aviso && (
-        <p role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-pag-bd bg-pag-bg px-4 py-3 font-semibold text-pag-tx">
+        <p role="status" className="mt-3 flex items-center gap-2 text-pag-tx">
           <CheckCircle2 size={20} aria-hidden="true" /> {state.aviso}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-4xl leading-none sm:text-5xl">{p.entidad}</h1>
-          {p.titular && <p className="mt-1 text-suave">Titular: {p.titular}</p>}
-        </div>
+
+      <section aria-label="Resumen" className="pb-14 pt-8 sm:pb-20 sm:pt-12 lg:pl-[14%]">
+        <h1 className="text-[clamp(2.6rem,7.5vw,6.5rem)] tracking-[-0.02em]">
+          <span className="linea" style={{ '--l': 0 }}><span>{p.entidad}</span></span>
+        </h1>
+        <p className="cuenta mt-8 max-w-[38rem] text-[1.15rem] leading-[1.25] tracking-[-0.01em] sm:text-[1.6rem]" style={{ animationDelay: '250ms' }}>
+          Quedan {formatoSoles(s.saldo)} por pagar de {formatoSoles(s.totalCuotas)}. Se pagaron {s.pagadas} de {s.total} cuotas.
+          {p.titular && <span className="mt-3 block text-sm text-terc">Titular: {p.titular}</span>}
+        </p>
         {perfil === 'asistente' && (
-          <Link to={`/prestamos/${p.id}/editar`} className="press inline-flex min-h-12 items-center gap-2 rounded-xl border border-borde-fuerte bg-sup px-5 font-semibold hover:bg-sup3 sm:min-h-11">
-            <Pencil size={18} aria-hidden="true" /> Editar préstamo
-          </Link>
-        )}
-      </div>
-
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <Tarjeta className="p-4">
-          <p className="text-sm text-suave">Monto total</p>
-          <p className="font-display text-3xl font-semibold">{formatoSoles(s.totalCuotas)}</p>
-        </Tarjeta>
-        <Tarjeta className="p-4">
-          <p className="text-sm text-suave">Cuotas pagadas</p>
-          <p className="text-2xl font-bold">
-            {s.pagadas} de {s.total}
+          <p className="mt-6 text-[1.15rem] sm:text-[1.4rem]">
+            <Link to={`/prestamos/${p.id}/editar`} className="border-b border-tinta hover:text-suave">editar este préstamo</Link>
           </p>
-        </Tarjeta>
-        <Tarjeta className="p-4">
-          <p className="text-sm text-suave">Saldo pendiente</p>
-          <p className="font-display text-3xl font-semibold text-tinta">{formatoSoles(s.saldo)}</p>
-        </Tarjeta>
-      </div>
+        )}
+      </section>
 
-      <h2 className="mb-2.5 mt-7 font-display text-2xl font-semibold">Cuotas</h2>
-      <Tarjeta className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left">
-            <thead className="bg-sup3/70 text-xs uppercase tracking-[0.08em] text-suave">
-              <tr>
-                <th className="px-4 py-3 font-semibold">Cuota</th>
-                <th className="px-4 py-3 font-semibold">Fecha</th>
-                <th className="px-4 py-3 text-right font-semibold">Monto</th>
-                <th className="px-4 py-3 text-right font-semibold">Interés</th>
-                <th className="px-4 py-3 text-right font-semibold">Total pago</th>
-                <th className="px-4 py-3 text-right font-semibold">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {s.cuotas.map((c) => {
-                const interes = interesCuota(c)
-                const total = totalPagoCuota(c)
-                return (
-                  <tr key={c.id} className="border-t border-borde hover:bg-sup3/50">
-                    <td className="px-4 py-3 font-semibold">
-                      <Link to={`/recibos/${c.id}`} state={{ origen: `/prestamos/${p.id}` }} className="text-tinta underline-offset-2 hover:underline">
-                        {c.cuota} de {s.total}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3">{formatoFecha(c.fechaLimite)}</td>
-                    <td className="px-4 py-3 text-right font-semibold">{formatoSoles(c.monto)}</td>
-                    <td className={`px-4 py-3 text-right ${interes > 0 ? 'font-semibold text-pend-tx' : ''}`}>{formatoSoles(interes)}</td>
-                    <td className="px-4 py-3 text-right font-semibold">{formatoSoles(total)}</td>
-                    <td className="px-4 py-3 text-right">
-                      <Insignia estado={estadoVisible(c, hoy)} />
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+      <div className="lg:ml-[14%]">
+        <ReglaCuotas cuotas={s.cuotas} hoy={hoy} alta />
+        <h2 className="mb-1 mt-16 text-[1.15rem] uppercase tracking-[0.08em] sm:text-[1.5rem]">Cuotas</h2>
+        <div className="border-t border-regla-fria/60">
+          {s.cuotas.map((c) => {
+            const interes = interesCuota(c)
+            return (
+              <Link
+                key={c.id}
+                to={`/recibos/${c.id}`}
+                state={{ origen: `/prestamos/${p.id}` }}
+                className="press press-suave grid grid-cols-[3.2rem_minmax(0,1fr)_auto] items-center gap-x-4 border-b border-regla-fria/60 py-5 hover:border-tinta sm:grid-cols-[6rem_minmax(0,1fr)_auto_auto] sm:gap-x-8 sm:py-6"
+              >
+                <span className="text-[2rem] leading-none tracking-[-0.02em] sm:text-[3rem]">{c.cuota}</span>
+                <span className="min-w-0">
+                  <span className="block text-[1.05rem] sm:text-[1.4rem]">{formatoFecha(c.fechaLimite)}</span>
+                  <span className="block text-xs text-terc">
+                    cuota {c.cuota} de {s.total}
+                    {interes > 0 && <span className="text-pend-tx"> · interés {formatoSoles(interes)}</span>}
+                  </span>
+                </span>
+                <span className="text-right sm:text-[1.4rem]">{formatoSoles(totalPagoCuota(c))}</span>
+                <span className="col-span-3 mt-2 sm:col-span-1 sm:mt-0 sm:w-32 sm:text-right"><Insignia estado={estadoVisible(c, hoy)} /></span>
+              </Link>
+            )
+          })}
         </div>
-      </Tarjeta>
+      </div>
     </div>
   )
 }

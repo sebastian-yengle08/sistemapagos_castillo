@@ -112,11 +112,11 @@ export default function PrestamoFormPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <Link to={volverA} replace className="press -ml-2 mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-semibold text-suave hover:bg-tinta/5 hover:text-tinta">
+    <div className="max-w-3xl lg:ml-[14%]">
+      <Link to={volverA} replace className="press mt-6 inline-flex min-h-11 items-center gap-2 text-[0.8rem] uppercase tracking-[0.12em] text-suave hover:text-tinta">
         <ArrowLeft size={20} aria-hidden="true" /> Volver
       </Link>
-      <h1 className="text-4xl leading-none sm:text-6xl">{editando ? 'Editar préstamo' : 'Nuevo préstamo'}</h1>
+      <h1 className="mt-8 text-[clamp(2.6rem,7vw,6rem)] tracking-[-0.02em]">{editando ? 'Editar préstamo' : 'Nuevo préstamo'}</h1>
       <p className="mt-1 text-suave">Escribe la cuota tal como la cobra el banco: el sistema no calcula intereses, solo suma las cuotas para obtener el monto total. La mora o interés se agrega al registrar cada pago.</p>
       {editando && (
         <p className={`mt-2 rounded-xl px-4 py-2 text-sm font-semibold ${hayPagos ? 'bg-pend-bg text-pend-tx' : 'bg-tinta/10 text-tinta'}`}>
@@ -128,7 +128,7 @@ export default function PrestamoFormPage() {
         </p>
       )}
 
-      <form noValidate onSubmit={guardar} className="mt-5 flex flex-col gap-5 rounded-2xl border border-borde bg-sup p-4 sm:p-6">
+      <form noValidate onSubmit={guardar} className="mt-10 flex flex-col gap-6 border-t border-regla-fria/60 pt-8">
         <Campo etiqueta="Banco o entidad" id="p-ent" error={errores.entidad}>
           <input id="p-ent" maxLength={NOMBRE_MAX} value={entidad} onChange={(e) => setEntidad(soloLetras(e.target.value))} placeholder="Ej.: Banco de Crédito" className={claseInput(errores.entidad)} />
         </Campo>

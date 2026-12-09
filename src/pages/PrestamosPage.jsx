@@ -1,71 +1,88 @@
-// HU-08: lista de préstamos (gerente).
+// Préstamos: un titular con el saldo total y, debajo, un renglón por préstamo con su "regla de cuotas":
+// una franja con una marca por cuota (llena = pagada, roja = vencida, tenue = por pagar).
 import { Link } from 'react-router-dom'
-import { Landmark, Plus } from 'lucide-react'
+import { Landmark } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
 import { resumenPrestamo } from '../data/store'
-import { Tarjeta, Vacio } from '../components/ui'
-import { formatoFecha } from '../utils/fechas'
+import { Vacio } from '../components/ui'
+import { Cristal } from '../components/Cristal'
+import { estadoVisible } from '../utils/estado'
+import { formatoFecha, hoyISO } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
+
+/** Franja de cuotas: una marca por cuota, en el orden del préstamo. */
+export function ReglaCuotas({ cuotas, hoy, alta }) {
+  return (
+    <div className={`flex gap-[3px] ${alta ? 'h-10' : 'h-4'}`} role="img" aria-label={`${cuotas.filter((c) => c.estado === 'Pagado').length} de ${cuotas.length} cuotas pagadas`}>
+      {cuotas.map((c) => {
+        const e = estadoVisible(c, hoy)
+        return <span key={c.id} className={`min-w-px flex-1 ${e === 'Pagado' ? 'bg-tinta' : e === 'Vencido' ? 'bg-venc-tx' : 'bg-tinta/20'}`} />
+      })}
+    </div>
+  )
+}
 
 export default function PrestamosPage() {
   const { prestamos, recibos } = useDatos()
   const { perfil } = useAuth()
+  const hoy = hoyISO()
+  const resumenes = prestamos.map((p) => ({ p, s: resumenPrestamo(p, recibos) }))
+  const saldoTotal = resumenes.reduce((t, { s }) => t + s.saldo, 0)
+  const proxima = resumenes.filter(({ s }) => s.proximo).sort((a, b) => (a.s.proximo < b.s.proximo ? -1 : 1))[0]
+  const n = prestamos.length
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-4xl leading-none sm:text-6xl">Préstamos</h1>
-          <p className="mt-2 text-suave">Cada cuota se convierte en un recibo que el asistente paga.</p>
+      <section aria-label="Resumen" className="relative pb-16 pt-10 sm:pb-24 sm:pt-16">
+        <Cristal className="absolute -right-10 top-4 w-[11rem] opacity-70 sm:right-[4%] sm:w-[16rem]" />
+        <div className="relative lg:pl-[14%]">
+          <h1 className="text-[clamp(2.9rem,9.4vw,8.5rem)] tracking-[-0.02em]">
+            <span className="linea" style={{ '--l': 0 }}><span>{n === 0 ? 'Sin préstamos' : `${n} ${n === 1 ? 'préstamo' : 'préstamos'}`}</span></span>
+            <span className="linea" style={{ '--l': 1 }}><span>{n === 0 ? 'registrados' : formatoSoles(saldoTotal)}</span></span>
+          </h1>
         </div>
-        {perfil === 'asistente' && (
-          <Link to="/prestamos/nuevo" className="press inline-flex min-h-12 items-center gap-2 rounded-[4px] border border-borde-fuerte px-5 font-medium text-white hover:bg-white/5 sm:min-h-11">
-            <Plus size={20} aria-hidden="true" /> Nuevo préstamo
-          </Link>
-        )}
-      </div>
+        <div className="cuenta relative mt-8 max-w-[34rem] text-[1.15rem] leading-[1.25] tracking-[-0.01em] sm:text-[1.6rem] lg:ml-[50%]" style={{ animationDelay: '300ms' }}>
+          {n === 0 ? (
+            <p>{perfil === 'asistente' ? 'Registra un préstamo y cada cuota aparecerá como un recibo por pagar.' : 'Cuando el asistente registre un préstamo, aparecerá aquí.'}</p>
+          ) : (
+            <p>
+              Es lo que falta pagar en total.
+              {proxima && <> La próxima cuota es de {proxima.p.entidad}, el {formatoFecha(proxima.s.proximo)}.</>}
+            </p>
+          )}
+          {perfil === 'asistente' && (
+            <p className="mt-4">
+              <Link to="/prestamos/nuevo" className="border-b border-tinta hover:text-suave">registrar un préstamo</Link>
+            </p>
+          )}
+        </div>
+      </section>
 
-      {prestamos.length === 0 ? (
-        <div className="mt-6">
-          <Vacio icono={Landmark} titulo="Aún no hay préstamos" texto={perfil === 'asistente' ? 'Registra un préstamo y sus cuotas aparecerán en el calendario.' : 'Cuando el asistente registre un préstamo, aparecerá aquí.'} />
-        </div>
+      {n === 0 ? (
+        <Vacio icono={Landmark} titulo="Aún no hay préstamos" texto="Aquí verás cada préstamo con su avance de cuotas." />
       ) : (
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
-          {prestamos.map((p) => {
-            const s = resumenPrestamo(p, recibos)
-            const pct = s.total ? Math.round((s.pagadas / s.total) * 100) : 0
-            return (
-              <Link key={p.id} to={`/prestamos/${p.id}`} className="press press-suave block rounded-2xl">
-                <Tarjeta className="p-5 transition-colors hover:bg-sup3">
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-12 w-12 place-items-center rounded-xl bg-tinta/10 text-tinta">
-                      <Landmark size={24} aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <h2 className="truncate font-display text-xl font-semibold">{p.entidad}</h2>
-                      <p className="text-sm text-suave">
-                        {s.pagadas} de {s.total} cuotas pagadas
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-tinta/10" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Avance de cuotas pagadas">
-                    <div className="h-full rounded-full bg-brand transition-[width] duration-500 ease-salida" style={{ width: `${pct}%` }} />
-                  </div>
-                  <dl className="mt-4 grid grid-cols-2 gap-3">
-                    <div>
-                      <dt className="text-xs font-bold uppercase tracking-[0.08em] text-suave">Saldo pendiente</dt>
-                      <dd className="mt-0.5 font-display text-2xl font-semibold">{formatoSoles(s.saldo)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs font-bold uppercase tracking-[0.08em] text-suave">Próximo vencimiento</dt>
-                      <dd className="mt-0.5 font-display text-2xl font-semibold">{s.proximo ? formatoFecha(s.proximo) : '—'}</dd>
-                    </div>
-                  </dl>
-                </Tarjeta>
-              </Link>
-            )
-          })}
+        <div className="border-t border-regla-fria/60 lg:ml-[14%]">
+          {resumenes.map(({ p, s }, i) => (
+            <Link
+              key={p.id}
+              to={`/prestamos/${p.id}`}
+              style={{ '--i': i }}
+              className="entra press press-suave grid gap-x-8 gap-y-5 border-b border-regla-fria/60 py-8 hover:border-tinta sm:grid-cols-[minmax(0,1fr)_auto] sm:py-10"
+            >
+              <span className="min-w-0">
+                <span className="block text-[1.5rem] leading-tight sm:text-[2.2rem]">{p.entidad}</span>
+                <span className="mt-1 block text-sm text-terc">
+                  {s.pagadas} de {s.total} cuotas pagadas · {s.proximo ? `próxima el ${formatoFecha(s.proximo)}` : 'sin cuotas pendientes'}
+                </span>
+              </span>
+              <span className="sm:text-right">
+                <span className="block text-[1.5rem] tracking-tight sm:text-[2.2rem]">{formatoSoles(s.saldo)}</span>
+                <span className="block text-xs text-terc">saldo pendiente</span>
+              </span>
+              <span className="sm:col-span-2"><ReglaCuotas cuotas={s.cuotas} hoy={hoy} /></span>
+            </Link>
+          ))}
         </div>
       )}
     </div>
