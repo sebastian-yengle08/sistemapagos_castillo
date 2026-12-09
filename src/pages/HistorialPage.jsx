@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { FilePlus2, Pencil, Trash2, Wallet, Landmark, History } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { Tarjeta, Vacio } from '../components/ui'
+import ReporteMensual from '../components/ReporteMensual'
 import { fechaLarga, fechaLimaDeInstante, horaLima, hoyISO, nombreDia, sumarDias } from '../utils/fechas'
 
 const ICONOS = {
@@ -41,6 +42,10 @@ export default function HistorialPage() {
     <div className="mx-auto max-w-3xl">
       <h1 className="text-2xl font-bold sm:text-3xl">Historial</h1>
       <p className="mt-1 text-suave">Todo lo que se hizo en el sistema, de lo más reciente a lo más antiguo.</p>
+
+      <div className="mt-5">
+        <ReporteMensual />
+      </div>
 
       {grupos.length === 0 ? (
         <div className="mt-6">

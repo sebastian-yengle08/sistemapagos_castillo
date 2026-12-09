@@ -74,6 +74,17 @@ Al registrar o corregir un pago, el asistente **debe subir la foto del voucher**
 - En Vercel, configurar el proyecto con **Root Directory = `pagos-castillo`** y las dos variables `VITE_SUPABASE_*`. `vercel.json` ya incluye la reescritura de rutas.
 - **Seguridad (importante antes de usar datos reales):** el acceso con la clave pública queda abierto (las políticas permiten todo al rol `anon`), el PIN se valida en el navegador y el bucket de fotos es público con nombres aleatorios. Hay que reemplazarlo por autenticación de Supabase con políticas por usuario y un bucket privado.
 
+## Reporte mensual por correo (PDF)
+
+Las deudas pagadas no se ven en el calendario ni en Avisos: solo aparecen en el **reporte mensual**, un PDF con los pagos del mes (acreedor, fecha, monto, medio y si tiene voucher), los totales y las deudas que seguían sin pagar al cierre.
+
+- **Automático:** el día 1 de cada mes (08:00 hora de Lima) llega al correo del gerente el reporte del mes anterior (Vercel Cron, ver `vercel.json`).
+- **Manual:** en *Historial* (gerente) la tarjeta "Reporte mensual por correo" permite elegir un mes y pulsar **Enviar reporte ahora** (máximo 3 envíos cada 10 minutos).
+- **Cómo funciona:** la función `api/reporte-mensual.js` lee los recibos de Supabase, genera el PDF con `pdf-lib` (`api/_lib/reporte.js`) y lo envía por Gmail con `nodemailer`.
+- **Variables en Vercel** (Settings → Environment Variables, entorno Production): `GMAIL_USER` (correo que envía), `GMAIL_APP_PASSWORD` ([contraseña de aplicación](https://myaccount.google.com/apppasswords) de 16 letras; requiere verificación en dos pasos), `REPORT_TO` (correo del gerente) y `CRON_SECRET` (texto aleatorio largo). Si falta alguna, el botón avisa que falta configurar el envío.
+- **Base de datos:** ejecutar de nuevo `supabase/schema.sql` crea la tabla `reportes_enviados`, que registra los envíos y limita el botón.
+- En local (`npm run dev`) el botón no puede enviar: `/api` solo existe en la versión publicada.
+
 ## Guion de demo (3 minutos)
 
 **Asistente (PIN 1234)**
