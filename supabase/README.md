@@ -19,29 +19,15 @@ que ningún pago referencia el archivo; no se amplían los permisos de Storage d
 En PowerShell, desde la raíz del repositorio:
 
 ```powershell
-npx.cmd --yes supabase@3.5.0 start
-$estadoLocal = npx.cmd --yes supabase@3.5.0 status -o json | ConvertFrom-Json
-@("VITE_SUPABASE_URL=$($estadoLocal.API_URL)", "VITE_SUPABASE_ANON_KEY=$($estadoLocal.ANON_KEY)") | Set-Content .env.local
+npm ci
+npm run setup:local
+npm run dev
 ```
 
-Si aún no existe `.env.test.local`, crear cuentas sintéticas con la prueba local (solo una vez):
-
-```powershell
-$env:LOCAL_SUPABASE_URL = $estadoLocal.API_URL
-$env:LOCAL_SUPABASE_ANON_KEY = $estadoLocal.ANON_KEY
-$env:LOCAL_SUPABASE_SERVICE_KEY = $estadoLocal.SERVICE_ROLE_KEY
-node supabase/tests/real.local.mjs
-Remove-Item Env:LOCAL_SUPABASE_SERVICE_KEY
-```
-
-Consultar localmente `.env.test.local` para ver los correos de gerente y asistente y su clave
-sintética. No compartir ni versionar ese archivo. Para añadir los datos de presentación sin borrar
-los existentes y arrancar la interfaz:
-
-```powershell
-node supabase/tests/cargar_prototipo.local.mjs
-npm.cmd run dev
-```
+El instalador comprueba los archivos existentes sin sobrescribirlos, valida la instancia local,
+crea o reutiliza las cuentas sintéticas y ejecuta la carga de presentación. Consulta los correos y
+la clave en `.env.test.local`, o vuelve a ejecutar `npm run setup:local`. No compartas ni versiones
+ese archivo. La prueba `real.local.mjs` crea cuentas nuevas y no debe usarse para preparar el entorno.
 
 Abrir la dirección que muestra Vite. La carga solo acepta `127.0.0.1:55321`, no se ejecuta sola y
 se puede repetir; los datos de otras pruebas locales se conservan. Para detener Supabase:

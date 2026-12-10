@@ -1,12 +1,11 @@
 // Carga explícita, aditiva e idempotente. No usa claves de administración ni modifica filas existentes.
-import { readFileSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
 import { crearOperaciones } from '../../src/data/operaciones.js'
 import { sumarMeses } from '../../src/utils/fechas.js'
 import { generarReportePdf } from '../../src/utils/reportePdf.js'
+import { leerVariables } from '../setup.local.lib.mjs'
 
-const env = path => Object.fromEntries(readFileSync(path, 'utf8').trim().split(/\r?\n/).map(line => { const i = line.indexOf('='); return [line.slice(0, i), line.slice(i + 1)] }))
-const publica = env('.env.local'), cuentas = env('.env.test.local')
+const publica = leerVariables('.env.local'), cuentas = leerVariables('.env.test.local')
 if (publica.VITE_SUPABASE_URL !== 'http://127.0.0.1:55321') throw new Error('La carga solo admite el Supabase local de este proyecto.')
 const cliente = createClient(publica.VITE_SUPABASE_URL, publica.VITE_SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
 const ingreso = await cliente.auth.signInWithPassword({ email: cuentas.ASISTENTE_EMAIL, password: cuentas.CLAVE_SINTETICA })
