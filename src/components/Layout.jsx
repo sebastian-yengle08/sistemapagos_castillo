@@ -6,6 +6,7 @@ import { useTema } from './useTema'
 import ControlTema from './ControlTema'
 import CentroNotificaciones from './CentroNotificaciones'
 import { MARCA_CONTORNO, MARCA_DETALLE } from './marca'
+import { DATOS_CONECTADOS } from '../config/integracion'
 
 // Avisos no tiene acceso propio: se consulta desde la campana del encabezado.
 const shared = [
@@ -37,7 +38,7 @@ export function Marca() {
 }
 
 export default function Layout() {
-  const { perfil, bloquear } = useAuth()
+  const { perfil, cerrarSesion } = useAuth()
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem('pc.sidebar') === '1' } catch { return false }
   })
@@ -87,7 +88,7 @@ export default function Layout() {
         <Link to="/" className="sidebar-brand"><Marca /></Link>
         <nav aria-label="Navegación principal">{menus[perfil].map(nav)}</nav>
         <div className="sidebar-bottom">
-          <button className="nav-item" onClick={bloquear}><LogOut size={20} /><span>Cerrar sesión</span></button>
+          <button className="nav-item" onClick={cerrarSesion}><LogOut size={20} /><span>Cerrar sesión</span></button>
           <button className="nav-item collapse-button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expandir menú' : 'Contraer menú'}>
             {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}<span>Contraer menú</span>
           </button>
@@ -95,10 +96,10 @@ export default function Layout() {
       </aside>
       <div className="app-content">
         <header className="topbar">
-          <div className="topbar-identity"><span className="topbar-brand">Pagos Castillo</span><span className="demo-label">Demostración local</span></div>
+          <div className="topbar-identity"><span className="topbar-brand">Pagos Castillo</span>{!DATOS_CONECTADOS && <span className="demo-label">Módulos en integración</span>}</div>
           <div>
             <ControlTema theme={theme} setTheme={setTheme} />
-            <CentroNotificaciones />
+            {DATOS_CONECTADOS && <CentroNotificaciones />}
             <span className="profile"><span>{perfil === 'gerente' ? 'GR' : 'AS'}</span><strong>{perfil === 'gerente' ? 'Gerente' : 'Asistente'}</strong></span>
           </div>
         </header>
@@ -112,7 +113,7 @@ export default function Layout() {
         <div ref={sheet} className="sheet" role="dialog" aria-modal="true" aria-label="Más opciones" onClick={event => event.stopPropagation()}>
           <div className="sheet-head"><strong>Más opciones</strong><button autoFocus onClick={closeMenu} aria-label="Cerrar menú"><X /></button></div>
           {menus[perfil].filter(([to]) => !accesosMoviles[perfil].includes(to)).map(nav)}
-          <button className="nav-item" onClick={bloquear}><LogOut size={20} /><span>Cerrar sesión</span></button>
+          <button className="nav-item" onClick={cerrarSesion}><LogOut size={20} /><span>Cerrar sesión</span></button>
         </div>
       </div>}
     </div>

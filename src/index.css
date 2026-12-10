@@ -960,10 +960,6 @@ body, .panel, .sidebar, .topbar, .mobile-nav, .sheet { transition: background-co
 .theme-switch button { width:36px; height:36px; display:grid; place-items:center; border-radius:10px; color:var(--pc-muted); transition:transform .18s,background .2s,color .2s; }
 .theme-switch button[aria-pressed=true] { background:var(--color-brand-soft); color: var(--pc-link); }
 html[data-theme=dark] .theme-switch button[aria-pressed=true] { background:#244875; color:white; }
-.pin-key { display:grid; place-items:center; width:76px; height:64px; border:1px solid var(--pc-line); border-radius:18px; background:var(--pc-panel); color:var(--pc-text); font-size:25px; font-weight:500; box-shadow:0 4px 12px #193b6c0c; transition:transform .18s,box-shadow .18s,background .18s; }
-.pin-key:hover { background:#edf4ff; box-shadow:0 8px 18px #195bbd24; transform:translateY(-2px); }
-.pin-key:active { transform:scale(.94); }
-html[data-theme=dark] .pin-key:hover { background:#1e385b; }
 .dashboard-heading { animation: arrive .55s .05s both; }
 .dashboard-grid > .panel:nth-child(1), .dashboard-assistant .list-panel { animation: arrive .55s .12s both; }
 .dashboard-grid > .panel:nth-child(2), .dashboard-assistant .hero-panel { animation: arrive .55s .25s both; }
@@ -983,7 +979,6 @@ html[data-theme=dark] .pin-key:hover { background:#1e385b; }
   .queue-filters { flex-wrap:nowrap; overflow-x:auto; padding-bottom:4px; }
   .queue-filters button { white-space:nowrap; flex:none; padding:0 11px; }
   .theme-switch button { width:32px; }
-  .pin-key { width:68px; height:58px; }
 }
 /* Medios de pago en demostración */
 .wallet-layout { display:grid; grid-template-columns:minmax(0, 1fr) minmax(280px, .8fr); gap:20px; }

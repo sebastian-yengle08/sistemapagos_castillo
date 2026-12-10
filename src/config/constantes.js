@@ -18,6 +18,4 @@ export const DIAS_MAXIMOS_RECIBO = 40 // Un recibo nuevo puede vencer desde hoy 
 export const ANIOS_MAXIMOS = 24 // Las fechas pueden llegar hasta 24 años después de hoy (el límite se mueve con el calendario)
 export const MAX_ARCHIVO_MB = 25 // Peso máximo de una foto antes de reducirla
 export const MIN_LADO_FOTO = 200 // Lado menor mínimo (en píxeles) de una foto de voucher
-export const MAX_INTENTOS_PIN = 5 // Intentos fallidos de PIN antes de bloquear
-export const BLOQUEO_PIN_SEG = 30 // Segundos de bloqueo (se duplica en cada nuevo bloqueo)
 export const INACTIVIDAD_MIN = 15 // Minutos sin usar la app para cerrar la sesión
