@@ -1,30 +1,29 @@
-# Pagos Castillo · Prototipo Sprint 2
+# Pagos Castillo
 
-Aplicación de demostración en React, Vite y Tailwind CSS. Los datos de prueba se guardan en este navegador bajo una clave local independiente. Los datos previos y la configuración de Supabase no se utilizan durante esta demostración.
+Aplicación en React, Vite y Tailwind CSS con Supabase. **Etapa actual: 3.1.C** — el ingreso ya es real (Supabase Auth); los módulos financieros se conectan a la base en la etapa 3.1.D.
 
 ## Ejecutar
 
 ```sh
 npm install
+cp .env.example .env.local   # completar VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY (solo claves públicas)
 npm run dev
 ```
 
-Abrir la dirección indicada por Vite. Los dos perfiles usan el mismo conjunto local de datos, de modo que se puede salir y volver a entrar con el otro PIN.
+Se ingresa con **correo y contraseña** de una cuenta de Supabase con perfil `gerente` o `asistente`. No hay PIN, registro público ni modo demostración. Crear las cuentas y asignar roles: [`docs/backend/autenticacion.md`](docs/backend/autenticacion.md). Sin las variables de Supabase, la pantalla de ingreso muestra un error de configuración.
 
-| Perfil | PIN de demostración |
-| --- | --- |
-| Asistente | 1234 |
-| Gerente | 4321 |
+Mientras la integración de datos no esté lista (`src/config/integracion.js`), una cuenta autenticada ve el armazón y la navegación de su perfil, pero los módulos financieros indican que se conectan en la siguiente etapa y no muestran ni modifican datos locales.
 
-En Configuración se pueden restablecer los datos de prueba. La información local permanece tras recargar, pero no se comparte entre dispositivos o navegadores.
+## Base de datos
 
-Para un pago manual, adjuntar una imagen como voucher. Para un pago simulado, registrar o seleccionar un proveedor con datos de destino y configurar un método ficticio desde el perfil gerente. La operación ofrece resultados aprobado, rechazado y en procesamiento, que se puede resolver desde los controles de demostración.
-
-Estadísticas y reportes agrupan por fecha de vencimiento como criterio provisional. El PDF se genera y descarga en el navegador. El envío por correo y las notificaciones son simulados. No se realizan cargos reales.
+Migraciones, permisos, funciones, auditoría y pruebas: [`supabase/README.md`](supabase/README.md) y [`docs/backend/contratos.md`](docs/backend/contratos.md). Nada se aplica al proyecto remoto de forma automática.
 
 ## Verificación
 
 ```sh
-node --test src/data/demoRules.test.js
+npm test            # pruebas unitarias, con doble de Supabase y estáticas (node --test)
+npm run test:db     # pruebas SQL de seguridad e integridad (PGlite)
 npm run build
 ```
+
+Las pruebas con doble **no** sustituyen a las pruebas contra un Supabase real; la lista de lo pendiente está en `docs/backend/autenticacion.md`.
