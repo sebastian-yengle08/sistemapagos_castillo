@@ -1,5 +1,14 @@
 # Backend de Pagos Castillo (Supabase)
 
+### Entorno local (PowerShell)
+
+La CLI se ejecuta sin instalación global: `npx.cmd --yes supabase@3.5.0 start` y
+`npx.cmd --yes supabase@3.5.0 stop`. Los puertos locales usan la serie 5532x.
+La prueba `supabase/tests/real.local.mjs` solo admite `http://127.0.0.1:55321` y requiere
+`LOCAL_SUPABASE_URL`, `LOCAL_SUPABASE_ANON_KEY` y `LOCAL_SUPABASE_SERVICE_KEY` obtenidas
+con `npx.cmd --yes supabase@3.5.0 status -o json`. Crea datos sintéticos y guarda las
+cuentas de prueba en `.env.test.local` (ignorado); `.env.local` contiene solo datos públicos.
+
 Estado: **etapa 3.1.B** (esquema, seguridad y pruebas). Todavía **no** hay login real ni el frontend usa estas tablas:
 la app sigue funcionando en modo demostración local. Nada de esto se ha aplicado en ninguna base remota.
 

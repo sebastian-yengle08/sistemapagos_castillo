@@ -26,7 +26,8 @@ test('falta configuración: estado de error, sin valores por defecto ni modo sim
 test('URL inválida, sin https o con clave de servicio → rechazada', () => {
   assert.equal(leerConfig({ VITE_SUPABASE_URL: 'no es una url', VITE_SUPABASE_ANON_KEY: 'k' }).motivo, 'url_invalida')
   assert.equal(leerConfig({ VITE_SUPABASE_URL: 'http://proyecto.supabase.co', VITE_SUPABASE_ANON_KEY: 'k' }).motivo, 'url_insegura')
-  assert.equal(leerConfig({ VITE_SUPABASE_URL: 'http://localhost:54321', VITE_SUPABASE_ANON_KEY: 'k' }).ok, true)
+  assert.equal(leerConfig({ DEV: true, VITE_SUPABASE_URL: 'http://localhost:54321', VITE_SUPABASE_ANON_KEY: 'k' }).ok, true)
+  assert.equal(leerConfig({ DEV: false, VITE_SUPABASE_URL: 'http://localhost:54321', VITE_SUPABASE_ANON_KEY: 'k' }).motivo, 'url_insegura')
   assert.equal(leerConfig({ VITE_SUPABASE_URL: URL_OK, VITE_SUPABASE_ANON_KEY: jwt({ role: 'service_role' }) }).motivo, 'clave_de_servicio')
   assert.equal(leerConfig({ VITE_SUPABASE_URL: URL_OK, VITE_SUPABASE_ANON_KEY: 'sb_secret_ejemplo' }).motivo, 'clave_de_servicio')
 })

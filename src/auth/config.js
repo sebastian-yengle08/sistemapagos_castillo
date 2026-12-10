@@ -1,7 +1,7 @@
 // Lectura y validación de la configuración PÚBLICA de Supabase (URL y clave anon/publishable).
 // Es una función pura para poder probarla sin Vite. Nunca debe recibir ni leer claves de servicio.
 
-/** @param {{VITE_SUPABASE_URL?: string, VITE_SUPABASE_ANON_KEY?: string}} env */
+/** @param {{DEV?: boolean, VITE_SUPABASE_URL?: string, VITE_SUPABASE_ANON_KEY?: string}} env */
 export function leerConfig(env = {}) {
   const url = String(env.VITE_SUPABASE_URL ?? '').trim()
   const clave = String(env.VITE_SUPABASE_ANON_KEY ?? '').trim()
@@ -13,7 +13,7 @@ export function leerConfig(env = {}) {
     return { ok: false, motivo: 'url_invalida' }
   }
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)
-  if (u.protocol !== 'https:' && !(local && u.protocol === 'http:')) return { ok: false, motivo: 'url_insegura' }
+  if (u.protocol !== 'https:' && !(env.DEV === true && local && u.protocol === 'http:')) return { ok: false, motivo: 'url_insegura' }
   // Una clave de servicio jamás debe llegar al navegador: se rechaza si el JWT declara ese rol.
   if (declaraServicio(clave)) return { ok: false, motivo: 'clave_de_servicio' }
   return { ok: true, url: u.origin, clave }
