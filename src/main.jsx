@@ -8,6 +8,7 @@ import './index.css'
 import App from './App.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { buscarVersionNueva } from './utils/actualizacion'
+import { registrarServiceWorker } from './utils/push'
 
 // Retira la copia financiera del prototipo si quedó en este navegador.
 try { localStorage.removeItem('pagosCastillo.demo.datos.v2') } catch { /* almacenamiento no disponible */ }
@@ -37,3 +38,6 @@ window.addEventListener('focus', alVolver)
 window.addEventListener('pageshow', alVolver)
 window.addEventListener('online', alVolver)
 buscarVersionNueva()
+
+// Service worker de los avisos al dispositivo (no guarda caché ni intercepta solicitudes)
+registrarServiceWorker()

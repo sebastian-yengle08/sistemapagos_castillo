@@ -1,5 +1,6 @@
 // Centro de notificaciones de la campana (HU-13). Son avisos internos calculados
-// con los datos actuales: no hay notificaciones push ni estados de lectura guardados.
+// con los datos actuales, sin estados de lectura guardados. Los avisos al dispositivo (Web Push) son aparte:
+// ver src/components/AvisosDispositivo.jsx y api/avisos-push.js.
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Bell, CheckCircle2, ChevronRight, X } from 'lucide-react'
@@ -98,7 +99,7 @@ function ListaAvisos({ grupos, atencion, hoy, alNavegar, origen, fondo, tituloId
         </div>
       )}
       <div className="notif-foot">
-        <p>Avisos dentro de la aplicación. Las notificaciones al dispositivo aún no están implementadas.</p>
+        <p>Avisos dentro de la aplicación. Los avisos al dispositivo se activan en Configuración › Notificaciones.</p>
         <Link to="/avisos" className="notif-all" onClick={alNavegar}>Ver todas <ChevronRight size={16} aria-hidden="true" /></Link>
       </div>
     </div>

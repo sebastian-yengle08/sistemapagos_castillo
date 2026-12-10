@@ -57,6 +57,7 @@ Se aplican **en este orden**, una por una. Todas son idempotentes (se pueden rep
 | 8 | `20261210000008_reportes_y_push_heredados.sql` | Preserva `reportes_enviados` y `push_suscripciones` (las crea solo si faltan), quita sus políticas abiertas y las deja solo para el servidor (el gerente lee `reportes_enviados`). No borra datos. |
 | 9 | `20261210000009_configuracion.sql` | `listar_cuentas()` y `seleccionar_medio_predeterminado()` (solo gerente). |
 | 10 | `20261210000010_reportes_automaticos.sql` | Estados del envío del reporte mensual, índice único de un envío automático por mes, idempotencia de envíos manuales y `reservar_reporte` / `marcar_inicio_smtp` / `finalizar_reporte` (solo `service_role`). Conserva las filas históricas como `enviado` y **marca** (no borra) duplicados automáticos. Detalle: [`docs/backend/reportes.md`](../docs/backend/reportes.md). |
+| 11 | `20261210000011_avisos_push.sql` | Avisos Web Push: columnas nuevas en `push_suscripciones` (las filas heredadas quedan sin confirmar, no se borran), tabla `push_envios` con índice único por dispositivo, día, evento y obligación, y las funciones de suscripción, vencimientos del día y reserva atómica (solo `service_role`). Ambas tablas sin políticas ni permisos de cliente. Actualiza `verificar_seguridad()` para reconocer `push_envios`. Detalle: [`docs/backend/avisos-push.md`](../docs/backend/avisos-push.md). |
 
 Compatibilidad con el esquema heredado, consultas de inspección para el propietario y resultados de las pruebas de instalación limpia y de actualización: [`docs/backend/compatibilidad-esquema.md`](../docs/backend/compatibilidad-esquema.md).
 
@@ -202,6 +203,11 @@ Las migraciones borran las políticas antiguas de las tablas que gestionan y las
 ### `push_suscripciones` (rama de avisos): situación
 
 Su SQL en la rama `feat/avisos-push` crea la tabla con RLS activado **y sin políticas**, pensada solo para la llave de servicio. No se asume que la base remota esté así: puede no haberse ejecutado tal cual, haber recibido políticas después, o conservar los permisos por defecto de Supabase para `anon` y `authenticated` (RLS sin políticas los bloquea, pero un permiso de más es un riesgo si alguien crea una política). Esta etapa **no la modifica**; `verificar_seguridad()` la lista como `tabla_no_gestionada` y marca si tiene permisos de `anon` o políticas abiertas. La rama de avisos debe incorporar su propia migración que cree la tabla con `revoke all ... from anon, authenticated` y RLS por `auth.uid()` o solo servicio.
+
+**Etapa 3.3:** la migración 8 ya la cierra (solo servicio) y la migración 11 la adapta a Web Push: suscripciones por
+usuario, confirmación y registro de envíos en `push_envios`, todo mediante funciones solo para `service_role`. Se eligió
+«solo servicio» en vez de políticas por `auth.uid()`: el servidor valida la sesión y el rol, y las funciones lo vuelven a
+comprobar. Detalle: [`docs/backend/avisos-push.md`](../docs/backend/avisos-push.md).
 
 ### Funciones y permisos (verificado en pruebas)
 

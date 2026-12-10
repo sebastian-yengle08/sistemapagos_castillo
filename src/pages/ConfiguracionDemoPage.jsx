@@ -1,5 +1,4 @@
-// Configuración del dispositivo. Todo se guarda localmente (demostración): no hay envío
-// de notificaciones al dispositivo ni servicios externos conectados.
+// Configuración: perfil, preferencias (en Supabase), avisos al dispositivo (Web Push) y apariencia de este dispositivo.
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { UserRound, Bell, Palette, Shield, CreditCard, FileText, ChevronLeft, ChevronRight, Sun, Moon, Monitor, Info, KeyRound, Database, Clock3, RotateCcw, Check } from 'lucide-react'
@@ -11,6 +10,8 @@ import { formatoSoles } from '../utils/dinero'
 import { Boton, EncabezadoPagina, Interruptor, claseInput } from '../components/ui'
 import { sumarMontos } from '../data/dashboard'
 import { useTema } from '../components/useTema'
+import AvisosDispositivo from '../components/AvisosDispositivo'
+import { HORA_AVISO_PUSH } from '../config/constantes'
 import './operaciones.css'
 
 const GRUPOS = [
@@ -135,26 +136,28 @@ export function ConfiguracionPage() {
             </>}
 
             {seccion === 'notificaciones' && <>
-              <CabeceraSeccion icono={Bell} titulo="Notificaciones" texto="Avisos de vencimiento en la campana del encabezado." />
-              <p className="settings-callout"><Info size={16} aria-hidden="true" /> El envío de notificaciones al dispositivo aún no está implementado. Estas preferencias se guardan para cuando esté disponible.</p>
-              {!esGerente ? <p>Solo el gerente puede consultar y modificar estas preferencias.</p> : <div className="settings-rows">
-                <Ajuste titulo="Avisos de vencimiento" texto={esGerente ? 'Recibir un resumen de obligaciones que vencen hoy.' : 'Solo el gerente puede cambiar esta preferencia.'}>
-                  <Interruptor checked={!!preferencias.notificaciones} disabled={guardando} onChange={valor => guardarPreferencias({ notificaciones: valor })}>
-                    <span className="sr-only">Avisos de vencimiento</span>
-                  </Interruptor>
-                </Ajuste>
-                <Ajuste titulo="Horario preferido" texto="Hora del resumen diario.">
-                  <label className="settings-time">
-                    <span className="sr-only">Horario preferido</span>
-                    <Clock3 size={17} aria-hidden="true" />
-                    <input type="time" disabled={guardando} className={claseInput()} value={(preferencias.hora_aviso || '09:00').slice(0, 5)} onChange={e => e.target.value && guardarPreferencias({ hora_aviso: e.target.value })} />
-                  </label>
-                </Ajuste>
-                <Ajuste titulo="Vista previa" texto="Muestra cómo se vería el resumen de hoy.">
-                  <Boton variante="secundario" className="btn-compact" aria-expanded={vista} onClick={() => setVista(!vista)}>{vista ? 'Ocultar' : 'Probar'}</Boton>
-                </Ajuste>
-                <form onSubmit={e => { e.preventDefault(); guardarPreferencias({ correo_reportes: correo.trim() || null }) }}><label>Correo para reportes<input type="email" maxLength={254} className={claseInput()} value={correo} onChange={e => setCorreo(e.target.value)} /></label><Boton type="submit" disabled={guardando}>Guardar correo</Boton></form>
-              </div>}
+              <CabeceraSeccion icono={Bell} titulo="Notificaciones" texto="Avisos de vencimiento en la campana y en tus dispositivos." />
+              <p className="settings-callout"><Info size={16} aria-hidden="true" /> El día en que vence una obligación, los dispositivos activados reciben un aviso aunque la aplicación esté cerrada, siempre que el navegador siga ejecutándose en segundo plano.</p>
+              <div className="settings-rows">
+                {esGerente ? (
+                  <Ajuste titulo="Avisos de vencimiento" texto="Enviar a gerente y asistentes un aviso de las obligaciones que vencen hoy.">
+                    <Interruptor checked={!!preferencias.notificaciones} disabled={guardando} onChange={valor => guardarPreferencias({ notificaciones: valor })}>
+                      <span className="sr-only">Avisos de vencimiento</span>
+                    </Interruptor>
+                  </Ajuste>
+                ) : (
+                  <Ajuste titulo="Avisos de vencimiento" texto="El gerente decide si se envían. Activa este dispositivo para recibirlos." />
+                )}
+                <Ajuste icono={Clock3} titulo="Hora del aviso" texto={`Todos los días a partir de las ${HORA_AVISO_PUSH} (hora de Lima), dentro de esa hora. Es la misma para todas las cuentas.`} />
+                <AvisosDispositivo />
+                {esGerente && <>
+                  <Ajuste titulo="Vista previa" texto="Muestra cómo se vería el resumen de hoy.">
+                    <Boton variante="secundario" className="btn-compact" aria-expanded={vista} onClick={() => setVista(!vista)}>{vista ? 'Ocultar' : 'Probar'}</Boton>
+                  </Ajuste>
+                  <form onSubmit={e => { e.preventDefault(); guardarPreferencias({ correo_reportes: correo.trim() || null }) }}><label>Correo para reportes<input type="email" maxLength={254} className={claseInput()} value={correo} onChange={e => setCorreo(e.target.value)} /></label><Boton type="submit" disabled={guardando}>Guardar correo</Boton></form>
+                </>}
+              </div>
+              <p className="settings-footnote">En la pantalla de bloqueo el aviso no muestra importes ni empresas; al tocarlo se abre la obligación (te pedirá ingresar si no hay sesión). Si cierras el navegador por completo o el sistema le impide trabajar en segundo plano, el aviso llega cuando el navegador vuelva a abrirse, solo durante ese mismo día.</p>
               {mensaje && <p role="status">{mensaje}</p>}
               {vista && (
                 <div role="status" className="notification-preview">

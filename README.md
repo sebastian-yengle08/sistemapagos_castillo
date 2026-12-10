@@ -27,6 +27,10 @@ Migraciones, permisos, funciones, auditoría y pruebas: [`supabase/README.md`](s
 
 El servidor envía el reporte del mes anterior al correo configurado por el gerente (Vercel Cron, día 1 en Lima) y el gerente puede pedir un envío desde Reportes. Estados, seguridad, prueba local y activación: [`docs/backend/reportes.md`](docs/backend/reportes.md).
 
+## Avisos en el dispositivo (Web Push)
+
+El día en que vence una obligación, los dispositivos activados en Configuración › Notificaciones reciben un aviso aunque la aplicación esté cerrada (hora fija: 09:00 en Lima). Seguridad, compatibilidad, pruebas y activación: [`docs/backend/avisos-push.md`](docs/backend/avisos-push.md).
+
 ## Verificación
 
 ```sh
