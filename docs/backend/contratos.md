@@ -27,16 +27,19 @@ Entrada del cliente: `recibo_id`, `medio_pago_id`, `idempotency_key`. **Nada má
 | `estado` | Ver máquina de estados. |
 | `codigo_resultado` | Código del proveedor, sin datos de tarjeta. |
 
-### Estados
+### Estados: resultado financiero y conciliación son cosas distintas
+
+`estado` es el **resultado financiero** (qué pasó con el dinero) y **no cambia al conciliar**. `conciliacion` indica si ya se contrastó con el reporte del proveedor (`pendiente`, `conciliada`, `discrepancia`, con `conciliada_en`). Una transacción conciliada conserva si fue `aprobada`, `rechazada` o `fallida`; la base rechaza conciliar algo `creada`, `procesando` o `incierta`.
 
 ```
-creada ──► procesando ──► aprobada ──► conciliada
-   │            │             │
-   │            ├──► rechazada (definitivo, el proveedor lo confirmó)
-   │            ├──► fallida   (error definitivo antes de que el proveedor acepte)
-   │            └──► incierta  (timeout, corte, respuesta ilegible)
-   └──► fallida
-incierta ──► aprobada | rechazada | fallida   (solo tras consultar al proveedor)
+estado:   creada ──► procesando ──► aprobada
+             │            ├──► rechazada (definitivo, el proveedor lo confirmó)
+             │            ├──► fallida   (error definitivo antes de que el proveedor acepte)
+             │            └──► incierta  (timeout, corte, respuesta ilegible)
+             └──► fallida
+          incierta ──► aprobada | rechazada | fallida   (solo tras consultar al proveedor)
+
+conciliacion: pendiente ──► conciliada | discrepancia   (solo si estado es aprobada, rechazada o fallida)
 ```
 
 - **Un timeout NUNCA es un rechazo.** Deja la transacción `incierta`: sigue **abierta**, bloquea nuevos intentos sobre la obligación y obliga a consultar el estado real al proveedor (conciliación) antes de decidir. Reintentar sin conciliar podría pagar dos veces.
@@ -46,7 +49,7 @@ incierta ──► aprobada | rechazada | fallida   (solo tras consultar al prov
 
 ### Conciliación
 
-Proceso periódico del servidor que revisa `incierta` y `procesando` antiguas contra el proveedor, y contrasta las `aprobada` contra su reporte. Resultado en `conciliada` o en una discrepancia que se anota en `historial` (perfil `Sistema`) y se muestra al gerente.
+Proceso periódico del servidor que revisa `incierta` y `procesando` antiguas contra el proveedor (resolviéndolas a `aprobada`, `rechazada` o `fallida`) y contrasta las ya resueltas contra su reporte. El resultado se guarda en `conciliacion` (`conciliada` o `discrepancia`), sin tocar `estado`. Las discrepancias se anotan en `historial` (perfil `Sistema`) y se muestran al gerente. Los pagos agrupados de varias obligaciones no están en el alcance.
 
 ### Medios de pago
 

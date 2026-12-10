@@ -91,7 +91,7 @@ insert into public.perfiles (id, nombre) select id, 'Nombre visible' from auth.u
 
 ### Funciones transaccionales (RPC) y por qué existen
 
-Solo cuatro; el resto es CRUD bajo RLS.
+Solo cinco; el resto es CRUD bajo RLS.
 
 | Función | Justificación |
 |---|---|
@@ -99,6 +99,26 @@ Solo cuatro; el resto es CRUD bajo RLS.
 | `corregir_pago(pago, fecha, medio, ruta, huella, motivo)` | Anula el pago anterior y crea el nuevo enlazado (`reemplaza_a`) atómicamente. El monto y la mora no cambian. |
 | `crear_prestamo(...)` | Préstamo + N cuotas atómicos, correlativo sin repetidos, rechazo de préstamo repetido. |
 | `editar_prestamo(...)` | Consistencia cuotas ↔ préstamo: lo pagado queda intacto; recalcula fechas y montos de lo pendiente. |
+| `cancelar_prestamo(prestamo, motivo)` | Cancelación **lógica** y auditada de un préstamo y sus cuotas. Bloquea las cuotas mientras decide. |
+
+### Regla de la fecha de pago
+
+No hay fecha mínima fija de calendario (se permiten registros históricos legítimos). Un pago:
+
+- no puede ser **futuro** (se compara con la fecha de hoy en `America/Lima`);
+- no puede ser **más de un año anterior al vencimiento** de la obligación (casi siempre es un error de tipeo; el límite es relativo a cada obligación, no una fecha de calendario);
+- en cuotas de préstamo, debe quedar **entre el pago de la cuota anterior y el de la siguiente**, y las cuotas se pagan en orden.
+
+`corregir_pago` aplica las mismas reglas. Cubierto por pruebas (pago de 2019 aceptado; límites exactos; futuro rechazado).
+
+### Cancelación de préstamos (alcance actual)
+
+- Solo el asistente, con un motivo de 5 a 200 caracteres.
+- Solo si el préstamo **no tiene ningún movimiento financiero**: ni pagos (vigentes o anulados) ni transacciones de pasarela de ningún estado. Si los tiene, se conserva su historial y la función responde `prestamo_con_movimientos`.
+- Es lógica: el préstamo y sus cuotas quedan marcados (`cancelado_en`; el préstamo además `cancelado_por` y `cancelado_motivo`). Una cuota cancelada no se paga (`obligacion_cancelada`) ni el préstamo se edita (`prestamo_cancelado`).
+- Queda auditada (fila de `historial` sobre el préstamo con quién, cuándo y el motivo) y nunca hay eliminación física: los clientes no tienen `DELETE` sobre `prestamos`.
+- Se puede registrar de nuevo un préstamo igual a uno cancelado.
+- **Fuera de alcance:** refinanciamiento y reestructuración. La interfaz para cancelar (botón, confirmación, motivo) se integra en la etapa 3.1.D; el contrato es `supabase.rpc('cancelar_prestamo', { p_id, p_motivo })`. Las vistas deberán excluir lo cancelado (`cancelado_en is null`).
 
 Errores: el `message` es un código corto (`ya_pagado`, `cuota_anterior_pendiente`, `comprobante_repetido`, `fecha_invalida`, …) y el texto para la persona va en `hint`.
 
@@ -112,6 +132,7 @@ Errores: el `message` es un código corto (`ya_pagado`, `cuota_anterior_pendient
 
 ## Comprobantes
 
+- **Un comprobante por pago.** Los pagos agrupados (un mismo voucher para varias obligaciones) **no forman parte del alcance actual**; si se necesitan, requerirán otro diseño (un pago de varias obligaciones).
 - Bucket `vouchers` **privado**. Tipos: PDF, JPEG, PNG y WebP. **Límite: 10 MB** por archivo (la app ya reduce las fotos antes de subirlas; el tope existe sobre todo para PDF y como freno).
 - Solo el asistente sube, con nombre `UUID.extensión`; ambos roles ven. No hay política de edición ni de borrado: un comprobante subido es inmutable; los huérfanos los limpia el servidor con la llave de servicio.
 - Acceso **solo por URL firmada** de corta duración: `createSignedUrl(ruta, 120)` (recomendado ≤ 2 minutos). La duración la fija quien la pide; no se puede forzar desde la base, así que es una regla del código cliente.
@@ -126,12 +147,38 @@ Errores: el `message` es un código corto (`ya_pagado`, `cuota_anterior_pendient
 
 Visible: alias, tipo, marca, últimos cuatro, referencia, estado, predeterminado. Nunca PAN ni CVV ni credenciales: `alias` y `referencia` rechazan 5 dígitos seguidos y 13 o más dígitos en total (aunque vengan con espacios o guiones). La referencia del proveedor de pagos vive en `medios_pago_secreto`, sin políticas ni permisos para la app. **No existe ninguna función que "vincule" tarjetas: nada simula una vinculación exitosa.**
 
+## Revisión de seguridad y lo que sigue abierto en la base real
+
+Las migraciones borran las políticas antiguas de las tablas que gestionan y las de Storage que mencionan `vouchers`, recortan permisos de tabla/columna/función, fijan `search_path` en las funciones `SECURITY DEFINER` y dejan el bucket privado. **No pueden saber** qué más hay en la base real. Por eso existe `select * from public.verificar_seguridad();` (solo administrador, no modifica nada). Ejecutarla tras aplicar y revisar cada fila:
+
+| Hallazgo | Qué significa |
+|---|---|
+| `tabla_sin_rls`, `permiso_anon_en_tabla` | Una tabla de `public` sin RLS o con permisos para `anon`. |
+| `politica_permisiva_publica` | Política para `anon`/`public` o con `using (true)`. |
+| `politica_storage_sin_bucket` | Política de `storage.objects` que no restringe por bucket: **aplicaría también a `vouchers`**. No se borra a ciegas (podría ser de otro bucket legítimo): se decide a mano. |
+| `bucket_publico`, `funcion_ejecutable_por_anon` | Bucket público o función que `anon` puede ejecutar. |
+| `tabla_no_gestionada` | Tabla que este repositorio no define (p. ej. `push_suscripciones`, `reportes_enviados`). |
+
+### `push_suscripciones` (rama de avisos): situación
+
+Su SQL en la rama `feat/avisos-push` crea la tabla con RLS activado **y sin políticas**, pensada solo para la llave de servicio. No se asume que la base remota esté así: puede no haberse ejecutado tal cual, haber recibido políticas después, o conservar los permisos por defecto de Supabase para `anon` y `authenticated` (RLS sin políticas los bloquea, pero un permiso de más es un riesgo si alguien crea una política). Esta etapa **no la modifica**; `verificar_seguridad()` la lista como `tabla_no_gestionada` y marca si tiene permisos de `anon` o políticas abiertas. La rama de avisos debe incorporar su propia migración que cree la tabla con `revoke all ... from anon, authenticated` y RLS por `auth.uid()` o solo servicio.
+
+### Funciones y permisos (verificado en pruebas)
+
+- `anon` no puede ejecutar ninguna función de `public`. `authenticated` solo `rol_actual` y las cinco RPC (que validan el rol dentro). Las funciones de auditoría, autoría y verificación no son ejecutables por la app.
+- Toda función `SECURITY DEFINER` fija `search_path = pg_catalog, public, pg_temp` y califica `auth.*` y `storage.*`.
+- `medios_pago_secreto`: RLS sin políticas y sin permisos para `anon`/`authenticated`.
+- Permisos de columna exactos (la prueba compara contra la lista esperada): `recibos` solo `codigo, concepto, empresa, fecha_limite, igv, monto, proveedor_id, tipo, titular` (+`id` al insertar); sin `TRUNCATE` ni `REFERENCES` para nadie, y `DELETE` solo sobre `recibos`.
+- Storage: exactamente dos políticas (`vouchers_ver`, `vouchers_subir`).
+- Usuario sin perfil, con rol inválido (`superadmin`, `Gerente` con mayúscula), bloqueado, dado de baja o con rol puesto en `user_metadata`: sin acceso. Un cambio de rol rige de inmediato.
+
 ## Pruebas
 
 ```powershell
-npm i --no-save @electric-sql/pglite
-node supabase/tests/seguridad.pglite.mjs
+npm run test:db
 ```
+
+`@electric-sql/pglite` está fijado en `0.6.3` como dependencia de desarrollo.
 
 Ejecutan las migraciones en PostgreSQL real (PGlite) con los roles y esquemas `auth`/`storage` de Supabase **emulados**. Cubren: anónimo, lecturas y escrituras por rol, no elevación, pagos, duplicados, correcciones, eliminaciones, préstamos, comprobantes (políticas), medios de pago y auditoría, más la idempotencia y la migración de datos antiguos. **No cubren**: GoTrue/JWT reales, la API de Storage (MIME, tamaño, URL firmadas), PostgREST, concurrencia real ni `SET ROLE` desde `authenticator`. Hay que repetir lo esencial contra un proyecto Supabase de pruebas antes de producción.
 
