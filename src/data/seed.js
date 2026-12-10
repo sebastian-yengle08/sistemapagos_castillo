@@ -120,7 +120,7 @@ export function crearDatosEjemplo() {
     })
   }
   const proveedores = [
-    { id: 'prov-1', nombre: 'Distribuidora San Jorge', documento: '', medio: 'Yape', celular: '999 000 111', referencia: '' },
+    { id: 'prov-1', nombre: 'Distribuidora San Jorge', documento: '', medio: 'Cuenta bancaria', celular: '', referencia: 'Cuenta ficticia 5678' },
     { id: 'prov-2', nombre: 'Ferretería El Constructor', documento: '', medio: 'Cuenta bancaria', celular: '', referencia: 'Cuenta ficticia 1234' },
   ]
   recibos.forEach((r) => {
@@ -128,7 +128,7 @@ export function crearDatosEjemplo() {
   })
   const metodos = [
     { id: 'met-1', tipo: 'Tarjeta', alias: 'Tarjeta empresarial', marca: 'Visa', ultimos: '1234', activo: true, predeterminado: true },
-    { id: 'met-2', tipo: 'Billetera digital', alias: 'Billetera de prueba', plataforma: 'Billetera demo', referencia: '•••• 5678', activo: true, predeterminado: false },
+    { id: 'met-2', tipo: 'Tarjeta', alias: 'Tarjeta de prueba', marca: 'Mastercard', ultimos: '5678', activo: true, predeterminado: false },
   ]
   return { seq: contador, recibos, prestamos: [prestamo], historial, proveedores, metodos, preferencias: { correo: '', notificaciones: false, hora: '09:00' } }
 }

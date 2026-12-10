@@ -7,12 +7,14 @@ Sistema web de gestión de obligaciones y pagos empresariales, desarrollado con 
 - Autenticación y control de acceso por roles: gerente y asistente.
 - Gestión de obligaciones, proveedores y préstamos.
 - Registro de pagos manuales con comprobantes.
-- Calendario de vencimientos y centro de notificaciones.
+- Seguimiento de vencimientos y centro de notificaciones.
 - Panorama financiero y reportes mensuales en PDF.
 - Envío de reportes por correo electrónico.
 - Notificaciones Web Push al dispositivo.
-- Administración de medios de pago.
+- Administración de tarjetas de crédito y débito para futuros pagos mediante pasarela.
 - Interfaz responsive con temas claro y oscuro.
+
+Tras la presentación del prototipo del 10 de diciembre de 2026 se retiró el módulo Calendario y se limitó la futura pasarela a tarjetas. Los vencimientos y los pagos manuales se conservan.
 
 ## Requisitos previos
 

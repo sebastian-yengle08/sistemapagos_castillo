@@ -1,4 +1,8 @@
 
+# Etapa 3.3.1 · Observaciones del prototipo
+
+En respuesta a la presentación del 10 de diciembre de 2026 se retiró el módulo Calendario; los vencimientos, filtros de fecha, avisos y cronogramas permanecen. La futura pasarela admite solo tarjetas. Las billeteras y cuentas históricas se conservan inactivas y los pagos manuales mantienen sus medios y comprobantes. Las secciones siguientes describen etapas históricas.
+
 ## Etapa 2.1.C.4 — estabilización del frontend
 
 El detalle conserva montada la página de origen al abrirse desde Inicio, Obligaciones, Calendario y Notificaciones; la reserva del espacio de la barra de desplazamiento evita el cambio de ancho al bloquear el fondo. Se unificó la terminología visible de los formularios y se aclararon los caracteres admitidos para titulares. En una sesión local aislada se verificaron navegación, permisos por perfil, edición, registro manual, alta de proveedor y acceso a los controles móviles. Son comprobaciones de demostración: pasarela real, correo automático, notificaciones push, documentos de origen y auditoría individual siguen pendientes de integración o implementación.

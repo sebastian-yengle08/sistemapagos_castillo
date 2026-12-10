@@ -25,7 +25,7 @@ export function ProveedoresPage() {
   const { proveedores = [], recibos = [] } = useDatos()
   const { perfil } = useAuth()
   const hoy = hoyISO()
-  const vacio = { nombre: '', destino: 'Yape', celular: '', referencia: '' }
+  const vacio = { nombre: '', destino: 'Cuenta bancaria', celular: '', referencia: '' }
   const [form, setForm] = useState(vacio)
   const [busqueda, setBusqueda] = useState('')
   const [seleccion, setSeleccion] = useState(null)
@@ -187,7 +187,7 @@ export function ProveedoresPage() {
         <h2 className="mb-4 font-display text-xl font-bold">{form.id ? 'Editar proveedor' : 'Nuevo proveedor'}</h2>
         <form className="provider-form" onSubmit={guardar}>
           <label className={campo}>Nombre o razón social<input required {...campoForm('nombre')} /></label>
-          <label className={campo}>Medio de recepción<select {...campoForm('destino')}>{['Yape', 'Plin', 'Cuenta bancaria', 'Efectivo', 'Otro'].map(valor => <option key={valor}>{valor}</option>)}</select></label>
+          <label className={campo}>Medio de recepción<select {...campoForm('destino')}>{['Yape', 'Plin'].includes(form.destino) && <option value={form.destino} disabled>{form.destino} (histórico)</option>}{['Cuenta bancaria', 'Efectivo', 'Otro'].map(valor => <option key={valor}>{valor}</option>)}</select></label>
           {['Yape', 'Plin'].includes(form.destino) ? <label className={campo}>Celular<input required pattern="[0-9]{9}" {...campoForm('celular')} /></label> : form.destino !== 'Efectivo' && <label className={campo}>Referencia bancaria o financiera<input {...campoForm('referencia')} /></label>}
           {mensaje && <p role="status" className="text-sm text-venc-tx">{mensaje}</p>}
           <Boton type="submit" variante="primario" disabled={guardandoProveedor}>Guardar proveedor</Boton>

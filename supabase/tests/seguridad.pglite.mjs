@@ -156,6 +156,30 @@ describe('0 · migraciones', () => {
 })
 
 // ═══ Escenario común para el resto ═════════════════════════════════════════
+test('medios heredados se conservan inactivos y solo las tarjetas son operativas', async () => {
+  const db = await nuevaBase({ antes: { despuesDe: 11, hacer: async d => {
+    await d.exec(`insert into medios_pago (alias,tipo,marca,ultimos4,estado,predeterminado) values ('Billetera antigua','billetera','Yape',null,'activo',true), ('Cuenta antigua','cuenta',null,null,'activo',false), ('Tarjeta antigua','tarjeta','Plin','1234','activo',false)`)
+    await d.exec(`insert into proveedores (nombre,destino,celular) values ('Proveedor histórico','Yape','999000111')`)
+  } } })
+  const anteriores = (await como(db, G, `select alias, estado, predeterminado from medios_pago order by alias`)).rows
+  assert.equal(anteriores.length, 3)
+  assert.ok(anteriores.every(m => m.estado === 'inactivo' && !m.predeterminado))
+  assert.equal((await como(db, A, `select * from medios_pago`)).n, 0)
+  falla(await como(db, G, `insert into medios_pago (alias,tipo,marca) values ('Nueva billetera','billetera','Yape')`), /23514/)
+  falla(await como(db, G, `insert into medios_pago (alias,tipo,marca,ultimos4) values ('Falsa tarjeta','tarjeta','Plin','1234')`), /23514/)
+  falla(await como(db, G, `update medios_pago set estado='activo' where alias='Billetera antigua'`), /23514/)
+  falla(await como(db, G, `update medios_pago set predeterminado=true where alias='Billetera antigua'`), /23514/)
+  const viejo = (await como(db, G, `select id from medios_pago where alias='Billetera antigua'`)).rows[0].id
+  falla(await como(db, G, `select public.seleccionar_medio_predeterminado($1)`, [viejo]), /medio_invalido/)
+  exito(await como(db, G, `insert into medios_pago (alias,tipo,marca,ultimos4) values ('Tarjeta válida','tarjeta','Visa','4321')`))
+  assert.equal((await como(db, A, `select * from medios_pago`)).n, 1)
+  falla(await como(db, A, `insert into medios_pago (alias,tipo,marca,ultimos4) values ('Tarjeta asistente','tarjeta','Visa','4321')`), /42501/)
+  falla(await como(db, A, `insert into proveedores (nombre,destino,celular) values ('Proveedor nuevo','Plin','999000111')`), /23514/)
+  exito(await como(db, A, `update proveedores set nombre='Proveedor histórico editado' where destino='Yape'`))
+  assert.equal((await como(db, A, `select celular from proveedores where destino='Yape'`)).rows[0].celular, '999000111')
+  falla(await como(db, A, `update proveedores set destino='Plin' where destino='Yape'`), /23514/)
+})
+
 describe('Seguridad e integridad', () => {
   let db
   before(async () => { db = await nuevaBase() })
@@ -190,10 +214,10 @@ describe('Seguridad e integridad', () => {
     assert.equal(d.n, 1)
   })
   test('3 · asistente: proveedores; gerente: medios de pago y preferencias', async () => {
-    exito(await como(db, A, `insert into proveedores (nombre, destino, celular) values ('Proveedor Uno','Yape','999000111')`))
+    exito(await como(db, A, `insert into proveedores (nombre, destino, referencia) values ('Proveedor Uno','Cuenta bancaria','Cuenta ficticia')`))
     exito(await como(db, A, `update proveedores set referencia = 'ref' where nombre = 'Proveedor Uno'`))
     exito(await como(db, G, `insert into medios_pago (alias, tipo, marca, ultimos4, estado, predeterminado) values ('Visa de la empresa','tarjeta','Visa','1234','activo',true)`))
-    exito(await como(db, G, `insert into medios_pago (alias, tipo, marca, estado) values ('Billetera vieja','billetera','Yape','inactivo')`))
+    exito(await como(db, G, `insert into medios_pago (alias, tipo, marca, ultimos4, estado) values ('Tarjeta inactiva','tarjeta','Visa','5678','inactivo')`))
     exito(await como(db, G, `update preferencias set correo_reportes = 'reportes@prueba.test', hora_aviso = '08:30'`))
   })
 
@@ -227,10 +251,10 @@ describe('Seguridad e integridad', () => {
     falla(await como(db, G, `select public.crear_prestamo('Banco Uno','Titular',2,10,'${hoy}')`), /solo_asistente/)
     falla(await como(db, G, `select public.editar_prestamo('p_x','Banco Uno','Titular',10,'${hoy}')`), /solo_asistente/)
     falla(await como(db, G, `select public.corregir_pago('${randomUUID()}','${hoy}','Yape',null,null)`), /solo_asistente/)
-    falla(await como(db, G, `insert into proveedores (nombre, destino) values ('Proveedor Gerente','Yape')`), /42501/)
+    falla(await como(db, G, `insert into proveedores (nombre, destino) values ('Proveedor Gerente','Cuenta bancaria')`), /42501/)
   })
   test('4 · el asistente no administra medios de pago, preferencias, usuarios, pagos ni préstamos directamente', async () => {
-    falla(await como(db, A, `insert into medios_pago (alias, tipo, estado) values ('Medio asistente','cuenta','activo')`), /42501/)
+    falla(await como(db, A, `insert into medios_pago (alias, tipo, marca, ultimos4, estado) values ('Medio asistente','tarjeta','Visa','1234','activo')`), /42501/)
     sinFilas(await como(db, A, `update medios_pago set alias = 'Cambiado'`))
     sinFilas(await como(db, A, `update preferencias set correo_reportes = 'otro@prueba.test'`))
     assert.equal((await admin(db, `select correo_reportes from preferencias`)).rows[0].correo_reportes, 'reportes@prueba.test')
@@ -434,12 +458,12 @@ describe('Seguridad e integridad', () => {
 
   // ── 12 · Referencias sensibles de medios de pago ────────────────────────
   test('12 · medios de pago: nunca PAN ni referencias del proveedor visibles para la app', async () => {
-    falla(await como(db, G, `insert into medios_pago (alias, tipo, estado) values ('Tarjeta 4111111111111111','cuenta','activo')`), /23514/, 'alias con número largo')
-    falla(await como(db, G, `insert into medios_pago (alias, tipo, referencia) values ('Cuenta empresa','cuenta','4111 1111 1111 1111')`), /23514/, 'referencia con número largo')
+    falla(await como(db, G, `insert into medios_pago (alias, tipo, marca, ultimos4) values ('Tarjeta 4111111111111111','tarjeta','Visa','1234')`), /23514/, 'alias con número largo')
+    falla(await como(db, G, `insert into medios_pago (alias, tipo, marca, ultimos4, referencia) values ('Tarjeta empresa','tarjeta','Visa','1234','4111 1111 1111 1111')`), /23514/, 'referencia con número largo')
     falla(await como(db, G, `insert into medios_pago (alias, tipo, marca, ultimos4) values ('Visa mala','tarjeta','Visa','12AB')`), /23514/, 'últimos cuatro inválidos')
     falla(await como(db, G, `insert into medios_pago (alias, tipo, marca) values ('Visa sin cifras','tarjeta','Visa')`), /23514/, 'tarjeta sin últimos cuatro')
-    falla(await como(db, G, `insert into medios_pago (alias, tipo, ultimos4, predeterminado) values ('Otra tarjeta','tarjeta','9999',true)`), /23505/, 'un solo predeterminado')
-    falla(await como(db, G, `insert into medios_pago (alias, tipo, estado, predeterminado) values ('Inactivo pred','cuenta','inactivo',true)`), /23514/, 'el predeterminado debe estar activo')
+    falla(await como(db, G, `insert into medios_pago (alias, tipo, marca, ultimos4, predeterminado) values ('Otra tarjeta','tarjeta','Otra','9999',true)`), /23505/, 'un solo predeterminado')
+    falla(await como(db, G, `insert into medios_pago (alias, tipo, marca, ultimos4, estado, predeterminado) values ('Inactivo pred','tarjeta','Visa','1234','inactivo',true)`), /23514/, 'el predeterminado debe estar activo')
     const id = (await admin(db, `select id from medios_pago where alias = 'Visa de la empresa'`)).rows[0].id
     exito(await admin(db, `insert into medios_pago_secreto (medio_id, referencia_proveedor) values ($1, 'tok_SECRETO_de_pasarela')`, [id]))
     exito(await admin(db, `update medios_pago_secreto set referencia_proveedor = 'tok_SECRETO_rotado' where medio_id = $1`, [id]))
