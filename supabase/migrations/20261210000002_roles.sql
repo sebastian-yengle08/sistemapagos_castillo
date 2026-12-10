@@ -12,7 +12,7 @@
 
 create or replace function public.rol_actual() returns text
 language sql stable security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
   select u.raw_app_meta_data ->> 'rol'
     from auth.users u

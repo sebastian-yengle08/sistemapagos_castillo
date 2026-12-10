@@ -110,6 +110,56 @@ create policy vouchers_subir on storage.objects for insert to authenticated
   with check (bucket_id = 'vouchers' and (select public.rol_actual()) = 'asistente'
               and name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|jpe?g|png|webp)$');
 
+-- ── 4b. Funciones: nadie ejecuta nada por defecto ─────────────────────────
+-- Supabase concede EXECUTE a anon/authenticated en toda función nueva. Se recorta lo que no es un punto de entrada.
+revoke all on function public.sumar_version() from public, anon, authenticated;
+revoke create on schema public from public, anon, authenticated;
+
+-- ── 4c. Verificación de seguridad (solo administrador) ─────────────────────
+-- Lista lo que PODRÍA seguir abierto en la base real tras las migraciones: políticas antiguas permisivas, tablas sin
+-- RLS, permisos de anon, funciones ejecutables por anon, buckets públicos y tablas que no gestiona este repositorio
+-- (p. ej. push_suscripciones). No modifica nada. Ejecutar en el SQL Editor y revisar cada fila.
+create or replace function public.verificar_seguridad()
+returns table (hallazgo text, objeto text, detalle text)
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select 'tabla_sin_rls', c.relname::text, 'La tabla de public no tiene RLS activado'
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind in ('r','p') and not c.relrowsecurity
+  union all
+  select 'permiso_anon_en_tabla', g.table_name::text, string_agg(distinct g.privilege_type, ', ')
+    from information_schema.role_table_grants g
+   where g.table_schema = 'public' and g.grantee = 'anon' group by g.table_name
+  union all
+  select 'politica_permisiva_publica',
+         p.schemaname || '.' || p.tablename || ' · ' || p.policyname,
+         'roles=' || array_to_string(p.roles, ',') || ' · using=' || coalesce(p.qual, '-')
+    from pg_policies p
+   where p.permissive = 'PERMISSIVE'
+     and ((p.schemaname = 'public') or (p.schemaname = 'storage' and p.tablename = 'objects'))
+     and (p.roles && array['public','anon']::name[] or coalesce(p.qual, '') in ('true', '(true)') or coalesce(p.with_check, '') in ('true', '(true)'))
+  union all
+  select 'politica_storage_sin_bucket', p.policyname::text,
+         'No restringe por bucket: aplica también a vouchers · ' || coalesce(p.qual, p.with_check, '-')
+    from pg_policies p
+   where p.schemaname = 'storage' and p.tablename = 'objects'
+     and coalesce(p.qual, '') !~ 'bucket_id' and coalesce(p.with_check, '') !~ 'bucket_id'
+  union all
+  select 'bucket_publico', b.id::text, 'El bucket es público'
+    from storage.buckets b where b.public
+  union all
+  select 'funcion_ejecutable_por_anon', p.proname::text, 'anon puede ejecutarla'
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+  union all
+  select 'tabla_no_gestionada', c.relname::text,
+         'No la define este repositorio: revisar RLS, políticas y permisos a mano'
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind in ('r','p')
+     and c.relname not in ('recibos','prestamos','historial','pagos','proveedores','medios_pago','medios_pago_secreto',
+                           'transacciones_pago','preferencias','perfiles')
+$$;
+revoke all on function public.verificar_seguridad() from public, anon, authenticated;
+
 -- ── 5. reportes_enviados (existe en la base real pero NO en este repositorio) ─
 -- Si existe, se le quitan las políticas abiertas: queda accesible solo con llave de servicio, que es como la usa
 -- el servidor. Su estructura la define la rama de reportes; aquí solo se cierra el acceso.

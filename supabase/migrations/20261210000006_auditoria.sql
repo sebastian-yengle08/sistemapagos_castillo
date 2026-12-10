@@ -7,7 +7,7 @@
 -- Es segura de repetir.
 
 create or replace function public.auditar() returns trigger
-language plpgsql security definer set search_path = public, pg_temp as $$
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_rol     text := public.rol_actual();
   v_old     jsonb;
