@@ -21,6 +21,7 @@ const datos = { tipo: 'Servicio', empresa: 'Prueba local', codigo: `TEST-${rando
 const proveedor = { nombre: `Proveedor ${randomUUID().slice(0, 8)}`, destino: 'Efectivo', celular: null, referencia: null }
 await assert.rejects(g.guardarProveedor(proveedor))
 const creadoProveedor = await a.guardarProveedor(proveedor)
+await assert.rejects(g.guardarProveedor({ ...proveedor, id: creadoProveedor.id, nombre: 'Edición no autorizada' }))
 await a.guardarProveedor({ ...proveedor, id: creadoProveedor.id, nombre: `${proveedor.nombre} actualizado` })
 assert.ok((await g.leer()).proveedores.some(p => p.id === creadoProveedor.id && p.nombre.endsWith('actualizado')))
 const relacionado = await a.crear({ ...datos, tipo: 'Proveedor', codigo: `PROV-${randomUUID().slice(0, 8)}`, proveedorId: creadoProveedor.id })
@@ -29,6 +30,7 @@ await a.eliminar(relacionado.id, relacionado.version)
 const prestamoDatos = { entidad: `Banco ${randomUUID().slice(0, 8)}`, titular: 'Persona Sintetica', numCuotas: 3, montoCuota: 50, primeraFecha: fecha }
 await assert.rejects(g.crearPrestamo(prestamoDatos))
 const prestamoId = await a.crearPrestamo(prestamoDatos)
+await assert.rejects(g.editarPrestamo(prestamoId, prestamoDatos))
 let calendario = (await a.leer()).recibos.filter(r => r.prestamoId === prestamoId).sort((x, y) => x.cuota - y.cuota)
 assert.equal(calendario.length, 3)
 await a.editarPrestamo(prestamoId, { ...prestamoDatos, montoCuota: 60 })
@@ -36,9 +38,11 @@ calendario = (await a.leer()).recibos.filter(r => r.prestamoId === prestamoId).s
 assert.equal(calendario[0].monto, 60)
 const voucherCuota = await a.subir(new Blob(['%PDF-1.4 cuota'], { type: 'application/pdf' }))
 const datosPagoCuota = { fecha, medio: 'Efectivo', interes: 0, fotoPath: voucherCuota, fotoHash: null }
+await assert.rejects(g.registrar(calendario[0].id, datosPagoCuota))
 await assert.rejects(a.registrar(calendario[1].id, datosPagoCuota))
 await a.registrar(calendario[0].id, datosPagoCuota)
 calendario = (await a.leer()).recibos.filter(r => r.prestamoId === prestamoId).sort((x, y) => x.cuota - y.cuota)
+await assert.rejects(g.corregir(calendario[0].pago.id, { ...datosPagoCuota, medio: 'Transferencia', fotoPath: null }))
 await a.corregir(calendario[0].pago.id, { ...datosPagoCuota, medio: 'Transferencia', fotoPath: null })
 calendario = (await a.leer()).recibos.filter(r => r.prestamoId === prestamoId)
 const periodo = datosPeriodo(calendario, fecha.slice(0, 7))
