@@ -554,8 +554,18 @@ describe('Revisión de seguridad', () => {
     assert.ok(f.length >= 10)
     assert.deepEqual(f.filter((x) => x.anon).map((x) => x.n), [], 'anon no ejecuta ninguna función')
     assert.deepEqual(f.filter((x) => x.auth).map((x) => x.n).sort(),
-      ['cancelar_prestamo', 'corregir_pago', 'crear_prestamo', 'editar_prestamo', 'registrar_pago', 'rol_actual'])
+      ['cancelar_prestamo', 'corregir_pago', 'crear_prestamo', 'editar_prestamo', 'listar_cuentas', 'registrar_pago', 'rol_actual', 'seleccionar_medio_predeterminado'])
     for (const x of f.filter((y) => y.def)) assert.match(x.cfg, /search_path=pg_catalog, public, pg_temp/, `${x.n} sin search_path fijo`)
+  })
+
+  test('solo el gerente consulta cuentas y selecciona el medio predeterminado', async () => {
+    falla(await como(db, 'anon', 'select * from public.listar_cuentas()'), /42501/)
+    falla(await como(db, A, 'select * from public.listar_cuentas()'), /solo_gerente/)
+    const cuentas = await como(db, G, 'select * from public.listar_cuentas()')
+    exito(cuentas)
+    assert.ok(cuentas.rows.some(c => c.rol === 'gerente'))
+    falla(await como(db, A, "select public.seleccionar_medio_predeterminado(gen_random_uuid())"), /solo_gerente/)
+    falla(await como(db, G, "select public.seleccionar_medio_predeterminado(gen_random_uuid())"), /medio_invalido/)
   })
 
   test('permisos de columna: el cliente solo escribe lo previsto', async () => {

@@ -22,8 +22,8 @@ export function crearOperaciones(cliente) {
     }
   }
   async function leer() {
-    const [recibos, pagos, transacciones, proveedores, prestamos] = await Promise.all(['recibos', 'pagos', 'transacciones_pago', 'proveedores', 'prestamos'].map(leerTabla))
-    return { recibos: recibos.filter(r => !r.cancelado_en).map(r => mapearRecibo(r, pagos, transacciones)), proveedores, prestamos: prestamos.filter(p => !p.cancelado_en).map(p => ({ id: p.id, entidad: p.entidad, titular: p.titular, numCuotas: p.num_cuotas, montoCuota: Number(p.monto_cuota), montoTotal: Number(p.monto_total), primeraFecha: p.primera_fecha, correlativo: p.correlativo })) }
+    const [recibos, pagos, transacciones, proveedores, prestamos, preferencias, medios] = await Promise.all(['recibos', 'pagos', 'transacciones_pago', 'proveedores', 'prestamos', 'preferencias', 'medios_pago'].map(leerTabla))
+    return { recibos: recibos.filter(r => !r.cancelado_en).map(r => mapearRecibo(r, pagos, transacciones)), proveedores, preferencias: preferencias[0] ?? null, medios, prestamos: prestamos.filter(p => !p.cancelado_en).map(p => ({ id: p.id, entidad: p.entidad, titular: p.titular, numCuotas: p.num_cuotas, montoCuota: Number(p.monto_cuota), montoTotal: Number(p.monto_total), primeraFecha: p.primera_fecha, correlativo: p.correlativo })) }
   }
   async function crear(datos) { return resultado(await cliente.from('recibos').insert(datosRecibo(datos)).select().single()) }
   async function editar(id, version, datos) {
@@ -40,6 +40,18 @@ export function crearOperaciones(cliente) {
     if (d.id) return resultado(await cliente.from('proveedores').update(fila).eq('id', d.id).select().single())
     return resultado(await cliente.from('proveedores').insert(fila).select().single())
   }
+  async function guardarPreferencias(d) {
+    const permitidos = ['correo_reportes', 'notificaciones', 'hora_aviso']
+    const fila = Object.fromEntries(permitidos.filter(k => d[k] !== undefined).map(k => [k, d[k]]))
+    return resultado(await cliente.from('preferencias').update(fila).eq('id', true).select().single())
+  }
+  async function guardarMedio(d) {
+    const permitidos = ['alias', 'tipo', 'marca', 'ultimos4', 'referencia', 'estado', 'predeterminado']
+    const fila = Object.fromEntries(permitidos.filter(k => d[k] !== undefined).map(k => [k, d[k]]))
+    return d.id ? resultado(await cliente.from('medios_pago').update(fila).eq('id', d.id).select().single()) : resultado(await cliente.from('medios_pago').insert(fila).select().single())
+  }
+  async function seleccionarMedio(id) { return resultado(await cliente.rpc('seleccionar_medio_predeterminado', { p_id: id })) }
+  async function listarCuentas() { return resultado(await cliente.rpc('listar_cuentas')) }
   async function crearPrestamo(d) { return resultado(await cliente.rpc('crear_prestamo', { p_entidad: d.entidad, p_titular: d.titular, p_num_cuotas: d.numCuotas, p_monto_cuota: d.montoCuota, p_primera_fecha: d.primeraFecha })) }
   async function editarPrestamo(id, d) { return resultado(await cliente.rpc('editar_prestamo', { p_id: id, p_entidad: d.entidad, p_titular: d.titular, p_monto_cuota: d.montoCuota, p_fecha_pendiente: d.primeraFecha })) }
   async function cancelarPrestamo(id, motivo) { return resultado(await cliente.rpc('cancelar_prestamo', { p_id: id, p_motivo: motivo })) }
@@ -53,5 +65,5 @@ export function crearOperaciones(cliente) {
     return path
   }
   async function urlFirmada(path) { return resultado(await cliente.storage.from('vouchers').createSignedUrl(path, 120)).signedUrl }
-  return { leer, crear, editar, eliminar, guardarProveedor, crearPrestamo, editarPrestamo, cancelarPrestamo, registrar, corregir, subir, urlFirmada }
+  return { leer, crear, editar, eliminar, guardarProveedor, guardarPreferencias, guardarMedio, seleccionarMedio, listarCuentas, crearPrestamo, editarPrestamo, cancelarPrestamo, registrar, corregir, subir, urlFirmada }
 }

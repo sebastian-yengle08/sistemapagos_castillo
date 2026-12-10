@@ -16,6 +16,31 @@ for (const [c, email] of [[as, cuentas.ASISTENTE_EMAIL], [ge, cuentas.GERENTE_EM
   if (error) throw error
 }
 const a = crearOperaciones(as), g = crearOperaciones(ge)
+const preferenciasIniciales = (await g.leer()).preferencias
+await assert.rejects(a.guardarPreferencias({ notificaciones: true }))
+await g.guardarPreferencias({ correo_reportes: 'demo@example.test', notificaciones: true, hora_aviso: '08:15' })
+assert.equal((await g.leer()).preferencias.correo_reportes, 'demo@example.test')
+await assert.rejects(g.guardarPreferencias({ correo_reportes: 'correo inválido' }))
+await assert.rejects(g.guardarPreferencias({ hora_aviso: '25:00' }))
+assert.equal((await a.leer()).preferencias, null)
+await g.guardarPreferencias({ correo_reportes: preferenciasIniciales.correo_reportes, notificaciones: preferenciasIniciales.notificaciones, hora_aviso: preferenciasIniciales.hora_aviso })
+const medioInicial = (await g.leer()).medios.find(m => m.predeterminado)
+const medioDatos = { alias: `Prueba ${randomUUID().slice(0, 8)}`, tipo: 'billetera', marca: 'Yape', ultimos4: null, referencia: null }
+await assert.rejects(a.guardarMedio(medioDatos))
+const medioNuevo = await g.guardarMedio(medioDatos)
+await assert.rejects(a.seleccionarMedio(medioNuevo.id))
+await g.seleccionarMedio(medioNuevo.id)
+assert.equal((await g.leer()).medios.find(m => m.predeterminado).id, medioNuevo.id)
+await assert.rejects(g.seleccionarMedio(randomUUID()))
+assert.equal((await g.leer()).medios.find(m => m.predeterminado).id, medioNuevo.id)
+if (medioInicial) await g.seleccionarMedio(medioInicial.id)
+else await g.guardarMedio({ ...medioNuevo, predeterminado: false })
+await g.guardarMedio({ ...medioNuevo, estado: 'inactivo' })
+assert.ok(!(await a.leer()).medios.some(m => m.id === medioNuevo.id))
+await assert.rejects(a.listarCuentas())
+const listadoCuentas = await g.listarCuentas()
+assert.ok(listadoCuentas.some(u => u.rol === 'gerente'))
+assert.ok(listadoCuentas.some(u => u.rol === 'asistente'))
 const fecha = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date())
 const datos = { tipo: 'Servicio', empresa: 'Prueba local', codigo: `TEST-${randomUUID().slice(0, 8)}`, fechaLimite: fecha, monto: 12 }
 const proveedor = { nombre: `Proveedor ${randomUUID().slice(0, 8)}`, destino: 'Efectivo', celular: null, referencia: null }

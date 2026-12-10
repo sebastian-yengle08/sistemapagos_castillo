@@ -2,7 +2,7 @@ import { cliente } from '../auth/cliente'
 import { crearOperaciones } from './operaciones'
 
 const api = cliente ? crearOperaciones(cliente) : null
-const vacio = () => ({ recibos: [], proveedores: [], prestamos: [], estado: 'cargando', error: null })
+const vacio = () => ({ recibos: [], proveedores: [], prestamos: [], medios: [], preferencias: null, estado: 'cargando', error: null })
 let estado = vacio(), generacion = 0
 const oyentes = new Set()
 const publicar = datos => { estado = { ...estado, ...datos }; oyentes.forEach(f => f()) }
