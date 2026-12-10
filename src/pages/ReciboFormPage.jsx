@@ -1,10 +1,10 @@
 // HU-01 Nuevo recibo, HU-04 Editar y HU-05 aviso de código repetido (solo asistente).
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, AlertTriangle } from 'lucide-react'
 import { Boton, Campo, Chip, Tarjeta, Ventana, claseInput } from '../components/ui'
 import { TIPOS, LIMITE_MONTO, NOMBRE_MIN, NOMBRE_MAX, DIAS_MAXIMOS_RECIBO, CODIGO_MAX } from '../config/constantes'
-import { buscarDuplicado, crearRecibo, editarRecibo, motivoRechazo, obtenerRecibo } from '../data/store'
+import { buscarDuplicado, operaciones, refrescarDatos, obtenerRecibo } from '../data/datosReales'
 import { useDatos } from '../data/useDatos'
 import { formatoFecha, hoyISO, fechaReal } from '../utils/fechas'
 import { formatoSoles, leerMonto } from '../utils/dinero'
@@ -43,6 +43,8 @@ export default function ReciboFormPage() {
   const [errores, setErrores] = useState({})
   const [duplicado, setDuplicado] = useState(null)
   const [avisos, setAvisos] = useState([]) // advertencias que la persona puede aceptar ("Guardar igual")
+  const [guardando, setGuardando] = useState(false)
+  const enviando = useRef(false)
 
   // El campo cambia de nombre y de formato según el tipo de recibo
   const esProveedor = tipo === 'Proveedor'
@@ -94,7 +96,8 @@ export default function ReciboFormPage() {
     if (!nombreTitular) {
       if (editando && original.titular) e.titular = 'Escribe el nombre del titular.'
     }
-    if (codigo.trim().length > CODIGO_MAX) e.codigo = `El código no puede tener más de ${CODIGO_MAX} caracteres.`
+    if (!codigo.trim()) e.codigo = 'Escribe el código de la obligación.'
+    else if (codigo.trim().length > CODIGO_MAX) e.codigo = `El código no puede tener más de ${CODIGO_MAX} caracteres.`
     else if (codigo.trim() && !codigoValido(codigo)) e.codigo = 'Escribe un código válido: letras, números y - _ / .'
     if (!fecha) e.fecha = 'Elige la fecha límite de pago.'
     else if (!fechaReal(fecha)) e.fecha = 'Elige una fecha válida.'
@@ -114,12 +117,8 @@ export default function ReciboFormPage() {
   }
 
   // Muestra el motivo REAL por el que el store no guardó (junto al campo que corresponde)
-  function mostrarRechazo() {
-    const r = motivoRechazo()
-    setErrores({ [r.campo]: r.mensaje })
-  }
-
-  function guardar(confirmado = false) {
+  async function guardar(confirmado = false) {
+    if (enviando.current) return
     if (!validar()) return
     const datos = {
       tipo,
@@ -127,7 +126,7 @@ export default function ReciboFormPage() {
       concepto,
       proveedorId: tipo === 'Proveedor' ? proveedorId || null : null,
       titular,
-      codigo: codigo.trim() || `DEMO-${crypto.randomUUID().slice(0, 8)}`,
+      codigo: codigo.trim(),
       fechaLimite: fecha,
       monto: leerMonto(monto),
     }
@@ -140,15 +139,16 @@ export default function ReciboFormPage() {
       const lista = advertencias()
       if (lista.length) return setAvisos(lista)
     }
-    if (editando) {
-      const editado = editarRecibo(id, datos)
-      if (!editado) return mostrarRechazo()
-      navegar(`/recibos/${id}`, { replace: true, state: { origen, aviso: 'Cambios guardados' } })
-      return
-    }
-    const nuevo = crearRecibo(datos)
-    if (!nuevo) return mostrarRechazo()
-    navegar('/deudas', { replace: true, state: { aviso: `Obligación guardada: ${nuevo.empresa}` } })
+    enviando.current = true
+    setGuardando(true)
+    try {
+      if (editando) await operaciones.editar(id, original.version, datos)
+      else await operaciones.crear(datos)
+      await refrescarDatos({ silencioso: true })
+      navegar(editando ? `/recibos/${id}` : (origen || '/deudas'), { replace: true, state: { origen, aviso: 'Cambios guardados' } })
+    } catch {
+      setErrores({ general: 'No se pudo guardar. Actualiza los datos y vuelve a intentarlo.' })
+    } finally { enviando.current = false; setGuardando(false) }
   }
 
   return (
@@ -176,7 +176,6 @@ export default function ReciboFormPage() {
               </Chip>
             ))}
           </div>
-          {!editando && <Link to="/prestamos/nuevo" className="mt-2 inline-block text-sm font-semibold text-brand underline">Registrar una deuda de préstamo</Link>}
           {editando && <p className="mt-1 text-sm text-suave">El tipo de una obligación no se puede cambiar.</p>}
           {errores.tipo && (
             <p role="alert" className="mt-1 text-sm font-semibold text-venc-tx">
@@ -185,7 +184,7 @@ export default function ReciboFormPage() {
           )}
         </fieldset>
 
-        {esProveedor && <div><label htmlFor="proveedor-select" className="mb-1.5 block font-semibold">Proveedor registrado</label><select id="proveedor-select" className={claseInput()} value={proveedorId} onChange={(e) => { setProveedorId(e.target.value); setEmpresa(proveedores.find((p) => p.id === e.target.value)?.nombre || '') }}><option value="">Selecciona un proveedor</option>{proveedores.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select><Link className="mt-2 inline-block text-brand underline" to="/proveedores">Registrar un proveedor</Link></div>}
+        {esProveedor && <div><label htmlFor="proveedor-select" className="mb-1.5 block font-semibold">Proveedor registrado</label><select id="proveedor-select" className={claseInput()} value={proveedorId} onChange={(e) => { setProveedorId(e.target.value); setEmpresa(proveedores.find((p) => p.id === e.target.value)?.nombre || '') }}><option value="">Selecciona un proveedor</option>{proveedores.filter(p => p.activo).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></div>}
         {esProveedor && <Campo etiqueta="Concepto (opcional)" id="f-concepto"><input id="f-concepto" value={concepto} onChange={(e) => setConcepto(e.target.value)} className={claseInput()} placeholder="Ej.: Materiales de construcción" /></Campo>}
         <Campo etiqueta={etiquetaEmpresa} id="f-empresa" error={errores.empresa}>
           <input
@@ -211,7 +210,7 @@ export default function ReciboFormPage() {
             className={claseInput(errores.titular)}
           />
         </Campo>
-        <Campo etiqueta="Código de la obligación (opcional)" id="f-codigo" error={errores.codigo} ayuda="Si lo dejas vacío se genera una referencia de prueba.">
+        <Campo etiqueta="Código de la obligación" id="f-codigo" error={errores.codigo}>
           <input
             id="f-codigo"
             autoComplete="off"
@@ -246,7 +245,7 @@ export default function ReciboFormPage() {
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Boton onClick={() => navegar(editando ? `/recibos/${id}` : (origen || '/deudas'), { replace: true, state: { origen } })}>Cancelar</Boton>
-          <Boton variante="primario" type="submit" className="sm:min-w-56">
+          <Boton variante="primario" type="submit" disabled={guardando} className="sm:min-w-56">
             {editando ? 'Guardar cambios' : 'Guardar obligación'}
           </Boton>
         </div>

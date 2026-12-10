@@ -2,8 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { cliente, config } from '../auth/cliente'
 import { MENSAJES_CONFIG } from '../auth/config'
 import { crearServicioAuth, ErrorAuth, MENSAJES } from '../auth/servicio'
-import { definirActor } from '../data/store'
-import { DATOS_CONECTADOS } from '../config/integracion'
 import { INACTIVIDAD_MIN } from '../config/constantes'
 
 const AuthContext = createContext(null)
@@ -36,7 +34,6 @@ export function AuthProvider({ children }) {
   const terminar = useCallback((aviso = null) => {
     cierreMio.current = true
     setAcceso({ estado: 'sin_sesion', perfil: null, aviso: aviso ? AVISOS[aviso] ?? aviso : null })
-    definirActor(null)
     servicio?.cerrarSesion().finally(() => {
       cierreMio.current = false
     })
@@ -48,7 +45,7 @@ export function AuthProvider({ children }) {
     setAcceso((a) => ({ ...a, estado: 'cargando', aviso: null }))
     try {
       const sesion = await servicio.restaurar()
-      setAcceso(sesion ? { estado: 'activa', perfil: sesion.perfil, aviso: null } : { estado: 'sin_sesion', perfil: null, aviso: null })
+      setAcceso(sesion ? { estado: 'activa', perfil: sesion.perfil, usuarioId: sesion.usuarioId, aviso: null } : { estado: 'sin_sesion', perfil: null, aviso: null })
     } catch (e) {
       setAcceso({ estado: 'error', perfil: null, aviso: e instanceof ErrorAuth ? e.message : MENSAJES.perfil_error })
     }
@@ -67,19 +64,14 @@ export function AuthProvider({ children }) {
     })
   }, [])
 
-  // El actor del almacén local solo se fija cuando los datos reales estén conectados (etapa 3.1.D)
-  useEffect(() => {
-    definirActor(DATOS_CONECTADOS && acceso.estado === 'activa' ? acceso.perfil : null)
-  }, [acceso])
-
   const ingresar = useCallback(async (correo, clave) => {
     if (!servicio) throw new ErrorAuth('otro', MENSAJES_CONFIG.faltan_variables)
     if (enCurso.current) return
     enCurso.current = true
     try {
-      const { perfil } = await servicio.iniciarSesion(correo, clave)
+      const { perfil, usuarioId } = await servicio.iniciarSesion(correo, clave)
       fallos.current = 0
-      setAcceso({ estado: 'activa', perfil, aviso: null })
+      setAcceso({ estado: 'activa', perfil, usuarioId, aviso: null })
     } finally {
       enCurso.current = false
     }
@@ -145,6 +137,7 @@ export function AuthProvider({ children }) {
     () => ({
       estado: acceso.estado,
       perfil: acceso.estado === 'activa' ? acceso.perfil : null,
+      usuarioId: acceso.estado === 'activa' ? acceso.usuarioId : null,
       aviso: acceso.aviso,
       errorConfig: config.ok ? null : MENSAJES_CONFIG[config.motivo],
       ingresar,
