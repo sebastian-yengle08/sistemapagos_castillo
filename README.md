@@ -18,6 +18,10 @@ Mientras la integración de datos no esté lista (`src/config/integracion.js`), 
 
 Migraciones, permisos, funciones, auditoría y pruebas: [`supabase/README.md`](supabase/README.md) y [`docs/backend/contratos.md`](docs/backend/contratos.md). Nada se aplica al proyecto remoto de forma automática.
 
+## Reporte mensual por correo
+
+El servidor envía el reporte del mes anterior al correo configurado por el gerente (Vercel Cron, día 1 en Lima) y el gerente puede pedir un envío desde Reportes. Estados, seguridad, prueba local y activación: [`docs/backend/reportes.md`](docs/backend/reportes.md).
+
 ## Verificación
 
 ```sh
