@@ -71,6 +71,9 @@ Proceso periódico del servidor que revisa `incierta` y `procesando` antiguas co
 - Preferencias: `preferencias.notificaciones` y `preferencias.hora_aviso`.
 - Las suscripciones del navegador (`push_suscripciones` en la rama de avisos) son datos por usuario: la rama debe crear su tabla con RLS por `auth.uid()` y mantener la llave VAPID privada solo en el servidor.
 - El envío lo hace una tarea programada del servidor con llave de servicio. Esta etapa no crea tablas ni código para ello.
+- **Implementado en la etapa 3.3** (`api/avisos-push.js`, migración 11): además de lo anterior, excluye obligaciones con
+  pago vigente o canceladas, usa una hora fija (09:00 Lima; `hora_aviso` no se usa) y las suscripciones quedan solo para
+  el servidor. Detalle: [`avisos-push.md`](avisos-push.md).
 
 ## 4. Lo que el servidor puede hacer y el cliente no
 
