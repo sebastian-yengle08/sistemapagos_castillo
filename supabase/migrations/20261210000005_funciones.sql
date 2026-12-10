@@ -5,6 +5,7 @@
 --   corregir_pago    anula el pago anterior y crea el nuevo en una sola transacción, con rastro (reemplaza_a).
 --   crear_prestamo   préstamo + N cuotas atómicos, correlativo sin huecos ni repetidos, detección de préstamo repetido.
 --   editar_prestamo  consistencia cuotas ↔ préstamo (cuotas pagadas intactas, fechas y montos de las pendientes).
+--   cancelar_prestamo cancelación lógica y auditada, solo sin movimientos financieros (bloquea las cuotas).
 -- Todo lo demás (alta/edición de recibos, proveedores, medios de pago, preferencias) es CRUD directo bajo RLS.
 -- Las cuatro validan el rol DENTRO de la función (son security definer) y no son ejecutables por anon.
 -- Los errores usan un código corto como mensaje (ej. 'cuota_anterior_pendiente') y el texto para la persona en HINT.
@@ -14,7 +15,7 @@ create or replace function public.registrar_pago(
   p_recibo_id text, p_interes numeric, p_fecha date, p_medio text,
   p_comprobante_path text, p_comprobante_hash text
 ) returns uuid
-language plpgsql security definer set search_path = public, pg_temp as $$
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_rec      public.recibos%rowtype;
   v_hoy      date := (now() at time zone 'America/Lima')::date;
@@ -34,6 +35,9 @@ begin
   if not found then
     raise exception 'recibo_inexistente' using hint = 'Este recibo ya no existe. Actualiza la pantalla.';
   end if;
+  if v_rec.cancelado_en is not null then
+    raise exception 'obligacion_cancelada' using hint = 'Esta obligación fue cancelada junto con su préstamo.';
+  end if;
   if v_rec.estado = 'Pagado' or exists (select 1 from public.pagos where recibo_id = v_rec.id and anulado_en is null) then
     raise exception 'ya_pagado' using hint = 'Este recibo ya figura como pagado (puede haberse pagado desde otro dispositivo).';
   end if;
@@ -44,8 +48,11 @@ begin
   if p_medio is null or char_length(btrim(p_medio)) not between 1 and 40 then
     raise exception 'medio_invalido' using hint = 'Elige el medio de pago.';
   end if;
-  if p_fecha is null or p_fecha < date '2026-01-01' or p_fecha > v_hoy then
-    raise exception 'fecha_invalida' using hint = 'La fecha de pago debe estar entre el 1 de enero de 2026 y hoy.';
+  -- Fecha de pago: nunca futura (hora de Lima) y no más de un año antes del vencimiento de la obligación.
+  -- No hay fecha mínima fija de calendario: se permiten registros históricos legítimos. Para cuotas de préstamo
+  -- además rige el orden entre cuotas vecinas (más abajo).
+  if p_fecha is null or p_fecha > v_hoy or p_fecha < (v_rec.fecha_limite - interval '1 year')::date then
+    raise exception 'fecha_invalida' using hint = 'La fecha de pago no puede ser futura ni anterior en más de un año al vencimiento del recibo.';
   end if;
 
   -- Voucher: ruta con el formato permitido, archivo realmente subido y huella bien formada
@@ -102,7 +109,7 @@ create or replace function public.corregir_pago(
   p_pago_id uuid, p_fecha date, p_medio text,
   p_comprobante_path text, p_comprobante_hash text, p_motivo text default null
 ) returns uuid
-language plpgsql security definer set search_path = public, pg_temp as $$
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_old    public.pagos%rowtype;
   v_rec    public.recibos%rowtype;
@@ -130,8 +137,11 @@ begin
   if p_medio is null or char_length(btrim(p_medio)) not between 1 and 40 then
     raise exception 'medio_invalido' using hint = 'Elige el medio de pago.';
   end if;
-  if p_fecha is null or p_fecha < date '2026-01-01' or p_fecha > v_hoy then
-    raise exception 'fecha_invalida' using hint = 'La fecha de pago debe estar entre el 1 de enero de 2026 y hoy.';
+  -- Fecha de pago: nunca futura (hora de Lima) y no más de un año antes del vencimiento de la obligación.
+  -- No hay fecha mínima fija de calendario: se permiten registros históricos legítimos. Para cuotas de préstamo
+  -- además rige el orden entre cuotas vecinas (más abajo).
+  if p_fecha is null or p_fecha > v_hoy or p_fecha < (v_rec.fecha_limite - interval '1 year')::date then
+    raise exception 'fecha_invalida' using hint = 'La fecha de pago no puede ser futura ni anterior en más de un año al vencimiento del recibo.';
   end if;
   -- El rango entre cuotas vecinas solo se revisa si la fecha cambia (permite corregir foto o medio de pagos antiguos)
   if p_fecha <> v_old.fecha and v_rec.prestamo_id is not null then
@@ -189,7 +199,7 @@ end $$;
 create or replace function public.crear_prestamo(
   p_entidad text, p_titular text, p_num_cuotas integer, p_monto_cuota numeric, p_primera_fecha date
 ) returns text
-language plpgsql security definer set search_path = public, pg_temp as $$
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_entidad text := regexp_replace(btrim(coalesce(p_entidad, '')), '\s+', ' ', 'g');
   v_titular text := regexp_replace(btrim(coalesce(p_titular, '')), '\s+', ' ', 'g');
@@ -220,7 +230,7 @@ begin
   perform pg_advisory_xact_lock(hashtext('prestamos_correlativo'));
   if exists (
     select 1 from public.prestamos p
-     where lower(p.entidad) = lower(v_entidad) and p.num_cuotas = p_num_cuotas
+     where p.cancelado_en is null and lower(p.entidad) = lower(v_entidad) and p.num_cuotas = p_num_cuotas
        and abs(p.monto_cuota - p_monto_cuota) < 0.005 and p.primera_fecha = p_primera_fecha
   ) then
     raise exception 'prestamo_repetido' using hint = 'Ya existe un préstamo igual (mismo banco, número de cuotas, monto de cuota y fecha de la primera cuota).';
@@ -243,7 +253,7 @@ end $$;
 create or replace function public.editar_prestamo(
   p_id text, p_entidad text, p_titular text, p_monto_cuota numeric, p_fecha_pendiente date
 ) returns void
-language plpgsql security definer set search_path = public, pg_temp as $$
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_pre      public.prestamos%rowtype;
   v_entidad  text := regexp_replace(btrim(coalesce(p_entidad, '')), '\s+', ' ', 'g');
@@ -260,6 +270,9 @@ begin
   select * into v_pre from public.prestamos where id = p_id for update;
   if not found then
     raise exception 'prestamo_inexistente' using hint = 'Este préstamo ya no existe. Actualiza la pantalla.';
+  end if;
+  if v_pre.cancelado_en is not null then
+    raise exception 'prestamo_cancelado' using hint = 'Este préstamo está cancelado y no se puede editar.';
   end if;
   if char_length(v_entidad) not between 3 and 60 then
     raise exception 'entidad_invalida' using hint = 'El nombre del banco debe tener entre 3 y 60 caracteres.';
@@ -304,6 +317,41 @@ begin
    where id = p_id;
 end $$;
 
+-- Cancelación LÓGICA de un préstamo: solo si no tiene ningún movimiento financiero (ni pagos, vigentes o anulados, ni
+-- transacciones de ningún estado). Un préstamo con historial financiero se conserva siempre. No hay eliminación física.
+-- Las cuotas se marcan canceladas (dejan de ser obligaciones pendientes) y todo queda en la auditoría vía el préstamo.
+-- No hay refinanciamiento ni reestructuración: eso queda fuera de alcance.
+create or replace function public.cancelar_prestamo(p_id text, p_motivo text)
+returns void
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_pre    public.prestamos%rowtype;
+  v_motivo text := regexp_replace(btrim(coalesce(p_motivo, '')), '\s+', ' ', 'g');
+begin
+  if public.rol_actual() is distinct from 'asistente' then
+    raise exception 'solo_asistente' using errcode = '42501', hint = 'Solo el asistente puede cancelar préstamos.';
+  end if;
+  select * into v_pre from public.prestamos where id = p_id for update;
+  if not found then
+    raise exception 'prestamo_inexistente' using hint = 'Este préstamo ya no existe. Actualiza la pantalla.';
+  end if;
+  if v_pre.cancelado_en is not null then
+    raise exception 'prestamo_cancelado' using hint = 'Este préstamo ya estaba cancelado.';
+  end if;
+  if char_length(v_motivo) not between 5 and 200 then
+    raise exception 'motivo_invalido' using hint = 'Escribe el motivo de la cancelación (de 5 a 200 caracteres).';
+  end if;
+  -- Se bloquean sus cuotas para que nadie registre un pago mientras se decide
+  perform 1 from public.recibos where prestamo_id = p_id for update;
+  if exists (select 1 from public.recibos where prestamo_id = p_id and estado = 'Pagado')
+     or exists (select 1 from public.pagos p join public.recibos r on r.id = p.recibo_id where r.prestamo_id = p_id)
+     or exists (select 1 from public.transacciones_pago t join public.recibos r on r.id = t.recibo_id where r.prestamo_id = p_id) then
+    raise exception 'prestamo_con_movimientos' using hint = 'Este préstamo ya tiene pagos o transacciones: se conserva su historial y no se puede cancelar.';
+  end if;
+  update public.recibos set cancelado_en = now() where prestamo_id = p_id;
+  update public.prestamos set cancelado_en = now(), cancelado_por = auth.uid(), cancelado_motivo = v_motivo where id = p_id;
+end $$;
+
 -- Permisos de ejecución: nada para anon ni PUBLIC; los usuarios autenticados las llaman y la función valida el rol.
 revoke all on function public.registrar_pago(text, numeric, date, text, text, text) from public, anon;
 revoke all on function public.corregir_pago(uuid, date, text, text, text, text) from public, anon;
@@ -313,3 +361,5 @@ grant execute on function public.registrar_pago(text, numeric, date, text, text,
 grant execute on function public.corregir_pago(uuid, date, text, text, text, text) to authenticated;
 grant execute on function public.crear_prestamo(text, text, integer, numeric, date) to authenticated;
 grant execute on function public.editar_prestamo(text, text, text, numeric, date) to authenticated;
+revoke all on function public.cancelar_prestamo(text, text) from public, anon;
+grant execute on function public.cancelar_prestamo(text, text) to authenticated;

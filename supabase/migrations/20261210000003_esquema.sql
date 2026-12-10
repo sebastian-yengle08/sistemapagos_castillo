@@ -54,6 +54,11 @@ alter table public.recibos   add column if not exists concepto     text;
 alter table public.recibos   add column if not exists proveedor_id uuid references public.proveedores (id) on delete restrict;
 alter table public.recibos   add column if not exists creado_por   uuid references auth.users (id) on delete set null;
 alter table public.prestamos add column if not exists creado_por   uuid references auth.users (id) on delete set null;
+-- Cancelación lógica de préstamos (y de sus cuotas): solo si no hay movimientos financieros; ver cancelar_prestamo()
+alter table public.prestamos add column if not exists cancelado_en     timestamptz;
+alter table public.prestamos add column if not exists cancelado_por    uuid;   -- sin FK: el rastro sobrevive a la baja del usuario
+alter table public.prestamos add column if not exists cancelado_motivo text;
+alter table public.recibos   add column if not exists cancelado_en     timestamptz;
 alter table public.recibos   alter column id set default 'r_' || replace(gen_random_uuid()::text, '-', '');
 alter table public.prestamos alter column id set default 'p_' || replace(gen_random_uuid()::text, '-', '');
 
@@ -101,12 +106,18 @@ create table if not exists public.transacciones_pago (
   idempotency_key     text not null check (char_length(idempotency_key) between 16 and 100),
   pasarela            text,
   referencia_externa  text,
+  -- RESULTADO FINANCIERO (qué pasó con el dinero). Nunca cambia por conciliar: una transacción conciliada
+  -- sigue siendo 'aprobada' o 'rechazada'.
   estado              text not null default 'creada'
-                      check (estado in ('creada','procesando','aprobada','rechazada','incierta','fallida','conciliada')),
+                      check (estado in ('creada','procesando','aprobada','rechazada','incierta','fallida')),
+  -- CONCILIACIÓN (si ya se contrastó con el reporte del proveedor), independiente del resultado
+  conciliacion        text not null default 'pendiente' check (conciliacion in ('pendiente','conciliada','discrepancia')),
+  conciliada_en       timestamptz,
   codigo_resultado    text,
   iniciada_en         timestamptz not null default now(),
   actualizada_en      timestamptz not null default now(),
-  confirmada_en       timestamptz
+  confirmada_en       timestamptz,
+  check (conciliacion = 'pendiente' or estado in ('aprobada','rechazada','fallida'))  -- no se concilia lo abierto o incierto
 );
 create unique index if not exists transacciones_idem_idx on public.transacciones_pago (idempotency_key);
 create unique index if not exists transacciones_externa_idx on public.transacciones_pago (pasarela, referencia_externa) where referencia_externa is not null;
@@ -174,7 +185,7 @@ alter table public.preferencias enable row level security;
 
 -- ── Versión optimista y autoría en tablas nuevas ────────────────────────────
 create or replace function public.fijar_creado_por() returns trigger
-language plpgsql security definer set search_path = public, pg_temp as $$
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
   if tg_op = 'INSERT' then new.creado_por := auth.uid(); else new.creado_por := old.creado_por; end if;
   return new;
