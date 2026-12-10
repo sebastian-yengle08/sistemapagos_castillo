@@ -7,6 +7,7 @@ import ControlTema from './ControlTema'
 import CentroNotificaciones from './CentroNotificaciones'
 import { MARCA_CONTORNO, MARCA_DETALLE } from './marca'
 import { DATOS_CONECTADOS } from '../config/integracion'
+import { useDatos } from '../data/useDatos'
 
 // Avisos no tiene acceso propio: se consulta desde la campana del encabezado.
 const shared = [
@@ -39,6 +40,7 @@ export function Marca() {
 
 export default function Layout() {
   const { perfil, cerrarSesion } = useAuth()
+  const { estado: estadoDatos } = useDatos()
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem('pc.sidebar') === '1' } catch { return false }
   })
@@ -99,11 +101,11 @@ export default function Layout() {
           <div className="topbar-identity"><span className="topbar-brand">Pagos Castillo</span>{!DATOS_CONECTADOS && <span className="demo-label">Módulos en integración</span>}</div>
           <div>
             <ControlTema theme={theme} setTheme={setTheme} />
-            {DATOS_CONECTADOS && <CentroNotificaciones />}
+            {estadoDatos === 'listo' && <CentroNotificaciones />}
             <span className="profile"><span>{perfil === 'gerente' ? 'GR' : 'AS'}</span><strong>{perfil === 'gerente' ? 'Gerente' : 'Asistente'}</strong></span>
           </div>
         </header>
-        <main className="main-content" key={location.pathname}><Outlet /></main>
+        <main className="main-content" key={location.state?.fondo?.pathname || location.pathname}><Outlet /></main>
       </div>
       <nav className="mobile-nav" aria-label="Navegación móvil">
         {accesosMoviles[perfil].map((ruta) => menus[perfil].find(([to]) => to === ruta)).map(nav)}

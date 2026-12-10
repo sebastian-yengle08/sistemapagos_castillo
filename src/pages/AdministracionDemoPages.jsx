@@ -15,7 +15,7 @@ import { campo, Encabezado } from './Sprint2Common'
 import { Link, useLocation } from 'react-router-dom'
 import { sumarMontos } from '../data/dashboard'
 
-/** Obligaciones impagas asociadas a un proveedor (mismo criterio de siempre: por id o, en registros antiguos, por nombre). */
+/** Obligaciones impagas asociadas mediante la referencia al proveedor. */
 function asociadasA(proveedor, recibos) {
   return recibos
     .filter(item => item.estado !== 'Pagado' && item.proveedorId === proveedor.id)

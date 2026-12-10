@@ -8,7 +8,7 @@ export function datosPeriodo(recibos, mes) {
     obligaciones, pagos, pendientes,
     totalObligaciones: sumarMontos(obligaciones),
     saldoActual: sumarMontos(pendientes),
-    totalPagado: pagos.reduce((total, r) => total + Number(r.pago?.monto ?? r.monto), 0),
+    totalPagado: pagos.reduce((total, r) => total + Math.round(Number(r.pago?.monto ?? r.monto) * 100), 0) / 100,
   }
 }
 
