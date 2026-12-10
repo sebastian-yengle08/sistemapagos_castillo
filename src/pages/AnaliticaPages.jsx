@@ -1,14 +1,15 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Download, FileText } from 'lucide-react'
+import { ArrowRight, Download, FileText, Mail, RotateCcw } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
+import { operaciones } from '../data/datosReales'
 import { resumenDashboard, sumarMontos } from '../data/dashboard'
 import { datosPeriodo, escalaGrafico } from '../utils/analitica'
 import { generarReportePdf } from '../utils/reportePdf'
 import { estadoVisible } from '../utils/estado'
-import { formatoFecha, hoyISO } from '../utils/fechas'
+import { fechaLimaDeInstante, formatoFecha, horaLima, hoyISO } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
-import { Boton, EncabezadoPagina, Indicador, Insignia, claseBoton } from '../components/ui'
+import { Boton, EncabezadoPagina, Indicador, Insignia, Ventana, claseBoton } from '../components/ui'
 import { iconoDeTipo } from '../components/ReciboFila'
 import SelectorMes from '../components/SelectorMes'
 import VisorComprobante from '../components/VisorComprobante'
@@ -63,7 +64,7 @@ function TablaReporte({ titulo, descripcion, filas, pago, hoy, verComprobante })
 }
 
 export function ReportesPage() {
-  const { recibos } = useDatos()
+  const { recibos, preferencias } = useDatos()
   const hoy = hoyISO(), actual = hoy.slice(0, 7)
   const [mes, setMes] = useState(actual)
   const [comprobante, setComprobante] = useState(null)
@@ -83,6 +84,59 @@ export function ReportesPage() {
     <div className="report-kpis my-5"><Indicador etiqueta="Pagos efectuados" valor={formatoSoles(datos.totalPagado)} nota="Pagos realizados durante el mes seleccionado." destacado /><Indicador etiqueta="Total obligaciones del mes" valor={formatoSoles(datos.totalObligaciones)} nota="Importe original de las obligaciones con vencimiento en el período." tono="neutro" /><Indicador etiqueta="Saldo pendiente actual" valor={formatoSoles(datos.saldoActual)} nota="Importe aún por pagar de las obligaciones del período." tono="neutro" /></div>
     <TablaReporte titulo="Obligaciones con vencimiento en el periodo" descripcion="Los estados y el saldo son actuales; no existe una instantánea del cierre histórico." filas={datos.obligaciones} hoy={hoy} verComprobante={setComprobante} />
     <TablaReporte titulo="Pagos efectuados durante el periodo" descripcion="Incluye pagos por fecha efectiva, aunque su vencimiento pertenezca a otro mes." filas={datos.pagos} pago hoy={hoy} verComprobante={setComprobante} />
+    <EnvioCorreo mes={mes} correo={preferencias?.correo_reportes} />
     <VisorComprobante recibo={comprobante} onCerrar={() => setComprobante(null)} />
   </div>
+}
+
+const ORIGEN = { automatico: 'automático', manual: 'manual' }
+const momento = instante => instante ? `${formatoFecha(fechaLimaDeInstante(instante))} ${horaLima(instante)}` : ''
+function textoEnvio(e) {
+  const origen = ORIGEN[e.origen] ?? ''
+  const cuando = momento(e.enviado_en ?? e.actualizado_en ?? e.creado_en)
+  if (e.estado === 'enviado') return `Último envío ${origen}: aceptado por el servidor de correo el ${cuando}${e.destinatario ? ` para ${e.destinatario}` : ''}.`
+  if (e.estado === 'procesando') return 'Hay un envío en curso.'
+  if (e.estado === 'incierto') return `Último envío ${origen} (${cuando}): no se pudo confirmar si salió. Revisa la bandeja antes de reenviar.`
+  if (e.estado === 'sin_destinatario') return `Último intento ${origen} (${cuando}): no se envió porque no había un correo configurado.`
+  return `Último intento ${origen} (${cuando}): no se pudo enviar. Puedes reintentarlo.`
+}
+
+// Envío del reporte por correo: lo hace el servidor; aquí solo se pide, se confirma y se muestra el estado registrado.
+function EnvioCorreo({ mes, correo }) {
+  const [envios, setEnvios] = useState([])
+  const [solicitud, setSolicitud] = useState(null)
+  const [enviando, setEnviando] = useState(false)
+  const [resultado, setResultado] = useState(null)
+  const cargar = useCallback(async () => {
+    try { setEnvios(await operaciones.enviosReporte(mes)) } catch { setEnvios([]) }
+  }, [mes])
+  useEffect(() => { setResultado(null); cargar() }, [cargar])
+  const ultimo = envios[0]
+  const reintento = ultimo && ['fallido', 'sin_destinatario'].includes(ultimo.estado)
+  const enviar = async () => {
+    setEnviando(true)
+    try {
+      const r = await operaciones.enviarReporte(mes, solicitud)
+      setResultado(r.ok
+        ? `El servidor de correo aceptó el reporte${r.destinatario ? ` para ${r.destinatario}` : ''}. La aceptación no garantiza la entrega final en la bandeja.`
+        : r.estado === 'incierto' ? 'No se pudo confirmar si el correo salió. Revisa la bandeja y el registro antes de reenviar.'
+        : r.estado === 'sin_destinatario' ? 'No hay un correo válido configurado para reportes.'
+        : (r.error || 'No se pudo enviar el reporte. Inténtalo de nuevo.'))
+    } finally {
+      setEnviando(false); setSolicitud(null); cargar()
+    }
+  }
+  return <section className="panel report-email" aria-labelledby="envio-correo-titulo">
+    <div><h2 id="envio-correo-titulo">Envío por correo</h2><p>El reporte del mes anterior se envía automáticamente el día 1 de cada mes. {correo ? <>Destinatario: <strong>{correo}</strong>.</> : <>No hay un correo configurado: <Link className="text-link" to="/configuracion">configúralo</Link> para recibir los reportes.</>}</p></div>
+    <form onSubmit={e => { e.preventDefault(); setResultado(null); setSolicitud(crypto.randomUUID()) }}>
+      <Boton type="submit" disabled={!correo || enviando || ultimo?.estado === 'procesando'}>{reintento ? <RotateCcw size={17} aria-hidden="true" /> : <Mail size={17} aria-hidden="true" />} {enviando ? 'Enviando…' : reintento ? 'Reintentar envío' : `Enviar reporte de ${tituloMes(mes)}`}</Boton>
+    </form>
+    <p role="status">{resultado ?? (ultimo ? textoEnvio(ultimo) : 'Este mes aún no tiene envíos registrados.')}</p>
+    <Ventana abierta={!!solicitud} onCerrar={() => { if (!enviando) setSolicitud(null) }} titulo="Enviar reporte por correo">
+      <p>Se enviará el reporte de <strong>{tituloMes(mes)}</strong> a <strong>{correo}</strong>.</p>
+      {ultimo?.estado === 'enviado' && <p className="mt-2">Este reporte ya se envió antes; se enviará otra copia.</p>}
+      {ultimo?.estado === 'incierto' && <p className="mt-2">El último envío quedó sin confirmar. Revisa la bandeja antes de enviar otra copia.</p>}
+      <div className="mt-5 flex flex-wrap justify-end gap-2"><Boton type="button" variante="fantasma" onClick={() => setSolicitud(null)} disabled={enviando}>Cancelar</Boton><Boton type="button" variante="primario" onClick={enviar} disabled={enviando}><Mail size={17} aria-hidden="true" /> {enviando ? 'Enviando…' : 'Enviar'}</Boton></div>
+    </Ventana>
+  </section>
 }
