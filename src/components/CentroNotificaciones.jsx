@@ -8,13 +8,13 @@ import { agruparAvisos } from '../utils/avisos'
 import { diasEntre, formatoFecha, hoyISO } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { iconoDeTipo } from './ReciboFila'
-import { Ventana, usePresencia } from './ui'
+import { Ventana, Insignia, usePresencia } from './ui'
 
 // Grupos que requieren atención. Cada obligación pertenece a un solo grupo (agruparAvisos).
 const GRUPOS = [
   { clave: 'vencidos', titulo: 'Vencidas', tono: 'venc' },
   { clave: 'hoy', titulo: 'Vencen hoy', tono: 'pend' },
-  { clave: 'tresDias', titulo: 'Próximos 3 días', tono: 'info' },
+  { clave: 'tresDias', titulo: 'Próximos 3 días', tono: 'pend' },
 ]
 const MAXIMO_POR_GRUPO = 5
 
@@ -48,7 +48,7 @@ export function useAvisosPendientes() {
   }, [recibos, hoy])
 }
 
-function ListaAvisos({ grupos, atencion, hoy, alNavegar, origen, tituloId }) {
+function ListaAvisos({ grupos, atencion, hoy, alNavegar, origen, fondo, tituloId }) {
   return (
     <div className="notif-body">
       <div className="notif-head">
@@ -75,7 +75,7 @@ function ListaAvisos({ grupos, atencion, hoy, alNavegar, origen, tituloId }) {
                     const Icono = iconoDeTipo(r.tipo)
                     return (
                       <li key={r.id}>
-                        <Link to={`/recibos/${r.id}`} state={{ origen }} className="notif-item" onClick={alNavegar}>
+                        <Link to={`/recibos/${r.id}`} state={{ origen, fondo }} className="notif-item" onClick={alNavegar}>
                           <span className="notif-icon" aria-hidden="true"><Icono size={17} /></span>
                           <span className="notif-text">
                             <strong>{r.empresa}</strong>
@@ -83,7 +83,7 @@ function ListaAvisos({ grupos, atencion, hoy, alNavegar, origen, tituloId }) {
                           </span>
                           <span className="notif-amount">
                             <b className="amount">{formatoSoles(r.monto)}</b>
-                            <small>{formatoFecha(r.fechaLimite)}</small>
+                            <Insignia estado={clave === 'vencidos' ? 'Vencido' : 'Vence pronto'} tamano="sm" />
                           </span>
                           <ChevronRight size={16} className="notif-arrow" aria-hidden="true" />
                         </Link>
@@ -110,7 +110,8 @@ export default function CentroNotificaciones() {
   const { grupos, atencion, hoy } = useAvisosPendientes()
   const [abierto, setAbierto] = useState(false)
   const escritorio = useConsulta('(min-width: 901px)')
-  const { pathname } = useLocation()
+  const fondo = useLocation()
+  const { pathname } = fondo
   const ancla = useRef(null)
   const boton = useRef(null)
   const panel = useRef(null)
@@ -141,7 +142,7 @@ export default function CentroNotificaciones() {
   }, [abierto, escritorio])
 
   const etiqueta = atencion === 0 ? 'Notificaciones, sin vencimientos pendientes' : `Notificaciones, ${atencion} ${atencion === 1 ? 'obligación requiere' : 'obligaciones requieren'} atención`
-  const lista = <ListaAvisos grupos={grupos} atencion={atencion} hoy={hoy} alNavegar={() => setAbierto(false)} origen={pathname} tituloId={tituloId} />
+  const lista = <ListaAvisos grupos={grupos} atencion={atencion} hoy={hoy} alNavegar={() => setAbierto(false)} origen={pathname} fondo={fondo} tituloId={tituloId} />
 
   return (
     <div className="notif-anchor" ref={ancla}>

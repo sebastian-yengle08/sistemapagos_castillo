@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { useDatos } from '../data/useDatos'
 import { Boton, EncabezadoPagina, Indicador, Insignia, Segmentado, Vacio, Ventana, claseBoton, tonoDeEstado } from '../components/ui'
 import { iconoDeTipo } from '../components/ReciboFila'
+import SelectorMes from '../components/SelectorMes'
 import { estadoVisible } from '../utils/estado'
 import { armar, diaSemanaLunes, diasDelMes, fechaLarga, formatoFecha, hoyISO, nombreDia, nombreMes, partes, FECHA_MINIMA, fechaMaxima } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
@@ -14,7 +15,7 @@ import './operaciones.css'
 const SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const FILTROS = [
   { valor: 'Todos', etiqueta: 'Todos' },
-  { valor: 'Pendiente', etiqueta: 'Pendientes' },
+  { valor: 'Pendiente', etiqueta: 'Por vencer' },
   { valor: 'Vencido', etiqueta: 'Vencidos' },
 ]
 
@@ -61,18 +62,18 @@ export default function CalendarioPage() {
 
   // Solo CANTIDADES del mes que se está viendo (sin montos)
   const conteo = useMemo(() => {
-    const c = { Pendiente: 0, Pagado: 0, Vencido: 0 }
+    const c = { Pendiente: 0, Pagado: 0, Vencido: 0, 'Vence pronto': 0 }
     const prefijo = `${vista.a}-${String(vista.m).padStart(2, '0')}-`
     for (const r of recibos) if (r.fechaLimite.startsWith(prefijo)) c[estadoVisible(r, hoy)]++
     return c
   }, [recibos, vista, hoy])
-  const totalMes = conteo.Pendiente + conteo.Vencido
+  const totalMes = conteo.Pendiente + conteo.Vencido + conteo['Vence pronto']
 
   // Obligaciones del mes que se está viendo, según el filtro elegido
   const pagosMes = useMemo(() => {
     const prefijo = `${vista.a}-${String(vista.m).padStart(2, '0')}-`
     return recibos
-      .filter((r) => r.fechaLimite.startsWith(prefijo) && (filtro === 'Todos' || estadoVisible(r, hoy) === filtro))
+      .filter((r) => r.fechaLimite.startsWith(prefijo) && (filtro === 'Todos' || estadoVisible(r, hoy) === filtro || (filtro === 'Pendiente' && estadoVisible(r, hoy) === 'Vence pronto')))
       .sort((a, b) => (a.fechaLimite < b.fechaLimite ? -1 : a.fechaLimite > b.fechaLimite ? 1 : 0))
   }, [recibos, vista, hoy, filtro])
 
@@ -104,7 +105,7 @@ export default function CalendarioPage() {
   )
   const listaDia = (
     <div className="mt-3 flex flex-col gap-2">
-      {recibosDia.length === 0 ? <p className="calendar-day-empty">No hay obligaciones este día.</p> : recibosDia.map((r) => <ReciboDia key={r.id} r={r} hoy={hoy} />)}
+      {recibosDia.length === 0 ? <p className="calendar-day-empty">No hay obligaciones este día.</p> : recibosDia.map((r) => <ReciboDia key={r.id} r={r} hoy={hoy} alAbrir={() => { if (!esEscritorio()) setDia(null) }} />)}
     </div>
   )
 
@@ -120,7 +121,7 @@ export default function CalendarioPage() {
           <button type="button" onClick={() => movimiento(-1)} disabled={totalVista <= TOTAL_MIN} aria-label="Mes anterior">
             <ChevronLeft size={20} />
           </button>
-          <h2 aria-live="polite" key={totalVista}>{nombreMes(vista.m)} {vista.a}</h2>
+          <SelectorMes valor={`${vista.a}-${String(vista.m).padStart(2, '0')}`} minimo={FECHA_MINIMA.slice(0, 7)} maximo={fechaMaxima().slice(0, 7)} onCambio={(mes) => irA(Number(mes.slice(0, 4)) * 12 + Number(mes.slice(5, 7)) - 1)} />
           <button type="button" onClick={() => movimiento(1)} disabled={totalVista >= TOTAL_MAX} aria-label="Mes siguiente">
             <ChevronRight size={20} />
           </button>
@@ -135,6 +136,7 @@ export default function CalendarioPage() {
             <Indicador etiqueta="Obligaciones del mes" valor={totalMes} nota="Impagas con vencimiento en el mes" destacado indice={0} />
             <Indicador etiqueta="Pendientes" valor={conteo.Pendiente} tono="neutro" indice={1} />
             <Indicador etiqueta="Vencidas" valor={conteo.Vencido} tono={conteo.Vencido > 0 ? 'venc' : 'neutro'} indice={2} />
+            <Indicador etiqueta="Vence pronto" valor={conteo['Vence pronto']} tono="pend" indice={3} />
           </div>
 
           {/* Cuadrícula del mes */}
@@ -169,10 +171,10 @@ export default function CalendarioPage() {
                     </span>
                     <span className="calendar-tags">
                       {lista.slice(0, 2).map((r) => {
-                        const vencida = estadoVisible(r, hoy) === 'Vencido'
+                        const estado = estadoVisible(r, hoy)
                         return (
-                          <span key={r.id} className={`calendar-tag ${vencida ? 'is-overdue' : ''}`} title={`${r.empresa} · ${formatoSoles(r.monto)}`}>
-                            <span className={`calendar-tag-dot ${tonoDeEstado(estadoVisible(r, hoy)).dot}`} aria-hidden="true" />
+                          <span key={r.id} className="calendar-tag" data-estado={estado} title={`${r.empresa} · ${formatoSoles(r.monto)} · ${estado}`}>
+                            <span className={`calendar-tag-dot ${tonoDeEstado(estado).dot}`} aria-hidden="true" />
                             <span className="calendar-tag-text">{r.empresa}</span>
                           </span>
                         )
@@ -185,7 +187,7 @@ export default function CalendarioPage() {
               })}
             </div>
             <div className="calendar-legend" aria-label="Significado de los colores">
-              {['Pendiente', 'Vencido'].map((e) => (
+              {['Pendiente', 'Vence pronto', 'Vencido'].map((e) => (
                 <span key={e}><span className={`h-2.5 w-2.5 rounded-full ${tonoDeEstado(e).dot}`} aria-hidden="true" /> {e}</span>
               ))}
               <span><span className="calendar-legend-today" aria-hidden="true" /> Hoy</span>
@@ -224,7 +226,7 @@ export default function CalendarioPage() {
               </div>
               <Segmentado
                 etiqueta="Filtrar agenda por estado"
-                opciones={FILTROS.map((f) => ({ ...f, cantidad: f.valor === 'Todos' ? totalMes : conteo[f.valor] }))}
+                opciones={FILTROS.map((f) => ({ ...f, cantidad: f.valor === 'Todos' ? totalMes : f.valor === 'Pendiente' ? conteo.Pendiente + conteo['Vence pronto'] : conteo[f.valor] }))}
                 valor={filtro}
                 onCambio={setFiltro}
               />
@@ -270,10 +272,11 @@ function esEscritorio() {
 
 /** Fila de la agenda: dos líneas para que el beneficiario y el importe no compitan por el ancho. */
 function AgendaItem({ r, hoy }) {
+  const fondo = useLocation()
   const estado = estadoVisible(r, hoy)
   const Icono = iconoDeTipo(r.tipo)
   return (
-    <Link to={`/recibos/${r.id}`} state={{ origen: '/calendario' }} className="agenda-item">
+    <Link to={`/recibos/${r.id}`} state={{ origen: '/calendario', fondo }} className="agenda-item">
       <span className={`agenda-icon ${estado === 'Vencido' ? 'is-overdue' : ''}`} aria-hidden="true"><Icono size={17} /></span>
       <span className="agenda-main">
         <span className="agenda-line">
@@ -290,7 +293,8 @@ function AgendaItem({ r, hoy }) {
 }
 
 /** Obligación dentro del panel del día, con acceso al detalle. */
-function ReciboDia({ r, hoy }) {
+function ReciboDia({ r, hoy, alAbrir }) {
+  const fondo = useLocation()
   const estado = estadoVisible(r, hoy)
   return (
     <div className="calendar-day-item">
@@ -303,7 +307,7 @@ function ReciboDia({ r, hoy }) {
       </div>
       <div className="mt-2 flex items-center justify-between gap-2">
         <Insignia estado={estado} tamano="sm" />
-        <Link to={`/recibos/${r.id}`} state={{ origen: '/calendario' }} className={claseBoton('secundario', { className: 'btn-compact' })}>
+        <Link to={`/recibos/${r.id}`} state={{ origen: '/calendario', fondo }} onClick={alAbrir} className={claseBoton('secundario', { className: 'btn-compact' })}>
           Ver detalle
         </Link>
       </div>

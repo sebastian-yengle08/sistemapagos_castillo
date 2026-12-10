@@ -1,5 +1,5 @@
 // Rutas de la aplicación. Cada pantalla solo se muestra al perfil que corresponde.
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import Layout from './components/Layout'
 import AvisoError from './components/AvisoError'
@@ -25,12 +25,14 @@ function Solo({ perfil: permitido, children }) {
 
 export default function App() {
   const { perfil } = useAuth()
+  const location = useLocation()
+  const fondo = location.state?.fondo
   if (!perfil) return <><PinPage /><AvisoError /></>
 
   return (
     <>
     <AvisoError />
-    <Routes>
+    <Routes location={fondo || location}>
       <Route element={<Layout />}>
         <Route index element={<DashboardPage />} />
         <Route path="deudas" element={<DeudasPage />} />
@@ -55,6 +57,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    {fondo && <Routes><Route path="recibos/:id" element={<ReciboDetallePage />} /></Routes>}
     </>
   )
 }

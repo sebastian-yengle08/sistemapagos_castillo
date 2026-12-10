@@ -14,7 +14,7 @@ import './operaciones.css'
 const GRUPOS = [
   { k: 'vencidos', t: 'Vencidas', tono: 'venc' },
   { k: 'hoy', t: 'Vencen hoy', tono: 'pend' },
-  { k: 'tresDias', t: 'Próximos 3 días', tono: 'info' },
+  { k: 'tresDias', t: 'Próximos 3 días', tono: 'pend' },
   { k: 'mes', t: 'Pendientes del mes', tono: 'neutro' },
 ]
 
@@ -57,9 +57,10 @@ export default function AvisosPage() {
   const g = agruparAvisos(recibos, hoy)
   const f = FILTROS[filtro]
 
-  const meses = useMemo(() => (f ? agruparPorMes(recibos.filter((r) => estadoVisible(r, hoy) === f.estado)) : []), [recibos, hoy, f])
+  const coincide = (r, estado) => estadoVisible(r, hoy) === estado || (estado === 'Pendiente' && estadoVisible(r, hoy) === 'Vence pronto')
+  const meses = useMemo(() => (f ? agruparPorMes(recibos.filter((r) => coincide(r, f.estado))) : []), [recibos, hoy, f])
   const cantidad = meses.reduce((n, m) => n + m.recibos.length, 0)
-  const conteoEstado = (estado) => recibos.filter((r) => estadoVisible(r, hoy) === estado).length
+  const conteoEstado = (estado) => recibos.filter((r) => coincide(r, estado)).length
 
   return (
     <div className="operations-page alerts-page">

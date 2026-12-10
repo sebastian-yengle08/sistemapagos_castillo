@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
 import { iniciarPagoSimulado, resolverPagoSimulado } from '../data/store'
 import { deudasVisibles } from '../data/demoRules'
 import { hoyISO, formatoFecha } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
+import { estadoVisible } from '../utils/estado'
 import { CheckCircle2, ChevronRight, Plus, Search, SearchX } from 'lucide-react'
 import { Boton, Tarjeta, claseInput, claseBoton, EncabezadoPagina, Indicador, Insignia, Interruptor, Selector, Vacio } from '../components/ui'
 import { iconoDeTipo } from '../components/ReciboFila'
@@ -14,6 +15,7 @@ import { sum, campo, Encabezado, estadoDeuda } from './Sprint2Common'
 export function DeudasPage() {
   const { recibos } = useDatos()
   const { perfil } = useAuth()
+  const ubicacion = useLocation()
   const [futuras, setFuturas] = useState(false)
   const [busqueda, setBusqueda] = useState('')
   const [tipo, setTipo] = useState('')
@@ -28,11 +30,11 @@ export function DeudasPage() {
       `${r.empresa} ${r.codigo}`.toLowerCase().includes(busqueda.toLowerCase()),
   )
   const vencido = sum(actual.filter((r) => r.fechaLimite < hoy))
-  const venceHoy = sum(actual.filter((r) => r.fechaLimite === hoy))
+  const venceHoy = sum(pendientes.filter((r) => estadoVisible(r, hoy) === 'Vence pronto'))
   const indicadores = [
     { etiqueta: 'Pendiente por pagar', valor: sum(actual), nota: `${actual.length} ${actual.length === 1 ? 'obligación' : 'obligaciones'} del mes y anteriores`, destacado: true },
     { etiqueta: 'Vencido', valor: vencido, tono: vencido > 0 ? 'venc' : 'neutro' },
-    { etiqueta: 'Vence hoy', valor: venceHoy, tono: venceHoy > 0 ? 'pend' : 'neutro' },
+    { etiqueta: 'Vence pronto', valor: venceHoy, tono: venceHoy > 0 ? 'pend' : 'neutro' },
     { etiqueta: 'Pendiente del mes', valor: sum(pendientes.filter((r) => r.fechaLimite.slice(0, 7) === hoy.slice(0, 7))), tono: 'neutro' },
   ]
   const hayFiltros = Boolean(busqueda || tipo || estado || futuras)
@@ -75,7 +77,7 @@ export function DeudasPage() {
           <span className="sr-only">Filtrar estado</span>
           <Selector value={estado} onChange={(e) => setEstado(e.target.value)}>
             <option value="">Estado: todos</option>
-            {['Pendiente', 'Vence hoy', 'Vencida', 'Pago en procesamiento'].map((valor) => (
+            {['Pendiente', 'Vence pronto', 'Vencida', 'Pago en procesamiento'].map((valor) => (
               <option key={valor}>{valor}</option>
             ))}
           </Selector>
@@ -103,7 +105,7 @@ export function DeudasPage() {
               const IconoTipo = iconoDeTipo(r.tipo)
               const estadoFila = estadoDeuda(r, hoy)
               return (
-                <Link key={r.id} to={`/recibos/${r.id}`} state={{ origen: '/deudas' }} className="obligation-row" aria-label={`${r.empresa}, ${r.tipo}, vence ${formatoFecha(r.fechaLimite)}, ${formatoSoles(r.monto)}, ${estadoFila}`}>
+                <Link key={r.id} to={`/recibos/${r.id}`} state={{ origen: '/deudas', fondo: ubicacion }} className="obligation-row" aria-label={`${r.empresa}, ${r.tipo}, vence ${formatoFecha(r.fechaLimite)}, ${formatoSoles(r.monto)}, ${estadoFila}`}>
                   <span className="obligation-name">
                     <span className={`obligation-icon ${estadoFila === 'Vencida' ? 'is-overdue' : ''}`} aria-hidden="true"><IconoTipo size={18} /></span>
                     <span><strong>{r.empresa}</strong><small>{r.codigo}</small></span>

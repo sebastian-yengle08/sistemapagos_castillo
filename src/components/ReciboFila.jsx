@@ -11,14 +11,15 @@ export const iconoDeTipo = (tipo) => ICONOS[tipo] ?? FileText
 /** Tarjeta de un recibo: empresa, código, fecha límite, monto y estado. Al tocarla abre el detalle. */
 /** acento: color de la franja izquierda (clase de borde), usada en Avisos. */
 export default function ReciboFila({ recibo, hoy, compacta, acento }) {
-  const { pathname } = useLocation()
+  const fondo = useLocation()
+  const { pathname } = fondo
   const estado = estadoVisible(recibo, hoy)
   const Icono = iconoDeTipo(recibo.tipo)
   const colorIcono = estado === 'Vencido' ? 'bg-venc-bg text-venc-tx' : estado === 'Pagado' ? 'bg-pag-bg text-pag-tx' : 'bg-brand-soft text-brand-soft-tx'
   return (
     <Link
       to={`/recibos/${recibo.id}`}
-      state={{ origen: pathname }}
+      state={{ origen: pathname, fondo }}
       className={`flex items-center gap-3 rounded-2xl border bg-sup p-3 transition-colors hover:border-borde-fuerte hover:bg-sup3/50 sm:p-4 ${estado === 'Vencido' ? 'border-venc-bd' : 'border-borde'} ${acento ? `border-l-4 ${acento}` : ''}`}
     >
       <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${colorIcono}`}>

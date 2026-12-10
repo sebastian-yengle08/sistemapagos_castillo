@@ -1,233 +1,66 @@
-// Detalle de un recibo.
-// Asistente: Pendiente/Vencido → registrar pago, editar, eliminar. Pagado → corregir el pago.
-// Cuotas de préstamo: no se editan ni eliminan. Gerente: solo consulta.
-import { useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, Pencil, Trash2, Wallet, FileX, Banknote, ZoomIn } from 'lucide-react'
+﻿import { useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Banknote, CalendarClock, FileText, Pencil, Trash2, Wallet } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
 import { cuotaPendienteAnterior, eliminarRecibo } from '../data/store'
-import { urlFotoValida } from '../data/persistencia'
-import { Boton, Insignia, Tarjeta, Ventana, Vacio } from '../components/ui'
+import { Boton, Insignia, Ventana, claseBoton } from '../components/ui'
 import RegistrarPagoModal from '../components/RegistrarPagoModal'
+import VisorComprobante from '../components/VisorComprobante'
 import { iconoDeTipo } from '../components/ReciboFila'
 import { estadoVisible } from '../utils/estado'
-import { diasEntre, formatoFecha, hoyISO } from '../utils/fechas'
+import { diasEntre, fechaLimaDeInstante, formatoFecha, hoyISO } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
-import { interesCuota } from '../utils/prestamos'
-
-function Dato({ etiqueta, children }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-borde py-3 last:border-0">
-      <dt className="text-suave">{etiqueta}</dt>
-      <dd className="text-right font-semibold">{children}</dd>
-    </div>
-  )
-}
 
 export default function ReciboDetallePage() {
   const { id } = useParams()
-  const { recibos } = useDatos()
+  const { recibos, proveedores = [] } = useDatos()
   const { perfil } = useAuth()
   const navegar = useNavigate()
   const { state } = useLocation()
   const [pagando, setPagando] = useState(false)
-  const [corrigiendo, setCorrigiendo] = useState(false)
   const [eliminando, setEliminando] = useState(false)
-  const [verFoto, setVerFoto] = useState(false) // foto del voucher en grande
-
-  // Pantalla de la que se vino (calendario, avisos, préstamo, historial); por defecto el listado de deudas
+  const [verComprobante, setVerComprobante] = useState(false)
+  const [expandido, setExpandido] = useState(false)
   const origen = state?.origen ?? '/deudas'
-  const volver = () => navegar(origen, { replace: true })
-  // Recarga este mismo detalle reemplazando la entrada actual (no agrega historial del navegador)
-  const recargarDetalle = (aviso) => navegar(`/recibos/${id}`, { replace: true, state: { origen, aviso } })
-
-  const r = recibos.find((x) => x.id === id)
-  if (!r) {
-    return (
-      <div className="mx-auto max-w-lg">
-        <Vacio icono={FileX} titulo="No encontramos este recibo" texto="Es posible que ya haya sido eliminado.">
-          <Link to="/deudas" replace className="mt-3 inline-flex min-h-12 items-center rounded-full bg-brand px-5 font-semibold text-white">
-            Ir a obligaciones
-          </Link>
-        </Vacio>
-      </div>
-    )
-  }
-
+  const volver = () => state?.fondo ? navegar(-1) : navegar(origen, { replace: true })
+  const r = recibos.find(x => x.id === id)
   const hoy = hoyISO()
-  const estado = estadoVisible(r, hoy)
-  const Icono = iconoDeTipo(r.tipo)
-  const esAsistente = perfil === 'asistente'
-  const esCuota = !!r.prestamoId
-  const pagado = r.estado === 'Pagado'
-  if (pagado && !pagando) return <Navigate to="/deudas" replace />
-  const procesando = r.transaccion?.estado === 'Procesando'
-  const cuotaPrevia = !pagado ? cuotaPendienteAnterior(r) : null // las cuotas se pagan en orden
-  const interes = esCuota ? interesCuota(r) : 0
-  const dias = diasEntre(hoy, r.fechaLimite)
-  const nota = estado === 'Vencido' ? `Venció hace ${-dias} ${-dias === 1 ? 'día' : 'días'}` : estado === 'Pendiente' ? (dias === 0 ? 'Vence hoy' : `Vence en ${dias} ${dias === 1 ? 'día' : 'días'}`) : null
-
-  return (
-    <div className="mx-auto max-w-2xl">
-      <div hidden={pagado}>
-      <button type="button" onClick={volver} className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
-        <ArrowLeft size={20} aria-hidden="true" /> Volver
-      </button>
-
-      {state?.aviso && (
-        <p role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-pag-bd bg-pag-bg px-4 py-3 font-semibold text-pag-tx">
-          <CheckCircle2 size={20} aria-hidden="true" /> {state.aviso}
-        </p>
-      )}
-
-      <Tarjeta className="p-5 sm:p-6">
-        <div className="flex items-start gap-4">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand">
-            <Icono size={28} aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-bold">{r.empresa}</h1>
-            <p className="text-suave">
-              {r.tipo} · {r.codigo}
-            </p>
-          </div>
-          <Insignia estado={estado} />
-        </div>
-
-        <p className="mt-5 text-4xl font-bold tracking-tight">{formatoSoles(r.monto)}</p>
-        {nota && <p className={`mt-1 font-semibold ${estado === 'Vencido' ? 'text-venc-tx' : 'text-pend-tx'}`}>{nota}</p>}
-
-        <dl className="mt-4">
-          <Dato etiqueta="Fecha límite">{formatoFecha(r.fechaLimite)}</Dato>
-          {r.titular && <Dato etiqueta="Titular">{r.titular}</Dato>}
-          <Dato etiqueta="Tipo">{r.tipo}</Dato>
-          {esCuota && <Dato etiqueta="Cuota de préstamo">{r.cuota}</Dato>}
-        </dl>
-      </Tarjeta>
-
-      {/* Pago realizado (con la fecha real de pago) */}
-      {r.pago && (
-        <Tarjeta className="mt-4 border-pag-bd bg-pag-bg/40 p-5">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-pag-tx">
-            <CheckCircle2 size={22} aria-hidden="true" /> Pago realizado
-          </h2>
-          <dl className="mt-2">
-            {esCuota && <Dato etiqueta="Monto de la cuota">{formatoSoles(r.monto)}</Dato>}
-            {esCuota && interes > 0 && <Dato etiqueta="Mora o interés">{formatoSoles(interes)}</Dato>}
-            <Dato etiqueta="Monto pagado">{formatoSoles(r.pago.monto)}</Dato>
-            <Dato etiqueta="Medio de pago">{r.pago.medio}</Dato>
-            <Dato etiqueta="Fecha de pago">{formatoFecha(r.pago.fecha)}</Dato>
-          </dl>
-          {/* Foto del voucher: se ve igual para asistente y gerente */}
-          <div className="mt-3">
-            <p className="mb-1.5 text-sm font-semibold text-suave">Foto del voucher</p>
-            {r.pago.foto && urlFotoValida(r.pago.foto) ? (
-              <button type="button" onClick={() => setVerFoto(true)} className="group relative block overflow-hidden rounded-2xl border border-borde" aria-label="Ver la foto del voucher en grande">
-                <img src={r.pago.foto} alt="Voucher del pago" loading="lazy" className="h-40 w-full max-w-xs object-cover transition group-hover:opacity-90" />
-                <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-slate-900/60 py-1 text-sm font-semibold text-white">
-                  <ZoomIn size={16} aria-hidden="true" /> Ver en grande
-                </span>
-              </button>
-            ) : (
-              <p className="rounded-xl bg-slate-900/[.04] p-3 text-sm text-suave">{r.pago.foto ? 'La dirección de la foto no es válida.' : 'Este pago se registró sin foto del voucher.'}</p>
-            )}
-          </div>
-        </Tarjeta>
-      )}
-
-      {/* Acciones del asistente según el estado */}
-      {esAsistente && (
-        <div className="mt-5 flex flex-col gap-3">
-          {r.tipo === 'Proveedor' && <Link to={`/recibos/${r.id}/pagar`} className="inline-flex min-h-12 items-center justify-center rounded-full border border-brand px-5 font-semibold text-brand">{procesando ? 'Ver pago en procesamiento' : 'Pagar desde el sistema · simulado'}</Link>}
-          {procesando && <p role="status" className="rounded-xl bg-pend-bg p-3">Pago simulado en procesamiento. Resuelve la operación antes de continuar.</p>}
-          {!pagado && cuotaPrevia && (
-            <p className="flex items-center gap-2 rounded-xl border border-pend-bd bg-pend-bg p-3 text-sm font-semibold text-pend-tx">
-              <Banknote size={18} aria-hidden="true" /> Primero hay que pagar la cuota {cuotaPrevia} de este préstamo.
-            </p>
-          )}
-          {!pagado && !cuotaPrevia && !procesando && (
-            <Boton variante="primario" grande onClick={() => setPagando(true)}>
-              <Wallet size={22} aria-hidden="true" /> Registrar pago
-            </Boton>
-          )}
-
-          {pagado && (
-            <Boton onClick={() => setCorrigiendo(true)}>
-              <Pencil size={18} aria-hidden="true" /> Corregir pago
-            </Boton>
-          )}
-
-          {!pagado && !esCuota && !procesando && (
-            <div className="grid grid-cols-2 gap-3">
-              <Boton onClick={() => navegar(`/recibos/${r.id}/editar`, { state: { origen } })}>
-                <Pencil size={18} aria-hidden="true" /> Editar
-              </Boton>
-              <Boton onClick={() => setEliminando(true)} className="!text-venc-tx">
-                <Trash2 size={18} aria-hidden="true" /> Eliminar
-              </Boton>
-            </div>
-          )}
-
-          {esCuota && (
-            <p className="flex items-center gap-2 rounded-xl bg-slate-900/[.05] p-3 text-sm text-suave">
-              <Banknote size={18} aria-hidden="true" /> Esta cuota viene de un préstamo: solo se puede pagar o corregir su pago.
-            </p>
-          )}
-          {pagado && !esCuota && <p className="text-sm text-suave">Un recibo pagado no se puede eliminar.</p>}
-        </div>
-      )}
-
-      </div>
-      {pagando && (
-        <RegistrarPagoModal
-          recibo={r}
-          onCerrar={() => {
-            setPagando(false)
-            recargarDetalle()
-          }}
-        />
-      )}
-      {corrigiendo && (
-        <RegistrarPagoModal
-          recibo={r}
-          modo="corregir"
-          onCerrar={() => {
-            setCorrigiendo(false)
-            recargarDetalle()
-          }}
-        />
-      )}
-
-      {r.pago?.foto && urlFotoValida(r.pago.foto) && (
-        <Ventana abierta={verFoto} onCerrar={() => setVerFoto(false)} titulo="Foto del voucher" ancho="max-w-2xl">
-          <h2 className="mb-3 pr-10 text-xl font-bold">Voucher de {r.empresa}</h2>
-          <img src={r.pago.foto} alt="Voucher del pago" className="max-h-[70vh] w-full rounded-2xl object-contain" />
-          <a href={r.pago.foto} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand underline">
-            Abrir imagen en otra pestaña
-          </a>
-        </Ventana>
-      )}
-
-      <Ventana abierta={eliminando} onCerrar={() => setEliminando(false)} titulo="Eliminar recibo">
-        <h2 className="text-xl font-bold">¿Está seguro de eliminar este recibo?</h2>
-        <p className="mt-2 text-suave">
-          Se eliminará el recibo de <b className="text-tinta">{r.empresa}</b> por {formatoSoles(r.monto)}. Esta acción no se puede deshacer.
-        </p>
-        <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Boton onClick={() => setEliminando(false)}>Cancelar</Boton>
-          <Boton
-            variante="peligro"
-            onClick={() => {
-              eliminarRecibo(r.id)
-              navegar('/deudas', { replace: true })
-            }}
-          >
-            Sí, eliminar
-          </Boton>
-        </div>
-      </Ventana>
-
-    </div>
-  )
+  const estado = r ? estadoVisible(r, hoy) : null
+  const dias = r ? diasEntre(hoy, r.fechaLimite) : 0
+  const Icono = iconoDeTipo(r?.tipo)
+  const pagado = r?.estado === 'Pagado'
+  const procesando = r?.transaccion?.estado === 'Procesando'
+  const cuotaPrevia = r && !pagado ? cuotaPendienteAnterior(r) : null
+  const proveedor = r?.proveedorId ? proveedores.find(p => p.id === r.proveedorId) : null
+  const nota = dias < 0 ? `${-dias} ${dias === -1 ? 'día de atraso' : 'días de atraso'}` : dias === 0 ? 'Vence hoy' : `Faltan ${dias} ${dias === 1 ? 'día' : 'días'}`
+  const enDialogo = pagando || eliminando || verComprobante
+  const info = r ? [
+    r.titular && ['Titular', r.titular],
+    r.concepto && ['Concepto', r.concepto],
+    r.tipo === 'Proveedor' && proveedor?.documento && ['RUC o documento', proveedor.documento],
+    r.prestamoId && ['Número de cuota', r.cuota],
+  ].filter(Boolean) : []
+  return <>
+    <Ventana abierta={!enDialogo} onCerrar={volver} titulo="Detalle de obligación" lateral ancho="max-w-xl" className={`obligation-detail ${expandido ? 'is-expanded' : ''}`}>
+      {!r ? <div className="detail-missing"><h2>Obligación no encontrada</h2><p>Es posible que ya no esté disponible.</p><Boton onClick={volver}>Volver</Boton></div> : <>
+        <button type="button" className="detail-expand" aria-expanded={expandido} onClick={() => setExpandido(!expandido)}>{expandido ? 'Reducir panel' : 'Expandir panel'}</button>
+        <header className="detail-heading"><span className="detail-icon"><Icono size={24} aria-hidden="true" /></span><div><p>{r.tipo} · {r.codigo}</p><h1>{r.empresa}</h1><Insignia estado={estado} tamano="sm" /></div></header>
+        <section className="detail-finance" aria-label="Resumen financiero"><p>Importe pendiente</p><strong>{formatoSoles(pagado ? 0 : r.monto)}</strong><div><span><CalendarClock size={16} aria-hidden="true" /> Vence {formatoFecha(r.fechaLimite)}</span>{!pagado && <span className={estado === 'Vencido' ? 'text-venc-tx' : estado === 'Vence pronto' ? 'text-pend-tx' : ''}>{nota}</span>}</div></section>
+        <section className="detail-section"><h2>Información de la obligación</h2>{info.length ? <dl>{info.map(([k,v]) => <div className="detail-data" key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl> : <p className="detail-empty">No hay información adicional registrada.</p>}{r.prestamoId && <Link className="text-link" to={`/prestamos/${r.prestamoId}`}>Ver cronograma del préstamo →</Link>}</section>
+        <section className="detail-section"><h2>Documentos asociados</h2><p className="detail-empty">No hay documentos de origen registrados.</p></section>
+        <section className="detail-section"><h2>Actividad</h2><ol className="detail-timeline">{r.creadoEn && <li><strong>Obligación registrada</strong><span>{formatoFecha(fechaLimaDeInstante(r.creadoEn))}</span></li>}{r.pago?.fecha && <li><strong>Pago registrado</strong><span>{formatoFecha(r.pago.fecha)} · {formatoSoles(r.pago.monto ?? r.monto)}</span></li>}<li><strong>Vencimiento programado</strong><span>{formatoFecha(r.fechaLimite)}</span></li></ol>{r.pago && <Boton className="btn-compact" onClick={() => setVerComprobante(true)}><FileText size={16} aria-hidden="true" /> Ver comprobante de pago</Boton>}</section>
+        {perfil === 'asistente' && <section className="detail-actions" aria-label="Acciones de la obligación">
+          {r.tipo === 'Proveedor' && !pagado && <Link to={`/recibos/${r.id}/pagar`} state={{ origen }} className={claseBoton('secundario')}>{procesando ? 'Ver pago en procesamiento' : 'Pagar obligación · simulado'}</Link>}
+          {procesando && <p role="status" className="detail-empty">Pago simulado en procesamiento. Resuelve la operación antes de continuar.</p>}
+          {cuotaPrevia && <p className="detail-warning"><Banknote size={18} aria-hidden="true" /> Primero hay que pagar la cuota {cuotaPrevia} de este préstamo.</p>}
+          {!pagado && !cuotaPrevia && !procesando && <Boton variante="primario" onClick={() => setPagando(true)}><Wallet size={18} aria-hidden="true" /> Registrar pago manual</Boton>}
+          {!pagado && !r.prestamoId && !procesando && <div className="detail-action-row"><Boton onClick={() => navegar(`/recibos/${r.id}/editar`, { state: { origen } })}><Pencil size={16} aria-hidden="true" /> Editar</Boton><Boton variante="destructive" onClick={() => setEliminando(true)}><Trash2 size={16} aria-hidden="true" /> Eliminar</Boton></div>}
+        </section>}
+      </>}
+    </Ventana>
+    {pagando && r && <RegistrarPagoModal recibo={r} onCerrar={() => { setPagando(false); if (r.estado === 'Pagado') volver() }} />}
+    <VisorComprobante recibo={verComprobante ? r : null} onCerrar={() => setVerComprobante(false)} />
+    <Ventana abierta={eliminando} onCerrar={() => setEliminando(false)} titulo="Eliminar recibo"><h2 className="text-xl font-bold">¿Está seguro de eliminar este recibo?</h2><p className="mt-2 text-suave">Se eliminará el recibo de <b>{r?.empresa}</b>. Esta acción no se puede deshacer.</p><div className="mt-5 flex gap-3"><Boton onClick={() => setEliminando(false)}>Cancelar</Boton><Boton variante="peligro" onClick={() => { eliminarRecibo(r.id); navegar('/deudas', { replace: true }) }}>Sí, eliminar</Boton></div></Ventana>
+  </>
 }

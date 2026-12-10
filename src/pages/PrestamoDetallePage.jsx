@@ -24,7 +24,8 @@ const FILTROS = [
 export default function PrestamoDetallePage() {
   const { id } = useParams()
   const { prestamos, recibos } = useDatos()
-  const { state } = useLocation()
+  const fondo = useLocation()
+  const { state } = fondo
   const { perfil } = useAuth()
   const [filtro, setFiltro] = useState('Todas')
   const p = prestamos.find((x) => x.id === id)
@@ -41,7 +42,7 @@ export default function PrestamoDetallePage() {
   const ind = indicadoresPrestamo(s, estadoDe)
   const estado = estadoPrestamo(ind)
   const cuotas = s.cuotas.filter((c) => (filtro === 'Todas' ? true : filtro === 'Pagadas' ? c.estado === 'Pagado' : c.estado !== 'Pagado'))
-  const origen = { origen: `/prestamos/${p.id}` }
+  const origen = { origen: `/prestamos/${p.id}`, fondo }
 
   return (
     <div className="operations-page loan-detail">

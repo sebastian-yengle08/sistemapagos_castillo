@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { ArrowRight, Plus } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
@@ -7,7 +7,7 @@ import { resumenDashboard, sumarMontos } from '../data/dashboard'
 import { hoyISO, fechaLarga, formatoFecha, sumarDias } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { estadoDeuda, tituloMes } from './Sprint2Common'
-import { EncabezadoPagina, claseBoton } from '../components/ui'
+import { EncabezadoPagina, Insignia, claseBoton } from '../components/ui'
 
 const mesesCortos = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 
@@ -33,12 +33,13 @@ function Contador({ valor }) {
 }
 
 function Deuda({ recibo, hoy }) {
+  const fondo = useLocation()
   const estado = estadoDeuda(recibo, hoy)
   return (
-    <Link className="debt-row" to={`/recibos/${recibo.id}`} state={{ origen: '/' }}>
+    <Link className="debt-row" to={`/recibos/${recibo.id}`} state={{ origen: '/', fondo }}>
       <span className="debt-icon">{recibo.empresa?.charAt(0)}</span>
       <span className="debt-name"><strong>{recibo.empresa}</strong><small>{recibo.tipo} · {formatoFecha(recibo.fechaLimite)}</small></span>
-      <span className="debt-amount"><strong>{formatoSoles(recibo.monto)}</strong><small className={estado === 'Vencida' ? 'status-overdue' : estado === 'Vence hoy' ? 'status-today' : ''}>{estado}</small></span>
+      <span className="debt-amount"><strong>{formatoSoles(recibo.monto)}</strong><Insignia estado={estado} tamano="sm" /></span>
       <ArrowRight size={17} aria-hidden="true" />
     </Link>
   )

@@ -1,4 +1,6 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import { estadoVisible } from '../utils/estado'
+import { Insignia } from '../components/ui'
 import { hoyISO, formatoFecha } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 
@@ -13,9 +15,8 @@ export const campo = 'block mb-1 font-semibold'
 
 export function estadoDeuda(r, hoy = hoyISO()) {
   if (r.transaccion?.estado === 'Procesando') return 'Pago en procesamiento'
-  if (r.fechaLimite < hoy) return 'Vencida'
-  if (r.fechaLimite === hoy) return 'Vence hoy'
-  return 'Pendiente'
+  const estado = estadoVisible(r, hoy)
+  return estado === 'Vencido' ? 'Vencida' : estado
 }
 
 export function Encabezado({ titulo, texto, children }) {
@@ -30,17 +31,13 @@ export function Encabezado({ titulo, texto, children }) {
   )
 }
 export function Fila({ r }) {
+  const fondo = useLocation()
   const estado = estadoDeuda(r)
-  const colores = {
-    Vencida: 'text-venc-tx',
-    'Vence hoy': 'text-pend-tx',
-    Pendiente: 'text-brand',
-    'Pago en procesamiento': 'text-purple-700',
-  }
   return (
     <Link
       to={`/recibos/${r.id}`}
-      className="flex flex-wrap items-center justify-between gap-3 border-b border-borde px-4 py-4 last:border-0 hover:bg-slate-50"
+      state={{ origen: fondo.pathname, fondo }}
+      className="panorama-obligation border-b border-borde px-4 py-4 last:border-0"
     >
       <div>
         <strong>{r.empresa}</strong>
@@ -49,9 +46,9 @@ export function Fila({ r }) {
           {r.titular && ` · ${r.titular}`} · Vence {formatoFecha(r.fechaLimite)}
         </p>
       </div>
-      <div className="text-right">
+      <div className="panorama-obligation-values">
         <strong>{formatoSoles(r.monto)}</strong>
-        <p className={`text-sm font-semibold ${colores[estado]}`}>{estado}</p>
+        <Insignia estado={estado} tamano="sm" />
       </div>
     </Link>
   )
