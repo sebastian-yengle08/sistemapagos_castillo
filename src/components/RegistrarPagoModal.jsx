@@ -4,10 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, CheckCircle2, ImagePlus, Loader2 } from 'lucide-react'
 import { Boton, Campo, Chip, Ventana, claseInput } from './ui'
 import { MEDIOS } from '../config/constantes'
-import { buscarFotoRepetida, corregirPago, motivoRechazo, rangoDePago, registrarPago, ultimoMedioDeEmpresa } from '../data/store'
-import { borrarVoucher, subirVoucher } from '../data/persistencia'
+import { operaciones, refrescarDatos } from '../data/datosReales'
 import { comprimirImagen, hashBlob } from '../utils/imagen'
-import { MAX_ARCHIVO_MB } from '../config/constantes'
 import { formatoFecha, hoyISO, FECHA_MINIMA, fechaEnRango } from '../utils/fechas'
 import { formatoSoles, leerMonto } from '../utils/dinero'
 import { soloMontoCuota } from '../utils/validacion'
@@ -17,7 +15,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
   const corrigiendo = modo === 'corregir'
   const previo = corrigiendo ? recibo.pago : null
   // El último medio usado con esta empresa viene ya seleccionado (si existe)
-  const [ultimo] = useState(() => (corrigiendo ? null : ultimoMedioDeEmpresa(recibo.empresa)))
+  const ultimo = null
   const esCuota = !!recibo.prestamoId
   // Mora/interés ya guardado: al corregir solo se muestra, no se modifica.
   const interesGuardado = previo ? interesDePago(previo, recibo.monto) : 0
@@ -27,15 +25,18 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
     // Si el pago anterior tuviera una fecha fuera del rango permitido, se muestra hoy
     // para que el calendario no quede atascado en un año anterior.
     const anterior = previo?.fecha
-    return fechaEnRango(anterior, FECHA_MINIMA, hoyISO()) ? anterior : hoyISO()
+    return anterior && anterior <= hoyISO() ? anterior : hoyISO()
   })
   const [medio, setMedio] = useState(previo?.medio ?? ultimo)
   
   const [errores, setErrores] = useState({})
   const [listo, setListo] = useState(false)
   const [guardando, setGuardando] = useState(false)
+  const [incierto, setIncierto] = useState(false)
   const hoy = hoyISO() // fecha de hoy en Lima: la fecha de pago no puede ser futura
-  const rango = rangoDePago(recibo) // no antes del registro del recibo / pago de la cuota anterior, ni después de hoy
+  const limite = new Date(`${recibo.fechaLimite}T12:00:00Z`)
+  limite.setUTCFullYear(limite.getUTCFullYear() - 1)
+  const rango = { min: limite.toISOString().slice(0, 10), max: hoy }
   const fechaMinima = rango.min
 
   // Monto pagado = monto de la cuota/recibo + mora/interés. Siempre es calculado.
@@ -48,23 +49,24 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
     : Math.round((montoBase + (interesValido ? interesNum : 0)) * 100) / 100
 
   // Foto del voucher: la ya guardada (al corregir) o una nueva elegida ahora (se sube al confirmar)
-  const [fotoGuardada] = useState(previo?.foto ? { url: previo.foto, path: previo.fotoPath ?? null } : null)
+  const [fotoGuardada] = useState(previo?.fotoPath ? { path: previo.fotoPath } : null)
   const [fotoNueva, setFotoNueva] = useState(null) // { blob, hash, vista }
   const [fotoRechazada, setFotoRechazada] = useState(false) // se intentó subir una foto repetida
   const [procesando, setProcesando] = useState(false)
   const camara = useRef(null)
   const galeria = useRef(null)
+  const enviando = useRef(false)
   useEffect(() => () => fotoNueva && URL.revokeObjectURL(fotoNueva.vista), [fotoNueva])
 
   async function elegirFoto(e) {
     const archivo = e.target.files?.[0]
     e.target.value = '' // permite elegir la misma foto otra vez
     if (!archivo) return
-    if (!archivo.type.startsWith('image/')) return setErrores((x) => ({ ...x, foto: 'El archivo debe ser una imagen (foto).' }))
-    if (archivo.size > MAX_ARCHIVO_MB * 1024 * 1024) return setErrores((x) => ({ ...x, foto: `La foto pesa más de ${MAX_ARCHIVO_MB} MB. Elige otra o tómala de nuevo.` }))
+    if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(archivo.type)) return setErrores((x) => ({ ...x, foto: 'Elige un PDF, JPEG, PNG o WebP.' }))
+    if (archivo.size > 10 * 1024 * 1024 || !archivo.size) return setErrores((x) => ({ ...x, foto: 'El archivo debe pesar hasta 10 MB.' }))
     setProcesando(true)
     try {
-      const blob = await comprimirImagen(archivo)
+      const blob = archivo.type === 'application/pdf' ? archivo : await comprimirImagen(archivo)
       const hash = await hashBlob(blob)
       setFotoNueva({ blob, hash, vista: URL.createObjectURL(blob) })
       setFotoRechazada(false)
@@ -74,7 +76,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
     }
     setProcesando(false)
   }
-  const vista = fotoNueva?.vista ?? fotoGuardada?.url ?? null
+  const vista = fotoNueva?.vista ?? null
 
   function mantenerFotoActual() {
     setFotoNueva(null)
@@ -83,7 +85,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
   }
 
   async function confirmar() {
-    if (fotoRechazada) return // hay que elegir otra foto o mantener la actual
+    if (enviando.current || incierto || fotoRechazada) return
     const e = {}
     if (!(totalPagado > 0)) e.monto = 'El monto pagado debe ser mayor a cero.'
     else if (!corrigiendo && totalPagado < montoBase) e.monto = `El monto pagado no puede ser menor al monto ${esCuota ? 'de la cuota' : 'del recibo'} (${formatoSoles(montoBase)}).`
@@ -93,30 +95,35 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
     if (!fecha) e.fecha = 'Elige la fecha de pago.'
     else if (fecha > hoy) e.fecha = 'La fecha de pago no puede ser posterior a hoy.'
     if (!medio) e.medio = 'Elige cómo se pagó.'
-    if (!vista) e.foto = 'Sube la foto del voucher.'
+    if (!fotoNueva && !fotoGuardada) e.foto = 'Sube el comprobante.'
     setErrores(e)
     if (Object.keys(e).length) return
 
+    enviando.current = true
     setGuardando(true)
-    let foto = fotoGuardada
+    let path = null
     try {
-      if (fotoNueva) foto = await subirVoucher(fotoNueva.blob)
+      if (fotoNueva) path = await operaciones.subir(fotoNueva.blob)
     } catch {
       setErrores({ foto: 'No se pudo subir la foto. Revisa tu conexión e inténtalo de nuevo.' })
+      enviando.current = false
       setGuardando(false)
       return
     }
     const fotoHash = fotoNueva ? fotoNueva.hash : (previo?.fotoHash ?? null)
-    const datos = { monto: totalPagado, interes: interesValido ? interesNum : 0, fecha, medio, foto: foto.url, fotoPath: foto.path, fotoHash }
-    const resultado = corrigiendo ? corregirPago(recibo.id, datos) : registrarPago(recibo.id, datos)
-    if (!resultado) {
-      if (fotoNueva) borrarVoucher(foto.path) // la foto recién subida se borra: el pago no se guardó
-      // El store rechazó el pago: se muestra el motivo real, junto al campo que corresponde
-      const r = motivoRechazo()
-      setErrores({ [r.campo]: r.mensaje })
+    const datos = { interes: interesValido ? interesNum : 0, fecha, medio, fotoPath: path, fotoHash, motivo: 'Corrección manual' }
+    try {
+      if (corrigiendo) await operaciones.corregir(previo.id, datos)
+      else await operaciones.registrar(recibo.id, datos)
+      await refrescarDatos({ silencioso: true })
+    } catch {
+      setErrores({ general: 'No se pudo confirmar el pago. Actualiza la obligación y verifica su estado antes de intentar otra vez.' })
+      setIncierto(true)
+      enviando.current = false
       setGuardando(false)
       return
     }
+    enviando.current = false
     setGuardando(false)
     setListo(true)
   }
@@ -255,13 +262,13 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
         {/* Foto del voucher (obligatoria) */}
         <div>
           <p className="mb-1.5 text-base font-semibold" id="lbl-foto">
-            Foto del voucher
+            Comprobante (PDF o imagen)
           </p>
           <input ref={camara} type="file" accept="image/*" capture="environment" className="hidden" onChange={elegirFoto} aria-labelledby="lbl-foto" />
-          <input ref={galeria} type="file" accept="image/*" className="hidden" onChange={elegirFoto} aria-labelledby="lbl-foto" />
-          {vista ? (
+          <input ref={galeria} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={elegirFoto} aria-labelledby="lbl-foto" />
+          {vista || fotoGuardada ? (
             <div className="flex items-center gap-3 rounded-2xl border border-borde bg-slate-900/[.03] p-3">
-              <img src={vista} alt="Foto del voucher" className="h-24 w-24 shrink-0 rounded-xl border border-borde object-cover" />
+              {vista && fotoNueva.blob.type !== 'application/pdf' ? <img src={vista} alt="Comprobante" className="h-24 w-24 shrink-0 rounded-xl border border-borde object-cover" /> : <span>Comprobante {vista ? 'seleccionado' : 'actual'}</span>}
               <Boton onClick={() => galeria.current?.click()} className="flex-1 !min-h-11">
                 Corregir foto
               </Boton>
@@ -272,7 +279,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
                 {procesando ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Camera size={18} aria-hidden="true" />} Tomar foto
               </Boton>
               <Boton onClick={() => galeria.current?.click()} disabled={procesando}>
-                <ImagePlus size={18} aria-hidden="true" /> Elegir imagen
+                <ImagePlus size={18} aria-hidden="true" /> Elegir archivo
               </Boton>
             </div>
           )}
@@ -294,7 +301,8 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
           </p>
         )}
 
-        <Boton variante="primario" grande onClick={confirmar} disabled={guardando || procesando || fotoRechazada}>
+        {incierto && <Boton onClick={async () => { await refrescarDatos({ silencioso: true }); onCerrar() }}>Actualizar estado</Boton>}
+        <Boton variante="primario" grande onClick={confirmar} disabled={guardando || procesando || fotoRechazada || incierto}>
           {guardando ? (
             <>
               <Loader2 size={20} className="animate-spin" aria-hidden="true" /> Guardando…

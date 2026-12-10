@@ -9,6 +9,11 @@ La prueba `supabase/tests/real.local.mjs` solo admite `http://127.0.0.1:55321` y
 con `npx.cmd --yes supabase@3.5.0 status -o json`. Crea datos sintéticos y guarda las
 cuentas de prueba en `.env.test.local` (ignorado); `.env.local` contiene solo datos públicos.
 
+Una subida puede quedar huérfana si falla o queda sin respuesta el registro del pago. El cliente
+no elimina archivos ni reintenta el pago automáticamente: primero se debe consultar el estado real.
+La limpieza de huérfanos queda pendiente para un proceso administrativo del servidor que verifique
+que ningún pago referencia el archivo; no se amplían los permisos de Storage del cliente.
+
 Estado: **etapa 3.1.B** (esquema, seguridad y pruebas). Todavía **no** hay login real ni el frontend usa estas tablas:
 la app sigue funcionando en modo demostración local. Nada de esto se ha aplicado en ninguna base remota.
 

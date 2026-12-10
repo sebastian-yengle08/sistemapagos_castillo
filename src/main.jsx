@@ -9,6 +9,9 @@ import App from './App.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { buscarVersionNueva } from './utils/actualizacion'
 
+// Retira la copia financiera del prototipo si quedó en este navegador.
+try { localStorage.removeItem('pagosCastillo.demo.datos.v2') } catch { /* almacenamiento no disponible */ }
+
 const raiz = createRoot(document.getElementById('root'))
 const montar = () =>
   raiz.render(

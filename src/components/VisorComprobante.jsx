@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Download, ZoomIn, ZoomOut } from 'lucide-react'
-import { urlFotoValida } from '../data/persistencia'
+import { operaciones } from '../data/datosReales'
 import { Boton, Ventana } from './ui'
-
-const fuentePermitida = url => typeof url === 'string' && (urlFotoValida(url) || /^data:application\/pdf;base64,/i.test(url))
 
 export default function VisorComprobante({ recibo, onCerrar }) {
   const [archivo, setArchivo] = useState(null)
@@ -11,13 +9,13 @@ export default function VisorComprobante({ recibo, onCerrar }) {
   const [ampliado, setAmpliado] = useState(false)
   useEffect(() => {
     if (!recibo) return undefined
-    const fuente = recibo.pago?.foto
+    const ruta = recibo.pago?.fotoPath
     setArchivo(null); setAmpliado(false)
-    if (!fuentePermitida(fuente)) { setSituacion('no-disponible'); return undefined }
+    if (!ruta) { setSituacion('no-disponible'); return undefined }
     setSituacion('cargando')
     const controlador = new AbortController()
     let objeto, activo = true
-    fetch(fuente, { signal: controlador.signal }).then(res => {
+    operaciones.urlFirmada(ruta).then(fuente => fetch(fuente, { signal: controlador.signal })).then(res => {
       if (!res.ok) throw new Error('No disponible')
       return res.blob()
     }).then(blob => {

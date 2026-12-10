@@ -11,7 +11,7 @@ import { iconoDeTipo } from '../components/ReciboFila'
 import { estadoVisible } from '../utils/estado'
 import { diasEntre, fechaLimaDeInstante, formatoFecha, hoyISO } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
-const PAGOS_LISTOS = false
+const PAGOS_LISTOS = true
 
 export default function ReciboDetallePage() {
   const { id } = useParams()

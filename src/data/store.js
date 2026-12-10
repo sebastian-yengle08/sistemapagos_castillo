@@ -1,180 +1,19 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// Capa de datos de Pagos Castillo.
-//
-// Las pantallas SOLO hablan con este archivo. Los datos viven en memoria (rápido
-// para la pantalla) y se guardan en Supabase (ver persistencia.js) o, si no hay
-// variables VITE_SUPABASE_*, en localStorage. Cada cambio se muestra al instante
-// y se envía a Supabase en segundo plano, en orden (cola).
-//
-// REGLA DE HISTORIAL: toda función que modifica datos registra su entrada en el
-// historial desde adentro (función `anotar`), para que no se pueda olvidar.
-// ─────────────────────────────────────────────────────────────────────────────
-import { crearDatosEjemplo } from './seed'
+// Modulos no integrados: cualquier escritura falla de forma explicita.
 import { resolverPago } from './demoRules'
-import { hayNube, leerNube, sincronizarNube, suscribirCambios, borrarVoucher, confirmarVersiones } from './persistencia'
 import { hoyISO, FECHA_MINIMA, fechaMaximaRecibo, fechaMaxima, fechaEnRango, formatoFecha, sumarMeses, partes, textoRangoFechas, fechaReal } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { PERFILES, MAX_CUOTAS, LIMITE_CUOTA, LIMITE_PRESTAMO, LIMITE_MONTO, NOMBRE_MIN, NOMBRE_MAX, DIAS_MAXIMOS_RECIBO, CODIGO_MAX } from '../config/constantes'
 import { codigoValido, limpiarNombre, sinTildes } from '../utils/validacion'
 
-const CLAVE = 'pagosCastillo.demo.datos.v2'
-const ESPERA_CARGA_MS = 10000 // si la base no responde en este tiempo, se usan los datos de este dispositivo
 
-// ── Estado en memoria + suscriptores (para que React se entere de los cambios) ──
 let estado = { seq: 0, recibos: [], prestamos: [], historial: [] }
 const oyentes = new Set()
-let actor = null // 'asistente' | 'gerente' (quién hace los cambios)
-let usaNube = hayNube
-let cola = Promise.resolve() // los envíos a Supabase salen de uno en uno y en orden
-
-// tecnico: detalle para la consola. usuario: texto que ve la persona (si no se da, un aviso general de conexión).
-function avisarError(tecnico, usuario) {
-  console.error('[Pagos Castillo]', tecnico)
-  const general = 'Hubo un problema al guardar o cargar los datos. Revisa tu conexión e inténtalo de nuevo.'
-  window.dispatchEvent(new CustomEvent('pagos:error', { detail: usuario ?? general }))
-}
-const notificar = () => oyentes.forEach((f) => f())
-
-function leerLocal() {
-  try {
-    const crudo = localStorage.getItem(CLAVE)
-    if (crudo) return JSON.parse(crudo)
-  } catch {
-    /* almacenamiento dañado o bloqueado: se usan datos de ejemplo */
-  }
-  return null
-}
-function guardarLocal(datos) {
-  try {
-    localStorage.setItem(CLAVE, JSON.stringify(datos))
-  } catch {
-    avisarError('No se pudieron guardar los datos locales.', 'No se pudieron guardar los datos en este dispositivo. Libera espacio o revisa la configuración del navegador.')
-  }
-}
-
-const conTiempo = (promesa, ms) =>
-  Promise.race([promesa, new Promise((_, rechazo) => setTimeout(() => rechazo(new Error('tiempo de espera agotado')), ms))])
-
-/** Carga los datos al abrir la app (desde Supabase o localStorage). Llamar una vez. */
-export async function iniciarDatos() {
-  if (usaNube) {
-    try {
-      const d = await conTiempo(leerNube(), ESPERA_CARGA_MS)
-      confirmarVersiones(d)
-      // Una base vacía se queda vacía: los datos de ejemplo solo se usan sin Supabase (modo local).
-      // Antes se volvían a crear solos cada vez que se borraba todo, y el préstamo de ejemplo reaparecía.
-      estado = { seq: 0, ...d }
-      // Se refresca la copia local para que, si Supabase no responde, no vuelvan
-      // a aparecer datos antiguos.
-      guardarLocal(estado)
-      return
-    } catch (e) {
-      usaNube = false // no se pudo conectar: se sigue con localStorage
-      avisarError(`No se pudo conectar con Supabase (${e.message}). Se usan datos locales.`, 'No se pudo conectar con la base de datos. Se muestran los datos guardados en este dispositivo.')
-    }
-  }
-  estado = leerLocal() ?? crearDatosEjemplo()
-  guardarLocal(estado)
-}
-
-window.addEventListener('storage', (evento) => {
-  if (evento.key !== CLAVE || !evento.newValue) return
-  try {
-    const nuevo = JSON.parse(evento.newValue)
-    if (Array.isArray(nuevo.recibos) && Array.isArray(nuevo.prestamos)) {
-      estado = nuevo
-      notificar()
-    }
-  } catch {
-    // Mantener la copia en memoria si otra pestaña escribió datos inválidos.
-  }
-})
-
-// Huella de los datos (sin importar el orden) para saber si algo cambió de verdad
-const huella = (e) => JSON.stringify([e.recibos, e.prestamos, e.historial].map((l) => [...l].sort((a, b) => (a.id < b.id ? -1 : 1))))
-let version = 0 // sube con cada cambio local: así una lectura vieja nunca pisa un cambio recién hecho
-
-/** Vuelve a leer Supabase (cambios hechos desde otros dispositivos). Espera a los envíos pendientes. */
-export function refrescar() {
-  if (!usaNube) return
-  // La versión local se anota AL PEDIR la lectura (no cuando le toca el turno en la cola): si entre tanto
-  // se hizo un cambio local, esta lectura queda vieja y se descarta, aunque su turno llegue después.
-  const v = version
-  cola = cola.then(async () => {
-    try {
-      const remoto = await leerNube()
-      if (v !== version) return // hubo un cambio local mientras se leía: la próxima lectura lo recoge
-      confirmarVersiones(remoto) // esta lectura es la que se muestra: desde aquí se guarda comparando contra ella
-      const nuevo = { ...estado, ...remoto }
-      if (huella(nuevo) === huella(estado)) return // nada cambió: no se redibuja
-      estado = nuevo
-      notificar()
-    } catch {
-      /* sin conexión: se mantiene lo que ya se ve */
-    }
-  })
-}
-
-/**
- * Mantiene todos los dispositivos al día: Supabase Realtime avisa al instante y, por si el
- * tiempo real no estuviera activado, se vuelve a leer cada 5 segundos mientras la app se ve.
- */
-export function iniciarSincronizacion() {
-  if (!usaNube) return
-  let espera
-  const alCambiar = () => {
-    clearTimeout(espera)
-    espera = setTimeout(refrescar, 250)
-  }
-  suscribirCambios(alCambiar)
-  // En celulares la conexión de tiempo real se corta al pausar la app: se reabre al volver
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') suscribirCambios(alCambiar)
-  })
-  setInterval(() => {
-    if (document.visibilityState === 'visible') refrescar()
-  }, 5000)
-}
-
-let generacion = 0 // sube cuando hay un conflicto: los guardados pendientes (hechos sobre datos viejos) se descartan
-
-function publicar(nuevo) {
-  const previo = estado
-  estado = nuevo
-  version++
-  if (usaNube) {
-    const miGeneracion = generacion
-    cola = cola
-      .then(() => (miGeneracion === generacion ? sincronizarNube(previo, nuevo) : undefined))
-      .catch((e) => (e.conflicto ? resolverConflicto(nuevo, e) : avisarError(`No se pudo guardar en Supabase: ${e.message}`)))
-  } else {
-    guardarLocal(nuevo)
-  }
-  notificar()
-}
-
-/**
- * Otro dispositivo cambió la misma fila a la vez: el cambio local NO se guardó. Se vuelve a leer la base
- * para mostrar lo último, se borran las fotos que se alcanzaron a subir y se avisa a la persona.
- */
-async function resolverConflicto(fallido, e) {
-  generacion++
-  try {
-    const lectura = await leerNube()
-    confirmarVersiones(lectura)
-    estado = { ...estado, ...lectura }
-    version++
-    notificar()
-    const usadas = new Set(lectura.recibos.map((r) => r.pago?.fotoPath).filter(Boolean))
-    fallido.recibos.forEach((r) => {
-      const ruta = r.pago?.fotoPath
-      if (ruta && !usadas.has(ruta)) borrarVoucher(ruta)
-    })
-  } catch {
-    /* sin conexión: la próxima lectura periódica actualiza la pantalla */
-  }
-  avisarError(e.message, 'Otro dispositivo cambió este dato al mismo tiempo, así que tu cambio no se guardó. La pantalla ya muestra lo último; revisa y vuelve a intentarlo.')
-}
+let actor = null
+const publicar = () => { throw new Error('Modulo aun no disponible') }
+const borrarVoucher = () => {}
+export const iniciarDatos = async () => {}
+export const iniciarSincronizacion = () => {}
+export const refrescar = () => {}
 
 export const suscribir = (f) => {
   oyentes.add(f)
@@ -208,9 +47,7 @@ export function guardarPreferencias(cambios) {
 }
 
 export function restablecerDemo() {
-  if (!actor) return false
-  publicar(crearDatosEjemplo())
-  return true
+  return false
 }
 
 export function iniciarPagoSimulado(id, metodoId) {
