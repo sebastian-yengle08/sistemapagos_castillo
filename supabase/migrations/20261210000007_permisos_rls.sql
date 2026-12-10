@@ -156,7 +156,7 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind in ('r','p')
      and c.relname not in ('recibos','prestamos','historial','pagos','proveedores','medios_pago','medios_pago_secreto',
-                           'transacciones_pago','preferencias','perfiles')
+                           'transacciones_pago','preferencias','perfiles','reportes_enviados','push_suscripciones')
 $$;
 revoke all on function public.verificar_seguridad() from public, anon, authenticated;
 
