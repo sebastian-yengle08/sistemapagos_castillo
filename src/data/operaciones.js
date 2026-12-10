@@ -1,0 +1,49 @@
+// Operaciones explícitas: el cliente autenticado y RLS son la autoridad.
+const campos = { tipo: 'tipo', empresa: 'empresa', codigo: 'codigo', fechaLimite: 'fecha_limite', monto: 'monto', igv: 'igv', concepto: 'concepto', proveedorId: 'proveedor_id', titular: 'titular' }
+export function datosRecibo(datos) {
+  return Object.fromEntries(Object.entries(campos).filter(([k]) => datos[k] !== undefined).map(([k, v]) => [v, datos[k]]))
+}
+export function mapearRecibo(f, pagos, transacciones) {
+  const p = pagos.find(x => x.recibo_id === f.id && !x.anulado_en)
+  const t = transacciones.find(x => x.recibo_id === f.id && ['creada', 'procesando', 'incierta'].includes(x.estado))
+  return { id: f.id, tipo: f.tipo, empresa: f.empresa, codigo: f.codigo, fechaLimite: f.fecha_limite, monto: Number(f.monto), igv: f.igv, estado: f.estado, concepto: f.concepto, proveedorId: f.proveedor_id, titular: f.titular, prestamoId: f.prestamo_id, cuota: f.cuota, creadoEn: f.creado_en, version: f.version,
+    pago: p ? { id: p.id, fecha: p.fecha, monto: Number(p.monto), interes: Number(p.interes), medio: p.medio, fotoPath: p.comprobante_path, fotoHash: p.comprobante_hash, origen: p.origen } : null,
+    transaccion: t ? { ...t, estado: 'Procesando' } : null }
+}
+const resultado = ({ data, error }) => { if (error) throw error; return data }
+export function crearOperaciones(cliente) {
+  if (!cliente) throw new Error('No hay conexión configurada')
+  async function leerTabla(tabla) {
+    const filas = []
+    for (let desde = 0; ; desde += 1000) {
+      const lote = resultado(await cliente.from(tabla).select('*').order('id').range(desde, desde + 999))
+      filas.push(...lote)
+      if (lote.length < 1000) return filas
+    }
+  }
+  async function leer() {
+    const [recibos, pagos, transacciones, proveedores] = await Promise.all(['recibos', 'pagos', 'transacciones_pago', 'proveedores'].map(leerTabla))
+    return { recibos: recibos.filter(r => !r.cancelado_en).map(r => mapearRecibo(r, pagos, transacciones)), proveedores }
+  }
+  async function crear(datos) { return resultado(await cliente.from('recibos').insert(datosRecibo(datos)).select().single()) }
+  async function editar(id, version, datos) {
+    const filas = resultado(await cliente.from('recibos').update(datosRecibo(datos)).eq('id', id).eq('version', version).select())
+    if (filas.length !== 1) throw new Error('La obligación cambió o ya no se puede editar. Actualiza e inténtalo de nuevo.')
+    return filas[0]
+  }
+  async function eliminar(id, version) {
+    const filas = resultado(await cliente.from('recibos').delete().eq('id', id).eq('version', version).select('id'))
+    if (filas.length !== 1) throw new Error('La obligación cambió o ya no se puede eliminar. Actualiza e inténtalo de nuevo.')
+  }
+  async function registrar(id, d) { return resultado(await cliente.rpc('registrar_pago', { p_recibo_id: id, p_interes: d.interes || 0, p_fecha: d.fecha, p_medio: d.medio, p_comprobante_path: d.fotoPath, p_comprobante_hash: d.fotoHash })) }
+  async function corregir(id, d) { return resultado(await cliente.rpc('corregir_pago', { p_pago_id: id, p_fecha: d.fecha, p_medio: d.medio, p_comprobante_path: d.fotoPath, p_comprobante_hash: d.fotoHash, p_motivo: d.motivo || null })) }
+  async function subir(blob) {
+    const ext = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[blob.type]
+    if (!ext || blob.size > 10 * 1024 * 1024 || !blob.size) throw new Error('Selecciona un PDF o imagen válida de hasta 10 MB.')
+    const path = `${crypto.randomUUID()}.${ext}`
+    resultado(await cliente.storage.from('vouchers').upload(path, blob, { contentType: blob.type }))
+    return path
+  }
+  async function urlFirmada(path) { return resultado(await cliente.storage.from('vouchers').createSignedUrl(path, 120)).signedUrl }
+  return { leer, crear, editar, eliminar, registrar, corregir, subir, urlFirmada }
+}
