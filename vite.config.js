@@ -11,19 +11,21 @@ export default defineConfig(({ command }) => {
       react(),
       tailwindcss(),
       {
-        // Solo en `npm run dev`: atiende /api/reporte-mensual con la misma función que Vercel, para probar en local.
+        // Solo en `npm run dev`: atiende /api/reporte-mensual y /api/avisos-push con las mismas funciones que Vercel.
         // Lee las variables del servidor del entorno del proceso (no de archivos .env) y no existe en el build.
         name: 'api-local',
         apply: 'serve',
         configureServer(server) {
           // Las variables PÚBLICAS de Supabase (.env.local) se copian a process.env como hace Vercel; las del
           // servidor (llave de servicio, SMTP) deben venir del entorno de la terminal.
-          const publicas = loadEnv(server.config.mode, server.config.envDir || process.cwd(), 'VITE_SUPABASE_')
+          const publicas = loadEnv(server.config.mode, server.config.envDir || process.cwd(), ['VITE_SUPABASE_', 'VITE_VAPID_PUBLIC_KEY'])
           for (const [k, v] of Object.entries(publicas)) process.env[k] ??= v
-          server.middlewares.use('/api/reporte-mensual', async (req, res) => {
-            const { default: handler } = await server.ssrLoadModule('/api/reporte-mensual.js')
-            await handler(req, res)
-          })
+          for (const ruta of ['reporte-mensual', 'avisos-push']) {
+            server.middlewares.use(`/api/${ruta}`, async (req, res) => {
+              const { default: handler } = await server.ssrLoadModule(`/api/${ruta}.js`)
+              await handler(req, res)
+            })
+          }
         },
       },
       {

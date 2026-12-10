@@ -56,14 +56,47 @@ export function crearRepositorio(db) {
 /**
  * Valida en el servidor la sesión del usuario y su rol VIGENTE en la base (rol_actual lee auth.users en cada llamada).
  * No se confía en ningún rol que envíe el cliente ni en el rol que viaja dentro del JWT.
+ * Devuelve { ok: true, usuarioId, rol } (gerente | asistente) o { ok: false, codigo: 'sin_sesion' | 'sin_acceso' }.
  */
-export async function verificarGerente(token, env = process.env) {
+export async function verificarSesion(token, env = process.env) {
   if (!token) return { ok: false, codigo: 'sin_sesion' }
   const db = createClient(urlSupabase(env), env.VITE_SUPABASE_ANON_KEY, { ...opciones, global: { headers: { Authorization: `Bearer ${token}` } } })
   const { data: usuario, error } = await db.auth.getUser(token)
   if (error || !usuario?.user?.id) return { ok: false, codigo: 'sin_sesion' }
   const { data: rol, error: errorRol } = await db.rpc('rol_actual')
   if (errorRol) return { ok: false, codigo: 'sin_sesion' }
-  if (rol !== 'gerente') return { ok: false, codigo: 'solo_gerente' }
-  return { ok: true, usuarioId: usuario.user.id }
+  if (rol !== 'gerente' && rol !== 'asistente') return { ok: false, codigo: 'sin_acceso' }
+  return { ok: true, usuarioId: usuario.user.id, rol }
+}
+
+export async function verificarGerente(token, env = process.env) {
+  const v = await verificarSesion(token, env)
+  if (!v.ok) return v.codigo === 'sin_acceso' ? { ok: false, codigo: 'solo_gerente' } : v
+  if (v.rol !== 'gerente') return { ok: false, codigo: 'solo_gerente' }
+  return { ok: true, usuarioId: v.usuarioId }
+}
+
+/** Avisos push: todas las operaciones pasan por funciones de la migración 11 (solo service_role). */
+export function crearRepositorioPush(db) {
+  const uno = (filas) => (Array.isArray(filas) ? filas[0] : filas)
+  return {
+    async registrar(usuarioId, s) {
+      return resultado(await db.rpc('registrar_suscripcion_push', { p_usuario: usuarioId, p_endpoint: s.endpoint, p_p256dh: s.p256dh, p_auth: s.auth }))
+    },
+    async confirmar(id, usuarioId) { resultado(await db.rpc('confirmar_suscripcion_push', { p_id: id, p_usuario: usuarioId })) },
+    async retirar(id) { resultado(await db.rpc('retirar_suscripcion_push', { p_id: id })) },
+    async estado(usuarioId, endpoint) { return resultado(await db.rpc('estado_suscripcion_push', { p_usuario: usuarioId, p_endpoint: endpoint })) },
+    async quitar(usuarioId, endpoint) { return resultado(await db.rpc('quitar_suscripcion_push', { p_usuario: usuarioId, p_endpoint: endpoint })) },
+    async notificacionesActivas() {
+      const filas = resultado(await db.from('preferencias').select('notificaciones').eq('id', true).limit(1))
+      return filas[0]?.notificaciones === true
+    },
+    async avisosDelDia(fecha) { return resultado(await db.rpc('avisos_push_del_dia', { p_fecha: fecha })) ?? [] },
+    async reservar({ suscripcionId, usuarioId, fecha, evento, reciboId }) {
+      const f = uno(resultado(await db.rpc('reservar_aviso_push', { p_suscripcion: suscripcionId, p_usuario: usuarioId, p_fecha: fecha, p_evento: evento, p_recibo: reciboId })))
+      if (!f) throw errorDe({ message: 'reserva_no_disponible' })
+      return f
+    },
+    async finalizar(id, estado, error) { resultado(await db.rpc('finalizar_aviso_push', { p_id: id, p_estado: estado, p_error: error ?? null })) },
+  }
 }
