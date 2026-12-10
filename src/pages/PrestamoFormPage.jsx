@@ -91,7 +91,7 @@ export default function PrestamoFormPage() {
       if (!primera) er.primera = `Elige la fecha de ${sujetoFecha}.`
       else if (!fechaReal(primera)) er.primera = 'Elige una fecha válida.'
     }
-    if (montoTotal > LIMITE_PRESTAMO) er.cuota = `El monto total del préstamo (suma de las cuotas) no puede superar ${formatoSoles(LIMITE_PRESTAMO)}. Baja el monto o el número de cuotas.`
+    if (montoTotal > LIMITE_PRESTAMO) er.cuota = `El total programado de cuotas no puede superar ${formatoSoles(LIMITE_PRESTAMO)}. Baja el monto o el número de cuotas.`
     setErrores(er)
     if (Object.keys(er).length) return
     const datos = { entidad, titular, montoTotal, numCuotas: nCuotas, montoCuota: montoCuotaEfectivo, primeraFecha: primera }
@@ -125,7 +125,7 @@ export default function PrestamoFormPage() {
         <Campo etiqueta="Banco o entidad" id="p-ent" error={errores.entidad}>
           <input id="p-ent" maxLength={NOMBRE_MAX} value={entidad} onChange={(e) => setEntidad(soloLetras(e.target.value))} placeholder="Ej.: Banco de Crédito" className={claseInput(errores.entidad)} />
         </Campo>
-        <Campo etiqueta="Nombre del titular" id="p-tit" error={errores.titular} ayuda="Persona o empresa a cuyo nombre está el préstamo. Solo letras.">
+        <Campo etiqueta="Nombre del titular" id="p-tit" error={errores.titular} ayuda="Persona o empresa titular; admite tildes y signos habituales, como los puntos de S.A.C.">
           <input
             id="p-tit"
             autoComplete="off"
@@ -194,7 +194,7 @@ export default function PrestamoFormPage() {
         {/* Monto total calculado automáticamente */}
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-brand/10 px-4 py-3" aria-live="polite">
           <div>
-            <p className="font-semibold">Monto total del préstamo</p>
+            <p className="font-semibold">Total programado de cuotas</p>
             <p className="text-sm text-suave">{montoTotal > 0 ? `${plan.cuotas.length} cuotas` : 'Se calcula con el número de cuotas y el monto de cada cuota'}</p>
           </div>
           <p className="text-2xl font-bold text-brand">{formatoSoles(montoTotal)}</p>

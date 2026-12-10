@@ -301,8 +301,8 @@ function prestamoValido(datos, cuotaBase = 1) {
   if (!Number.isInteger(datos.numCuotas) || datos.numCuotas < 1 || datos.numCuotas > MAX_CUOTAS) return rechazar(`El número de cuotas debe ser de 1 a ${MAX_CUOTAS}.`, 'num')
   if (!(datos.montoCuota > 0)) return rechazar('Escribe el monto de cada cuota.', 'cuota')
   if (datos.montoCuota > LIMITE_CUOTA) return rechazar('El monto de cada cuota no puede superar los 10 dígitos enteros.', 'cuota')
-  if (!(datos.montoTotal > 0)) return rechazar('El monto total del préstamo debe ser mayor a cero.', 'cuota')
-  if (datos.montoTotal > LIMITE_PRESTAMO) return rechazar('El monto total del préstamo (suma de las cuotas) no puede superar S/ 9,999,999,999.99. Baja el monto o el número de cuotas.', 'cuota')
+  if (!(datos.montoTotal > 0)) return rechazar('El total programado de cuotas debe ser mayor a cero.', 'cuota')
+  if (datos.montoTotal > LIMITE_PRESTAMO) return rechazar('El total programado de cuotas no puede superar S/ 9,999,999,999.99. Baja el monto o el número de cuotas.', 'cuota')
   return true
 }
 
