@@ -13,7 +13,7 @@ import { Boton, EncabezadoPagina, Insignia, Tarjeta, Vacio, Ventana, claseInput 
 import { ArrowLeft, Building2, CheckCircle2, ChevronLeft, ChevronRight, MousePointerClick, Pencil, Plus, Power, Search, SearchX, Smartphone, Star, Users } from 'lucide-react'
 import { estadoVisible } from '../utils/estado'
 import { sum, tituloMes, campo, Encabezado, Fila } from './Sprint2Common'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { resumenDashboard, sumarMontos } from '../data/dashboard'
 
 /** Obligaciones impagas asociadas a un proveedor (mismo criterio de siempre: por id o, en registros antiguos, por nombre). */
@@ -25,6 +25,7 @@ function asociadasA(proveedor, recibos) {
 const iniciales = (nombre = '') => nombre.trim().split(/\s+/).slice(0, 2).map(p => p.charAt(0).toUpperCase()).join('') || '?'
 
 export function ProveedoresPage() {
+  const fondo = useLocation()
   const { proveedores = [], recibos = [] } = useDatos()
   const { perfil } = useAuth()
   const hoy = hoyISO()
@@ -156,7 +157,7 @@ export function ProveedoresPage() {
                     const estado = estadoVisible(item, hoy)
                     return (
                       <li key={item.id}>
-                        <Link className={`provider-obligation ${estado === 'Vencido' ? 'is-overdue' : ''}`} to={`/recibos/${item.id}`} state={{ origen: '/proveedores' }}>
+                        <Link className={`provider-obligation ${estado === 'Vencido' ? 'is-overdue' : ''}`} to={`/recibos/${item.id}`} state={{ origen: '/proveedores', fondo }}>
                           <span className="min-w-0 flex-1">
                             <strong>{item.concepto || item.empresa}</strong>
                             <small>Vence {formatoFecha(item.fechaLimite)}</small>
