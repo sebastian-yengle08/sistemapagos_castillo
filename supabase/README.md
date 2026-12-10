@@ -14,6 +14,41 @@ no elimina archivos ni reintenta el pago automáticamente: primero se debe consu
 La limpieza de huérfanos queda pendiente para un proceso administrativo del servidor que verifique
 que ningún pago referencia el archivo; no se amplían los permisos de Storage del cliente.
 
+### Presentación del prototipo local
+
+En PowerShell, desde la raíz del repositorio:
+
+```powershell
+npx.cmd --yes supabase@3.5.0 start
+$estadoLocal = npx.cmd --yes supabase@3.5.0 status -o json | ConvertFrom-Json
+@("VITE_SUPABASE_URL=$($estadoLocal.API_URL)", "VITE_SUPABASE_ANON_KEY=$($estadoLocal.ANON_KEY)") | Set-Content .env.local
+```
+
+Si aún no existe `.env.test.local`, crear cuentas sintéticas con la prueba local (solo una vez):
+
+```powershell
+$env:LOCAL_SUPABASE_URL = $estadoLocal.API_URL
+$env:LOCAL_SUPABASE_ANON_KEY = $estadoLocal.ANON_KEY
+$env:LOCAL_SUPABASE_SERVICE_KEY = $estadoLocal.SERVICE_ROLE_KEY
+node supabase/tests/real.local.mjs
+Remove-Item Env:LOCAL_SUPABASE_SERVICE_KEY
+```
+
+Consultar localmente `.env.test.local` para ver los correos de gerente y asistente y su clave
+sintética. No compartir ni versionar ese archivo. Para añadir los datos de presentación sin borrar
+los existentes y arrancar la interfaz:
+
+```powershell
+node supabase/tests/cargar_prototipo.local.mjs
+npm.cmd run dev
+```
+
+Abrir la dirección que muestra Vite. La carga solo acepta `127.0.0.1:55321`, no se ejecuta sola y
+se puede repetir; los datos de otras pruebas locales se conservan. Para detener Supabase:
+`npx.cmd --yes supabase@3.5.0 stop`. Las cuentas y roles se administran desde Supabase Auth;
+la aplicación solo los consulta y no permite eliminar ni modificar al último gerente. El panel
+administrativo externo no impone esa protección: debe conservarse al menos un gerente activo.
+
 Estado: **etapa 3.1.B** (esquema, seguridad y pruebas). Todavía **no** hay login real ni el frontend usa estas tablas:
 la app sigue funcionando en modo demostración local. Nada de esto se ha aplicado en ninguna base remota.
 
