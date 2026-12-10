@@ -119,9 +119,9 @@ Remove-Item Env:LOCAL_SUPABASE_SERVICE_KEY
 ```
 
 Para probar la interfaz con `npm run dev`, la ruta `/api/reporte-mensual` la atiende un middleware solo de desarrollo.
-Definir en la misma terminal, con las claves **locales**: `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_URL`,
-`VITE_SUPABASE_ANON_KEY`, `REPORTE_SMTP=simulado` y, opcionalmente, `REPORTE_SMTP_DIR` (carpeta donde se guarda el PDF
-«enviado»). El modo simulado no contacta ningún servidor de correo y se rechaza si `VERCEL` está definido.
+La URL y la clave pública de Supabase se toman de `.env.local`; en la misma terminal se definen, con las claves
+**locales**, `SUPABASE_SERVICE_ROLE_KEY`, `REPORTE_SMTP=simulado` y, opcionalmente, `REPORTE_SMTP_DIR` (carpeta donde
+se guarda el PDF «enviado»). El modo simulado no contacta ningún servidor de correo y se rechaza si `VERCEL` está definido.
 
 ## Activación en producción (pendiente)
 

@@ -68,6 +68,11 @@ export function crearManejador({ env = process.env, ahora = () => new Date(), de
       }
 
       if (req.method === 'POST') {
+        // Sin URL o clave pública de Supabase no se puede validar la sesión: es un problema de configuración (503)
+        if ((!env.SUPABASE_URL && !env.VITE_SUPABASE_URL) || !env.VITE_SUPABASE_ANON_KEY) {
+          registrar('manual')('configuracion', 'incompleta')
+          return responder(res, 503, { ok: false, codigo: 'configuracion_incompleta', error: 'El envío de correos no está configurado en el servidor.' })
+        }
         const verificacion = await deps.verificar(token(req))
         if (!verificacion.ok) {
           const http = verificacion.codigo === 'solo_gerente' ? 403 : 401

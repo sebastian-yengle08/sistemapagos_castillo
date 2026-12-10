@@ -109,6 +109,12 @@ describe('envío manual', () => {
     assert.equal(r.status, 503)
     assert.equal(llamadas.reservas.length, 0)
   })
+  test('sin URL o clave pública de Supabase responde 503 (configuración), no 500 ni 401', async () => {
+    const { handler, llamadas } = preparar({ env: { ...ENV, VITE_SUPABASE_ANON_KEY: '' } })
+    const r = await pedir(handler, { method: 'POST', authorization: 'Bearer token-gerente', body: { mes: '2026-11', solicitud: SOLICITUD } })
+    assert.deepEqual([r.status, r.json.codigo], [503, 'configuracion_incompleta'])
+    assert.equal(llamadas.reservas.length, 0)
+  })
   test('otros métodos → 405', async () => {
     const { handler } = preparar()
     assert.equal((await pedir(handler, { method: 'DELETE' })).status, 405)

@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -16,6 +16,10 @@ export default defineConfig(({ command }) => {
         name: 'api-local',
         apply: 'serve',
         configureServer(server) {
+          // Las variables PÚBLICAS de Supabase (.env.local) se copian a process.env como hace Vercel; las del
+          // servidor (llave de servicio, SMTP) deben venir del entorno de la terminal.
+          const publicas = loadEnv(server.config.mode, server.config.envDir || process.cwd(), 'VITE_SUPABASE_')
+          for (const [k, v] of Object.entries(publicas)) process.env[k] ??= v
           server.middlewares.use('/api/reporte-mensual', async (req, res) => {
             const { default: handler } = await server.ssrLoadModule('/api/reporte-mensual.js')
             await handler(req, res)
