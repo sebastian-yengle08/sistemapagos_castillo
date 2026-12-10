@@ -2,6 +2,8 @@
 
 ### Entorno local (PowerShell)
 
+La migración `20261210000012_tarjetas_operativas.sql` responde a las observaciones del prototipo del 10 de diciembre de 2026. Conserva los medios históricos incompatibles y sus referencias, los desactiva y retira su condición de predeterminados; solo permite registrar o activar tarjetas. Los destinos históricos de proveedores se conservan, pero no se pueden crear nuevos destinos Yape o Plin. Los pagos manuales no cambian. Aplicar únicamente en el entorno local autorizado; no se ha aplicado al remoto.
+
 La CLI se ejecuta sin instalación global: `npx.cmd --yes supabase@3.5.0 start` y
 `npx.cmd --yes supabase@3.5.0 stop`. Los puertos locales usan la serie 5532x.
 La prueba `supabase/tests/real.local.mjs` solo admite `http://127.0.0.1:55321` y requiere
@@ -58,6 +60,7 @@ Se aplican **en este orden**, una por una. Todas son idempotentes (se pueden rep
 | 9 | `20261210000009_configuracion.sql` | `listar_cuentas()` y `seleccionar_medio_predeterminado()` (solo gerente). |
 | 10 | `20261210000010_reportes_automaticos.sql` | Estados del envío del reporte mensual, índice único de un envío automático por mes, idempotencia de envíos manuales y `reservar_reporte` / `marcar_inicio_smtp` / `finalizar_reporte` (solo `service_role`). Conserva las filas históricas como `enviado` y **marca** (no borra) duplicados automáticos. Detalle: [`docs/backend/reportes.md`](../docs/backend/reportes.md). |
 | 11 | `20261210000011_avisos_push.sql` | Avisos Web Push: columnas nuevas en `push_suscripciones` (las filas heredadas quedan sin confirmar, no se borran), tabla `push_envios` con índice único por dispositivo, día, evento y obligación, y las funciones de suscripción, vencimientos del día y reserva atómica (solo `service_role`). Ambas tablas sin políticas ni permisos de cliente. Actualiza `verificar_seguridad()` para reconocer `push_envios`. Detalle: [`docs/backend/avisos-push.md`](../docs/backend/avisos-push.md). |
+| 12 | `20261210000012_tarjetas_operativas.sql` | Desactiva medios incompatibles sin borrarlos, restringe los medios operativos a tarjetas y conserva destinos históricos de proveedores. |
 
 Compatibilidad con el esquema heredado, consultas de inspección para el propietario y resultados de las pruebas de instalación limpia y de actualización: [`docs/backend/compatibilidad-esquema.md`](../docs/backend/compatibilidad-esquema.md).
 
@@ -120,7 +123,7 @@ insert into public.perfiles (id, nombre) select id, 'Nombre visible' from auth.u
 | `prestamos` | L | L; alta/edición solo por `crear_prestamo` / `editar_prestamo` |
 | `pagos` | L | L; registrar/corregir solo por `registrar_pago` / `corregir_pago` |
 | `proveedores` | L | L, C, E (se desactivan, no se borran) |
-| `medios_pago` | L (todos), C, E | L (solo activos) |
+| `medios_pago` | L (todos), C y E de tarjetas | L (solo tarjetas activas) |
 | `medios_pago_secreto` | — | — (solo servidor) |
 | `transacciones_pago` | L | L (solo el servidor escribe) |
 | `historial` (auditoría) | L | — |

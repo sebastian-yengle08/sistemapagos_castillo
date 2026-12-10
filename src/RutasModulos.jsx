@@ -13,7 +13,6 @@ import PrestamosPage from './pages/PrestamosPage'
 import PrestamoFormPage from './pages/PrestamoFormPage'
 import PrestamoDetallePage from './pages/PrestamoDetallePage'
 import DashboardPage from './pages/DashboardPage'
-import CalendarioPage from './pages/CalendarioPage'
 import { EstadisticasPage, ReportesPage } from './pages/AnaliticaPages'
 import { ConfiguracionPage } from './pages/ConfiguracionDemoPage'
 import MediosPage from './pages/MediosPage'
@@ -42,7 +41,7 @@ export default function RutasModulos() {
         <Route path="prestamos/nuevo" element={<SoloAsistente>{datos.estado === 'listo' ? <PrestamoFormPage /> : <EstadoDatos datos={datos} />}</SoloAsistente>} />
         <Route path="prestamos/:id/editar" element={<SoloAsistente>{datos.estado === 'listo' ? <PrestamoFormPage /> : <EstadoDatos datos={datos} />}</SoloAsistente>} />
         <Route path="prestamos/:id" element={datos.estado === 'listo' ? <PrestamoDetallePage /> : <EstadoDatos datos={datos} />} />
-        <Route path="calendario" element={datos.estado === 'listo' ? <CalendarioPage /> : <EstadoDatos datos={datos} />} />
+        <Route path="calendario" element={<Navigate to="/deudas" replace />} />
         <Route path="configuracion" element={datos.estado === 'listo' ? <ConfiguracionPage /> : <EstadoDatos datos={datos} />} />
         <Route path="metodos" element={datos.estado === 'listo' ? <MediosPage /> : <EstadoDatos datos={datos} />} />
         <Route path="estadisticas" element={<SoloGerente>{datos.estado === 'listo' ? <EstadisticasPage /> : <EstadoDatos datos={datos} />}</SoloGerente>} />

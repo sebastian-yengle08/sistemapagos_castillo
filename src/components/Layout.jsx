@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom'
-import { Home, Wallet, CalendarDays, Landmark, Users, BarChart3, FileText, CreditCard, Settings, History, LogOut, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Home, Wallet, Landmark, Users, BarChart3, FileText, CreditCard, Settings, History, LogOut, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useTema } from './useTema'
 import ControlTema from './ControlTema'
@@ -13,7 +13,6 @@ import { useDatos } from '../data/useDatos'
 const shared = [
   ['/', 'Inicio', Home],
   ['/deudas', 'Obligaciones', Wallet],
-  ['/calendario', 'Calendario', CalendarDays],
   ['/prestamos', 'Préstamos', Landmark],
 ]
 // Accesos fijos de la barra inferior móvil (el resto va en «Más»).

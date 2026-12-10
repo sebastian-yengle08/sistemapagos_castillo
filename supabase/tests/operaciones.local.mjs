@@ -25,7 +25,8 @@ await assert.rejects(g.guardarPreferencias({ hora_aviso: '25:00' }))
 assert.equal((await a.leer()).preferencias, null)
 await g.guardarPreferencias({ correo_reportes: preferenciasIniciales.correo_reportes, notificaciones: preferenciasIniciales.notificaciones, hora_aviso: preferenciasIniciales.hora_aviso })
 const medioInicial = (await g.leer()).medios.find(m => m.predeterminado)
-const medioDatos = { alias: `Prueba ${randomUUID().slice(0, 8)}`, tipo: 'billetera', marca: 'Yape', ultimos4: null, referencia: null }
+const medioDatos = { alias: `Prueba ${randomUUID().slice(0, 8)}`, tipo: 'tarjeta', marca: 'Visa', ultimos4: '1234', referencia: null }
+await assert.rejects(g.guardarMedio({ ...medioDatos, tipo: 'billetera', marca: 'Yape', ultimos4: null }))
 await assert.rejects(a.guardarMedio(medioDatos))
 const medioNuevo = await g.guardarMedio(medioDatos)
 await assert.rejects(a.seleccionarMedio(medioNuevo.id))
