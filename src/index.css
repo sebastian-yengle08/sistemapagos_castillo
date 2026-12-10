@@ -1745,9 +1745,17 @@ html { scrollbar-gutter: stable; }
 .wallet-dots span { width: 7px; height: 7px; background: var(--color-terc); border-radius: 50%; transition: width .2s ease, background .2s ease; }
 .wallet-dots [aria-current=true] span { width: 18px; border-radius: 999px; background: var(--color-brand); }
 .wallet-method-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.wallet-method-actions { justify-content: flex-end; margin-top: 0; }
+.wallet-method-info { min-width: 0; overflow-wrap: anywhere; }
+.wallet-method-actions { display: flex; flex: none; gap: 8px; }
+.wallet-action { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid; border-radius: 10px; transition: transform .18s ease, background-color .2s ease, box-shadow .18s ease; }
+.wallet-action.is-deactivate { color: var(--color-venc-tx); background: var(--color-venc-bg); border-color: var(--color-venc-bd); }
+.wallet-action.is-activate { color: var(--color-pag-tx); background: var(--color-pag-bg); border-color: var(--color-pag-bd); }
+.wallet-action.is-default { color: var(--color-info-tx); background: var(--color-info-bg); border-color: var(--color-info-bd); }
+.wallet-action:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 10px #102a5620; }
+.wallet-action:active:not(:disabled) { transform: scale(.96); }
+.wallet-action:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.wallet-action:disabled { opacity: .5; cursor: not-allowed; }
 .wallet-method-row strong { font-family: var(--font-display); }
-@media (max-width: 700px) { .wallet-method-row { align-items: flex-start; flex-direction: column; } .wallet-method-actions { justify-content: flex-start; } }
 
 /* Categorías: paleta no semántica, accesible desde gráfico y leyenda. */
 :root { --category-service: #0866f5; --category-provider: #0891b2; --category-tax: #19365e; --category-loan: #94a3b8; }
