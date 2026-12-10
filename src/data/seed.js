@@ -108,5 +108,27 @@ export function crearDatosEjemplo() {
     h(-3, 8, 50, 'Asistente', 'crear', 'Registró el recibo de SEDALIB (Servicio)'),
   ]
 
-  return { seq: contador, recibos, prestamos: [prestamo], historial }
+  for (let meses = 1; meses <= 11; meses++) {
+    const fechaLimite = sumarMeses(hoy, -meses)
+    const monto = 100 + meses * 25
+    recibos.push({
+      id: nuevoId('r'), tipo: 'Servicio', empresa: `Servicio de ejemplo ${meses}`,
+      titular: TITULAR, codigo: `DEMO-${meses}`, fechaLimite, monto,
+      estado: meses % 2 ? 'Pagado' : 'Pendiente',
+      pago: meses % 2 ? { monto, fecha: fechaLimite, medio: 'Efectivo', referencia: `REF-${meses}` } : null,
+      prestamoId: null, creadoEn: instante(fechaLimite, 9, 0),
+    })
+  }
+  const proveedores = [
+    { id: 'prov-1', nombre: 'Distribuidora San Jorge', documento: '', medio: 'Yape', celular: '999 000 111', referencia: '' },
+    { id: 'prov-2', nombre: 'Ferretería El Constructor', documento: '', medio: 'Cuenta bancaria', celular: '', referencia: 'Cuenta ficticia 1234' },
+  ]
+  recibos.forEach((r) => {
+    if (r.tipo === 'Proveedor') r.proveedorId = proveedores.find((p) => p.nombre === r.empresa)?.id || null
+  })
+  const metodos = [
+    { id: 'met-1', tipo: 'Tarjeta', alias: 'Tarjeta empresarial', marca: 'Visa', ultimos: '1234', activo: true, predeterminado: true },
+    { id: 'met-2', tipo: 'Billetera digital', alias: 'Billetera de prueba', plataforma: 'Billetera demo', referencia: '•••• 5678', activo: true, predeterminado: false },
+  ]
+  return { seq: contador, recibos, prestamos: [prestamo], historial, proveedores, metodos, preferencias: { correo: '', notificaciones: false, hora: '09:00' } }
 }

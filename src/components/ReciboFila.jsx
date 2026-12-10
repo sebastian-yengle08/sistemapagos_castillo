@@ -1,59 +1,46 @@
 import { Link, useLocation } from 'react-router-dom'
-import { Zap, Truck, Landmark, FileText } from 'lucide-react'
+import { Zap, Truck, Landmark, FileText, ChevronRight } from 'lucide-react'
 import { Insignia } from './ui'
 import { estadoVisible } from '../utils/estado'
-import { diasEntre, formatoFecha } from '../utils/fechas'
+import { formatoFecha } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 
 const ICONOS = { Servicio: Zap, Proveedor: Truck, Impuesto: FileText, Préstamo: Landmark }
 export const iconoDeTipo = (tipo) => ICONOS[tipo] ?? FileText
 
-/** "Vence mañana", "Venció hace 3 días"… en vez de solo una fecha. */
-function cuando(estado, dias, fecha) {
-  if (estado === 'Pagado') return 'Pagado'
-  if (estado === 'Vencido') return `Venció hace ${-dias} ${-dias === 1 ? 'día' : 'días'}`
-  if (dias === 0) return 'Vence hoy'
-  if (dias === 1) return 'Vence mañana'
-  if (dias <= 7) return `Vence en ${dias} días`
-  return `Vence el ${formatoFecha(fecha)}`
-}
-
-/**
- * Fila de una deuda, sin tarjeta: solo una línea fina debajo. A la izquierda la cifra grande (días que faltan
- * o de atraso), en el centro la empresa y a la derecha el monto con su estado. Al pasar el cursor la línea se aclara.
- * indice: posición en la lista; si se da, entra con un pequeño escalonado (solo la primera vez que se ve la pantalla).
- */
-export default function ReciboFila({ recibo, hoy, indice }) {
-  const { pathname } = useLocation()
+/** Tarjeta de un recibo: empresa, código, fecha límite, monto y estado. Al tocarla abre el detalle. */
+/** acento: color de la franja izquierda (clase de borde), usada en Avisos. */
+export default function ReciboFila({ recibo, hoy, compacta, acento }) {
+  const fondo = useLocation()
+  const { pathname } = fondo
   const estado = estadoVisible(recibo, hoy)
   const Icono = iconoDeTipo(recibo.tipo)
-  const dias = diasEntre(hoy, recibo.fechaLimite)
-  const hoyMismo = estado !== 'Vencido' && dias === 0
-  const cifra = hoyMismo ? 'Hoy' : Math.abs(dias)
-  const rotulo = hoyMismo ? 'vence' : estado === 'Vencido' ? (dias === -1 ? 'día de atraso' : 'días de atraso') : dias === 1 ? 'día' : 'días'
+  const colorIcono = estado === 'Vencido' ? 'bg-venc-bg text-venc-tx' : estado === 'Pagado' ? 'bg-pag-bg text-pag-tx' : 'bg-brand-soft text-brand-soft-tx'
   return (
     <Link
       to={`/recibos/${recibo.id}`}
-      state={{ origen: pathname }}
-      style={indice != null ? { '--i': indice } : undefined}
-      className={`press press-suave group grid grid-cols-[4.2rem_minmax(0,1fr)_auto] items-center gap-x-4 border-b border-regla-fria/60 py-5 hover:border-tinta sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:gap-x-8 sm:py-7 ${indice != null ? 'entra' : ''}`}
+      state={{ origen: pathname, fondo }}
+      className={`flex items-center gap-3 rounded-2xl border bg-sup p-3 transition-colors hover:border-borde-fuerte hover:bg-sup3/50 sm:p-4 ${estado === 'Vencido' ? 'border-venc-bd' : 'border-borde'} ${acento ? `border-l-4 ${acento}` : ''}`}
     >
-      <span className="flex flex-col">
-        <span className={`text-[2.4rem] leading-none tracking-[-0.02em] sm:text-[4rem] ${estado === 'Vencido' ? 'text-venc-tx' : 'text-tinta'}`}>{cifra}</span>
-        <span className="mt-1.5 text-xs leading-tight text-terc">{rotulo}</span>
+      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${colorIcono}`}>
+        <Icono size={22} aria-hidden="true" />
       </span>
-      <span className="min-w-0">
-        <span className="flex items-center gap-1.5 text-terc">
-          <Icono size={14} aria-hidden="true" />
-          <span className="truncate text-xs uppercase tracking-[0.08em]">{recibo.tipo}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-base font-bold">{recibo.empresa}</span>
+        <span className="block truncate text-sm text-suave">
+          {recibo.codigo} · Vence {formatoFecha(recibo.fechaLimite)}
         </span>
-        <span className="mt-1 line-clamp-2 text-[1.2rem] leading-tight sm:text-[1.75rem]">{recibo.empresa}</span>
-        <span className="mt-1 block truncate font-mono text-xs text-terc">{cuando(estado, dias, recibo.fechaLimite)} · {recibo.codigo}</span>
+        {compacta && (
+          <span className="mt-1 flex items-center gap-2">
+            <Insignia estado={estado} />
+          </span>
+        )}
       </span>
-      <span className="flex flex-col items-end gap-2">
-        <span className="text-[1.15rem] tracking-tight sm:text-[1.9rem]">{formatoSoles(recibo.monto)}</span>
-        <Insignia estado={estado} />
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        <span className="text-base font-bold">{formatoSoles(recibo.monto)}</span>
+        {!compacta && <Insignia estado={estado} />}
       </span>
+      <ChevronRight size={20} className="hidden shrink-0 text-terc sm:block" aria-hidden="true" />
     </Link>
   )
 }

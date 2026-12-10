@@ -1,5 +1,3 @@
 {
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
-  "crons": [{ "path": "/api/reporte-mensual", "schedule": "0 13 1 * *" }],
-  "functions": { "api/reporte-mensual.js": { "maxDuration": 30 } }
+  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }

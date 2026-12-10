@@ -6,7 +6,7 @@ import { Boton, Campo, Chip, Tarjeta, Ventana, claseInput } from '../components/
 import { TIPOS, LIMITE_MONTO, NOMBRE_MIN, NOMBRE_MAX, DIAS_MAXIMOS_RECIBO, CODIGO_MAX } from '../config/constantes'
 import { buscarDuplicado, crearRecibo, editarRecibo, motivoRechazo, obtenerRecibo } from '../data/store'
 import { useDatos } from '../data/useDatos'
-import { formatoFecha, hoyISO, FECHA_MINIMA, fechaMaximaRecibo, fechaEnRango } from '../utils/fechas'
+import { formatoFecha, hoyISO, fechaReal } from '../utils/fechas'
 import { formatoSoles, leerMonto } from '../utils/dinero'
 import { soloLetras, soloLetrasNumeros, soloMontoCuota, soloCodigo, codigoValido, limpiarNombre, errorDeRuc } from '../utils/validacion'
 
@@ -20,10 +20,8 @@ export default function ReciboFormPage() {
   const hoy = hoyISO() // fecha de hoy en Lima
   // La fecha límite va desde el inicio del año hasta 40 días después de hoy, al crear y al editar.
   // Una fecha ya pasada se acepta con aviso: el recibo queda como Vencido.
-  const fechaMinima = FECHA_MINIMA
-  const fechaMax = fechaMaximaRecibo() // hoy + 40 días
   const [original] = useState(() => (id ? obtenerRecibo(id) : null))
-  const { recibos } = useDatos()
+  const { recibos, proveedores = [] } = useDatos()
   const enVivo = id ? recibos.find((r) => r.id === id) : null // el recibo tal como está AHORA (otro dispositivo pudo cambiarlo)
   // Los préstamos se registran en su propia sección (menú Préstamos), no como recibo suelto.
   // Al editar, el tipo no se puede cambiar: cada tipo tiene su propio formato de código y sus reglas.
@@ -32,12 +30,14 @@ export default function ReciboFormPage() {
   // Al crear un recibo se empieza con Servicio para que el código aplique su límite desde el inicio.
   const [tipo, setTipo] = useState(original?.tipo ?? 'Servicio')
   const [empresa, setEmpresa] = useState(original?.empresa ?? '')
+  const [concepto, setConcepto] = useState(original?.concepto ?? '')
+  const [proveedorId, setProveedorId] = useState(original?.proveedorId || '')
   const [titular, setTitular] = useState(original?.titular ?? '')
   const [codigo, setCodigo] = useState(original?.codigo ?? '')
   const [fecha, setFecha] = useState(() => {
     if (original) return original.fechaLimite
     const deCalendario = consulta.get('fecha')
-    return fechaEnRango(deCalendario, fechaMinima, fechaMax) ? deCalendario : hoy
+    return fechaReal(deCalendario) ? deCalendario : hoy
   })
   const [monto, setMonto] = useState(original ? original.monto.toFixed(2) : '')
   const [errores, setErrores] = useState({})
@@ -53,7 +53,7 @@ export default function ReciboFormPage() {
   const ayudaEmpresa = esProveedor
     ? 'Solo letras, números y espacios. Si escribes el RUC, debe tener 11 dígitos y ser válido.'
     : 'Solo letras y signos de nombre. No se permiten números.'
-  const limpiarEmpresa = esProveedor ? soloLetrasNumeros : soloLetras
+  const limpiarEmpresa = (valor) => valor
 
   const placeholderCodigo = esProveedor ? 'Ej.: F001000231' : esImpuesto ? 'Ej.: 0621' : 'Ej.: 20250412'
 
@@ -61,22 +61,22 @@ export default function ReciboFormPage() {
   const bloqueo = !editando
     ? null
     : !original
-      ? ['No encontramos este recibo', 'Es posible que ya haya sido eliminado.']
+      ? ['No encontramos esta obligación', 'Es posible que ya haya sido eliminada.']
       : original.prestamoId
         ? ['Las cuotas de un préstamo no se pueden editar', 'Solo se pagan o corrigen desde su detalle.']
         : original.estado === 'Pagado'
-          ? ['Un recibo pagado no se puede editar', 'Corrige el pago desde su detalle.']
+          ? ['Una obligación pagada no se puede editar', 'Corrige el pago desde su detalle.']
           : !enVivo
-            ? ['Este recibo ya no existe', 'Se eliminó desde otro dispositivo mientras lo editabas.']
+            ? ['Esta obligación ya no existe', 'Se eliminó desde otro dispositivo mientras la editabas.']
             : enVivo.estado === 'Pagado'
-              ? ['Este recibo se acaba de pagar', 'Otro dispositivo lo pagó mientras lo editabas, así que ya no se puede editar. Corrige el pago desde su detalle.']
+              ? ['Esta obligación se acaba de pagar', 'Otro dispositivo la pagó mientras la editabas, así que ya no se puede editar. Corrige el pago desde su detalle.']
               : null
   if (bloqueo) {
     return (
       <Tarjeta className="mx-auto max-w-lg p-6 text-center">
-        <p className="font-display text-xl font-semibold">{bloqueo[0]}</p>
+        <p className="text-lg font-bold">{bloqueo[0]}</p>
         <p className="mt-1 text-suave">{bloqueo[1]}</p>
-        <Link to={enVivo ? `/recibos/${id}` : '/'} replace state={{ origen }} className="mt-4 press inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-sobre-brasa hover:bg-brand-dark">
+        <Link to={enVivo ? `/recibos/${id}` : '/deudas'} replace state={{ origen }} className="mt-4 inline-flex min-h-12 items-center rounded-full bg-brand px-5 font-semibold text-white">
           Volver
         </Link>
       </Tarjeta>
@@ -85,24 +85,19 @@ export default function ReciboFormPage() {
 
   function validar() {
     const e = {}
-    if (!tipo) e.tipo = 'Elige el tipo de recibo.'
+    if (!tipo) e.tipo = 'Elige el tipo de obligación.'
     const nombreEmpresa = limpiarNombre(empresa)
     if (!nombreEmpresa) e.empresa = esProveedor ? 'Escribe la razón social o el RUC.' : esImpuesto ? 'Escribe el nombre de la entidad.' : 'Escribe el nombre de la empresa.'
     else if (!/[a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ]/.test(nombreEmpresa)) e.empresa = 'Escribe un nombre válido.'
-    else if (nombreEmpresa.length < NOMBRE_MIN) e.empresa = `El nombre debe tener al menos ${NOMBRE_MIN} caracteres.`
-    else if (esProveedor && errorDeRuc(nombreEmpresa)) e.empresa = errorDeRuc(nombreEmpresa)
     // Un recibo antiguo sin titular puede seguir sin él; uno nuevo (o que ya lo tiene) lo necesita
     const nombreTitular = limpiarNombre(titular)
     if (!nombreTitular) {
-      if (!editando || original.titular) e.titular = 'Escribe el nombre del titular.'
-    } else if (nombreTitular.length < NOMBRE_MIN) e.titular = `El nombre del titular debe tener al menos ${NOMBRE_MIN} caracteres.`
-    if (!codigo.trim()) e.codigo = 'Escribe el código del recibo.'
-    else if (codigo.trim().length > CODIGO_MAX) e.codigo = `El código no puede tener más de ${CODIGO_MAX} caracteres.`
-    else if (!codigoValido(codigo)) e.codigo = 'Escribe un código válido: letras, números y - _ / .'
-    if (!fecha) e.fecha = 'Elige la fecha límite de pago.'
-    else if (!fechaEnRango(fecha, fechaMinima, fechaMax) && !(editando && fecha === original.fechaLimite)) {
-      e.fecha = `La fecha límite debe estar entre el ${formatoFecha(fechaMinima)} y el ${formatoFecha(fechaMax)} (hoy + ${DIAS_MAXIMOS_RECIBO} días).`
+      if (editando && original.titular) e.titular = 'Escribe el nombre del titular.'
     }
+    if (codigo.trim().length > CODIGO_MAX) e.codigo = `El código no puede tener más de ${CODIGO_MAX} caracteres.`
+    else if (codigo.trim() && !codigoValido(codigo)) e.codigo = 'Escribe un código válido: letras, números y - _ / .'
+    if (!fecha) e.fecha = 'Elige la fecha límite de pago.'
+    else if (!fechaReal(fecha)) e.fecha = 'Elige una fecha válida.'
     const m = leerMonto(monto)
     if (monto.trim() === '') e.monto = 'Escribe el monto total.'
     else if (!(m > 0)) e.monto = 'Escribe un monto válido, mayor a cero.'
@@ -114,7 +109,7 @@ export default function ReciboFormPage() {
   // Advertencia que no impide guardar, pero conviene confirmar
   function advertencias() {
     const lista = []
-    if (fecha < hoy && !(editando && fecha === original.fechaLimite)) lista.push(`La fecha límite (${formatoFecha(fecha)}) ya pasó: el recibo quedará como Vencido.`)
+    if (fecha < hoy && !(editando && fecha === original.fechaLimite)) lista.push(`La fecha límite (${formatoFecha(fecha)}) ya pasó: la obligación quedará como vencida.`)
     return lista
   }
 
@@ -129,15 +124,17 @@ export default function ReciboFormPage() {
     const datos = {
       tipo,
       empresa,
+      concepto,
+      proveedorId: tipo === 'Proveedor' ? proveedorId || null : null,
       titular,
-      codigo,
+      codigo: codigo.trim() || `DEMO-${crypto.randomUUID().slice(0, 8)}`,
       fechaLimite: fecha,
       monto: leerMonto(monto),
     }
     // El código identifica al voucher: no puede repetirse en otro recibo. Al editar solo se
     // comprueba si se cambió el código (los recibos antiguos pueden tener códigos repetidos).
     const codigoCambio = !editando || codigo.trim().toLowerCase() !== original.codigo.trim().toLowerCase()
-    const previo = codigoCambio ? buscarDuplicado({ codigo }, editando ? id : null) : null
+    const previo = codigoCambio && codigo.trim() ? buscarDuplicado({ codigo }, editando ? id : null) : null
     if (previo) return setDuplicado(previo)
     if (!confirmado) {
       const lista = advertencias()
@@ -151,15 +148,15 @@ export default function ReciboFormPage() {
     }
     const nuevo = crearRecibo(datos)
     if (!nuevo) return mostrarRechazo()
-    navegar('/', { replace: true, state: { aviso: `Recibo guardado: ${nuevo.empresa}` } })
+    navegar('/deudas', { replace: true, state: { aviso: `Obligación guardada: ${nuevo.empresa}` } })
   }
 
   return (
-    <div className="max-w-3xl lg:ml-[14%]">
-      <Link to={editando ? `/recibos/${id}` : '/'} replace state={{ origen }} className="press mt-6 inline-flex min-h-11 items-center gap-2 text-[0.8rem] uppercase tracking-[0.12em] text-suave hover:text-tinta">
+    <div className="mx-auto max-w-2xl">
+      <Link to={editando ? `/recibos/${id}` : (origen || '/deudas')} replace state={{ origen }} className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
         <ArrowLeft size={20} aria-hidden="true" /> Volver
       </Link>
-      <h1 className="mt-8 text-[clamp(2.6rem,7vw,6rem)] tracking-[-0.02em]">{editando ? 'Editar recibo' : 'Nuevo recibo'}</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl">{editando ? 'Editar obligación' : 'Nueva obligación'}</h1>
 
       <form
         noValidate
@@ -168,18 +165,19 @@ export default function ReciboFormPage() {
           e.preventDefault()
           guardar()
         }}
-        className="mt-10 flex flex-col gap-6 border-t border-regla-fria/60 pt-8"
+        className="mt-5 flex flex-col gap-5 rounded-2xl border border-borde bg-sup p-4 sm:p-6"
       >
         <fieldset>
-          <legend className="mb-1.5 text-base font-semibold">Tipo de recibo</legend>
-          <div role="radiogroup" aria-label="Tipo de recibo" className="flex flex-wrap gap-2">
+          <legend className="mb-1.5 text-base font-semibold">Tipo de obligación</legend>
+          <div role="radiogroup" aria-label="Tipo de obligación" className="flex flex-wrap gap-2">
             {tiposDisponibles.map((t) => (
               <Chip key={t} activo={tipo === t} onClick={() => !editando && setTipo(t)}>
                 {t}
               </Chip>
             ))}
           </div>
-          {editando && <p className="mt-1 text-sm text-suave">El tipo de un recibo no se puede cambiar.</p>}
+          {!editando && <Link to="/prestamos/nuevo" className="mt-2 inline-block text-sm font-semibold text-brand underline">Registrar una deuda de préstamo</Link>}
+          {editando && <p className="mt-1 text-sm text-suave">El tipo de una obligación no se puede cambiar.</p>}
           {errores.tipo && (
             <p role="alert" className="mt-1 text-sm font-semibold text-venc-tx">
               {errores.tipo}
@@ -187,19 +185,21 @@ export default function ReciboFormPage() {
           )}
         </fieldset>
 
-        <Campo etiqueta={etiquetaEmpresa} id="f-empresa" error={errores.empresa} ayuda={ayudaEmpresa}>
+        {esProveedor && <div><label htmlFor="proveedor-select" className="mb-1.5 block font-semibold">Proveedor registrado</label><select id="proveedor-select" className={claseInput()} value={proveedorId} onChange={(e) => { setProveedorId(e.target.value); setEmpresa(proveedores.find((p) => p.id === e.target.value)?.nombre || '') }}><option value="">Selecciona un proveedor</option>{proveedores.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select><Link className="mt-2 inline-block text-brand underline" to="/proveedores">Registrar un proveedor</Link></div>}
+        {esProveedor && <Campo etiqueta="Concepto (opcional)" id="f-concepto"><input id="f-concepto" value={concepto} onChange={(e) => setConcepto(e.target.value)} className={claseInput()} placeholder="Ej.: Materiales de construcción" /></Campo>}
+        <Campo etiqueta={etiquetaEmpresa} id="f-empresa" error={errores.empresa}>
           <input
             id="f-empresa"
             autoComplete="off"
             maxLength={NOMBRE_MAX}
             value={empresa}
-            onChange={(e) => setEmpresa(limpiarEmpresa(e.target.value))}
+            onChange={(e) => { setEmpresa(limpiarEmpresa(e.target.value)); setProveedorId('') }}
             onBlur={() => setEmpresa(limpiarNombre(empresa))} // un solo espacio entre palabras
             placeholder={placeholderEmpresa}
             className={claseInput(errores.empresa)}
           />
         </Campo>
-        <Campo etiqueta="Nombre del titular" id="f-titular" error={errores.titular} ayuda="Persona o empresa a cuyo nombre está el recibo. Solo letras.">
+        <Campo etiqueta="Nombre del titular" id="f-titular" error={errores.titular} ayuda="Persona o empresa titular; admite tildes y signos habituales, como los puntos de S.A.C.">
           <input
             id="f-titular"
             autoComplete="off"
@@ -211,7 +211,7 @@ export default function ReciboFormPage() {
             className={claseInput(errores.titular)}
           />
         </Campo>
-        <Campo etiqueta="Código del recibo" id="f-codigo" error={errores.codigo}>
+        <Campo etiqueta="Código de la obligación (opcional)" id="f-codigo" error={errores.codigo} ayuda="Si lo dejas vacío se genera una referencia de prueba.">
           <input
             id="f-codigo"
             autoComplete="off"
@@ -228,7 +228,7 @@ export default function ReciboFormPage() {
             id="f-fecha"
             error={errores.fecha}
           >
-            <input id="f-fecha" type="date" min={fechaMinima} max={fechaMax} value={fecha} onChange={(e) => setFecha(e.target.value)} className={claseInput(errores.fecha)} />
+            <input id="f-fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={claseInput(errores.fecha)} />
           </Campo>
           <Campo etiqueta="Monto total" id="f-monto" error={errores.monto}>
             <div className="relative">
@@ -245,9 +245,9 @@ export default function ReciboFormPage() {
         )}
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Boton onClick={() => navegar(editando ? `/recibos/${id}` : '/', { replace: true, state: { origen } })}>Cancelar</Boton>
+          <Boton onClick={() => navegar(editando ? `/recibos/${id}` : (origen || '/deudas'), { replace: true, state: { origen } })}>Cancelar</Boton>
           <Boton variante="primario" type="submit" className="sm:min-w-56">
-            {editando ? 'Guardar cambios' : 'Guardar recibo'}
+            {editando ? 'Guardar cambios' : 'Guardar obligación'}
           </Boton>
         </div>
       </form>
@@ -257,13 +257,13 @@ export default function ReciboFormPage() {
         {duplicado && (
           <>
             <div className="flex items-center gap-3">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-pend-bg text-pend-tx">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-pend-bg text-pend-tx">
                 <AlertTriangle size={26} aria-hidden="true" />
               </span>
-              <h2 className="font-display text-2xl font-semibold">Este código ya está registrado</h2>
+              <h2 className="text-xl font-bold">Este código ya está registrado</h2>
             </div>
-            <p className="mt-3 text-suave">Ya existe un recibo con el mismo código:</p>
-            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl bg-tinta/[.04] p-4">
+            <p className="mt-3 text-suave">Ya existe una obligación con el mismo código:</p>
+            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl bg-slate-900/[.04] p-4">
               <dt className="text-suave">{duplicado.tipo === 'Proveedor' ? 'Razón Social / RUC' : duplicado.tipo === 'Impuesto' ? 'Entidad' : 'Empresa'}</dt>
               <dd className="font-semibold">{duplicado.empresa}</dd>
               <dt className="text-suave">Código</dt>
@@ -285,10 +285,10 @@ export default function ReciboFormPage() {
       {/* Advertencia: fecha pasada */}
       <Ventana abierta={avisos.length > 0} onCerrar={() => setAvisos([])} titulo="Revisa estos datos">
         <div className="flex items-center gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-pend-bg text-pend-tx">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-pend-bg text-pend-tx">
             <AlertTriangle size={26} aria-hidden="true" />
           </span>
-          <h2 className="font-display text-2xl font-semibold">Revisa estos datos</h2>
+          <h2 className="text-xl font-bold">Revisa estos datos</h2>
         </div>
         <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-suave">
           {avisos.map((a) => (

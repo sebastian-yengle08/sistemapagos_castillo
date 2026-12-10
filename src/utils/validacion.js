@@ -1,5 +1,5 @@
 // Validaciones de escritura reutilizables para los campos de la app.
-import { CODIGO_MAX } from '../config/constantes'
+import { CODIGO_MAX } from '../config/constantes.js'
 
 /** Solo letras (con tildes, ñ, ü), espacios y signos comunes en nombres de empresas. Sin números. */
 export function soloLetras(texto) {

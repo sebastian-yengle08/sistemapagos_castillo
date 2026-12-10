@@ -1,74 +1,52 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { definirActor, iniciarDatos, iniciarSincronizacion } from '../data/store'
-import { cerrarSesionNube, hayNube, iniciarSesionNube, sesionNube } from '../data/persistencia'
+import { PIN_HASHES } from '../config/pins'
+import { hashPin } from '../utils/hash'
+import { definirActor } from '../data/store'
 import { INACTIVIDAD_MIN } from '../config/constantes'
 
+const CLAVE_SESION = 'pagosCastillo.demo.sesion.v2'
 const AuthContext = createContext(null)
-const CLAVE_LOCAL = 'pagosCastillo.datos.v1'
 
-let sincronizando = false
-/** Carga los datos (ya con la sesión abierta) y deja la sincronización en marcha. */
-async function cargarDatos() {
-  await iniciarDatos()
-  if (!sincronizando) {
-    sincronizando = true
-    iniciarSincronizacion() // los cambios de otros dispositivos aparecen solos
+function leerSesion() {
+  try {
+    const p = sessionStorage.getItem(CLAVE_SESION)
+    if (p === 'asistente' || p === 'gerente') {
+      definirActor(p)
+      return p
+    }
+  } catch {
+    /* sin sessionStorage: se pide el PIN de nuevo */
   }
+  return null
 }
 
-/** Maneja quién ingresó (asistente o gerente) con su cuenta de correo y contraseña. */
+/** Maneja quién ingresó (asistente o gerente). La sesión vive en sessionStorage. */
 export function AuthProvider({ children }) {
-  const [perfil, setPerfil] = useState(null)
-  const [cargando, setCargando] = useState(true)
+  const [perfil, setPerfil] = useState(leerSesion)
 
-  // Al abrir la app: si esta pestaña ya tenía una sesión, se retoma sin pedir la contraseña otra vez
-  useEffect(() => {
-    let vivo = true
-    ;(async () => {
-      try {
-        const rol = await sesionNube()
-        if (rol) {
-          await cargarDatos()
-          definirActor(rol)
-          if (vivo) setPerfil(rol)
-        }
-      } finally {
-        if (vivo) setCargando(false)
-      }
-    })()
-    return () => {
-      vivo = false
+  /** Devuelve true si el PIN es correcto. El PIN identifica el perfil. */
+  const ingresar = useCallback(async (pin) => {
+    const h = await hashPin(pin)
+    const encontrado = Object.keys(PIN_HASHES).find((k) => PIN_HASHES[k] === h)
+    if (!encontrado) return false
+    try {
+      sessionStorage.setItem(CLAVE_SESION, encontrado)
+    } catch {
+      /* ignorar */
     }
-  }, [])
-
-  /** Entra con correo y contraseña. Lanza un Error con el mensaje para mostrar si algo falla. */
-  const ingresar = useCallback(async (correo, clave) => {
-    let rol
-    if (hayNube) {
-      rol = await iniciarSesionNube(correo, clave)
-    } else if (import.meta.env.DEV) {
-      // Solo para desarrollar sin Supabase: "gerente@..." entra como gerente y cualquier otro correo, como asistente
-      rol = /^gerente/i.test(correo.trim()) ? 'gerente' : 'asistente'
-    } else {
-      throw new Error('El sistema no está conectado a Supabase. Avisa al administrador.')
-    }
-    await cargarDatos()
-    definirActor(rol)
-    setPerfil(rol)
+    definirActor(encontrado)
+    setPerfil(encontrado)
+    return true
   }, [])
 
   const bloquear = useCallback(() => {
+    try {
+      sessionStorage.removeItem(CLAVE_SESION)
+    } catch {
+      /* ignorar */
+    }
     definirActor(null)
     setPerfil(null)
-    cerrarSesionNube().catch(() => {})
-    // Los datos que quedaron en este equipo se borran al salir
-    if (hayNube) {
-      try {
-        localStorage.removeItem(CLAVE_LOCAL)
-      } catch {
-        /* ignorar */
-      }
-    }
   }, [])
 
   // Si nadie toca la pantalla en INACTIVIDAD_MIN minutos, la sesión se cierra (por si queda abierta en un equipo compartido)
@@ -93,7 +71,7 @@ export function AuthProvider({ children }) {
     }
   }, [perfil, bloquear])
 
-  const valor = useMemo(() => ({ perfil, cargando, ingresar, bloquear }), [perfil, cargando, ingresar, bloquear])
+  const valor = useMemo(() => ({ perfil, ingresar, bloquear }), [perfil, ingresar, bloquear])
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>
 }
 

@@ -1,17 +1,21 @@
 // Rutas de la aplicación. Cada pantalla solo se muestra al perfil que corresponde.
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import Layout from './components/Layout'
 import AvisoError from './components/AvisoError'
-import LoginPage from './pages/LoginPage'
-import PlazosPage from './pages/PlazosPage'
-import PanoramaPage from './pages/PanoramaPage'
+import PinPage from './pages/PinPage'
+import DashboardPage from './pages/DashboardPage'
+import CalendarioPage from './pages/CalendarioPage'
+import AvisosPage from './pages/AvisosPage'
 import ReciboFormPage from './pages/ReciboFormPage'
 import ReciboDetallePage from './pages/ReciboDetallePage'
 import PrestamosPage from './pages/PrestamosPage'
 import PrestamoFormPage from './pages/PrestamoFormPage'
 import PrestamoDetallePage from './pages/PrestamoDetallePage'
 import HistorialPage from './pages/HistorialPage'
+import { DeudasPage, PagoSimuladoPage } from './pages/DeudasDemoPages'
+import { ProveedoresPage, MetodosPage, EstadisticasPage, ReportesPage } from './pages/AdministracionDemoPages'
+import { ConfiguracionPage } from './pages/ConfiguracionDemoPage'
 
 /** Deja pasar solo al perfil indicado; a los demás los manda al calendario. */
 function Solo({ perfil: permitido, children }) {
@@ -20,20 +24,26 @@ function Solo({ perfil: permitido, children }) {
 }
 
 export default function App() {
-  const { perfil, cargando } = useAuth()
-  if (cargando) return <p className="grid min-h-screen place-items-center text-suave" role="status">Cargando Pagos Castillo…</p>
-  if (!perfil) return <><LoginPage /><AvisoError /></>
+  const { perfil } = useAuth()
+  const location = useLocation()
+  const fondo = location.state?.fondo
+  if (!perfil) return <><PinPage /><AvisoError /></>
 
   return (
     <>
     <AvisoError />
-    <Routes>
+    <Routes location={fondo || location}>
       <Route element={<Layout />}>
-        <Route index element={<PlazosPage />} />
-        <Route path="panorama" element={<PanoramaPage />} />
-        {/* Pantallas retiradas: el calendario pasó a Panorama y los avisos a Inicio */}
-        <Route path="calendario" element={<Navigate to="/panorama" replace />} />
-        <Route path="avisos" element={<Navigate to="/" replace />} />
+        <Route index element={<DashboardPage />} />
+        <Route path="deudas" element={<DeudasPage />} />
+        <Route path="calendario" element={<CalendarioPage />} />
+        <Route path="proveedores" element={<ProveedoresPage />} />
+        <Route path="metodos" element={<Solo perfil="gerente"><MetodosPage /></Solo>} />
+        <Route path="estadisticas" element={<Solo perfil="gerente"><EstadisticasPage /></Solo>} />
+        <Route path="reportes" element={<Solo perfil="gerente"><ReportesPage /></Solo>} />
+        <Route path="configuracion" element={<ConfiguracionPage />} />
+        <Route path="recibos/:id/pagar" element={<Solo perfil="asistente"><PagoSimuladoPage /></Solo>} />
+        <Route path="avisos" element={<AvisosPage />} />
         <Route path="recibos/:id" element={<ReciboDetallePage />} />
         {/* Solo asistente (recibos y préstamos) */}
         <Route path="recibos/nuevo" element={<Solo perfil="asistente"><ReciboFormPage /></Solo>} />
@@ -47,6 +57,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    {fondo && <Routes><Route path="recibos/:id" element={<ReciboDetallePage />} /></Routes>}
     </>
   )
 }

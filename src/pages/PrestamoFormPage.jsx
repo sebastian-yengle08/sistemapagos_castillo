@@ -1,13 +1,14 @@
 // HU-08: nuevo préstamo o edición de un préstamo (solo asistente), con vista previa de cuotas.
 // El sistema no calcula intereses: el monto total es siempre (número de cuotas × monto de cada cuota).
 import { useMemo, useState } from 'react'
+import './operaciones.css'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Landmark } from 'lucide-react'
 import { Boton, Campo, Insignia, Tarjeta, Vacio, claseInput } from '../components/ui'
 import { calcularCuotas, crearPrestamo, editarPrestamo, motivoRechazo, obtenerPrestamo, planEdicionPrestamo } from '../data/store'
 import { useDatos } from '../data/useDatos'
 import { LIMITE_PRESTAMO, LIMITE_CUOTA, MAX_CUOTAS, NOMBRE_MIN, NOMBRE_MAX } from '../config/constantes'
-import { formatoFecha, hoyISO, FECHA_MINIMA, fechaMaxima } from '../utils/fechas'
+import { formatoFecha, hoyISO, fechaReal } from '../utils/fechas'
 import { formatoSoles, leerMonto } from '../utils/dinero'
 import { limpiarNombre, soloLetras, soloMontoCuota } from '../utils/validacion'
 
@@ -17,8 +18,6 @@ export default function PrestamoFormPage() {
   const navegar = useNavigate()
   const hoy = hoyISO() // fecha de hoy en Lima
   // La fecha de la cuota puede ir desde el inicio del año; una fecha pasada deja esa cuota como Vencida.
-  const fechaMinima = FECHA_MINIMA
-  const fechaMax = fechaMaxima() // hoy + 24 años
   const [original] = useState(() => (id ? obtenerPrestamo(id) : null))
   const { recibos } = useDatos()
 
@@ -42,7 +41,7 @@ export default function PrestamoFormPage() {
   const etiquetaFecha = primeraPendiente && primeraPendiente.cuota > 1 ? `Fecha de la cuota ${primeraPendiente.cuota}` : 'Fecha de la primera cuota'
   const fechaPendienteActual = primeraPendiente?.fechaLimite ?? null
   const fechaEsLaActual = editando && !!fechaPendienteActual && primera === fechaPendienteActual
-  const fechaOk = todasPagadas || (!!primera && primera <= fechaMax && (primera >= fechaMinima || fechaEsLaActual))
+  const fechaOk = todasPagadas || fechaReal(primera)
 
   const nCuotas = Number(num)
   const mCuota = leerMonto(cuota)
@@ -61,7 +60,7 @@ export default function PrestamoFormPage() {
   if (editando && !original) {
     return (
       <Vacio icono={Landmark} titulo="No encontramos este préstamo">
-        <Link to="/prestamos" replace className="mt-3 press inline-flex min-h-12 items-center rounded-xl bg-brand px-5 font-semibold text-sobre-brasa hover:bg-brand-dark">
+        <Link to="/prestamos" replace className="mt-3 inline-flex min-h-12 items-center rounded-full bg-brand px-5 font-semibold text-white">
           Ver préstamos
         </Link>
       </Vacio>
@@ -86,19 +85,13 @@ export default function PrestamoFormPage() {
     } else if (nombreTitular.length < NOMBRE_MIN) er.titular = `El nombre del titular debe tener al menos ${NOMBRE_MIN} caracteres.`
     if (!(Number.isInteger(nCuotas) && nCuotas >= 1 && nCuotas <= MAX_CUOTAS)) er.num = `Escribe cuántas cuotas son (de 1 a ${MAX_CUOTAS}).`
     else if (editando && cuotasOk && nCuotas < plan.minimoCuotas) er.num = `Ya hay cuotas pagadas hasta la ${plan.minimoCuotas}: no puede haber menos.`
-    if (cuotasOk && ultimaFecha > fechaMax) {
-      const mensaje = `La última cuota caería el ${formatoFecha(ultimaFecha)}, después del ${formatoFecha(fechaMax)}. ${editando ? 'Adelanta la fecha de las cuotas pendientes.' : 'Baja el número de cuotas o adelanta la primera fecha.'}`
-      if (editando) er.primera = mensaje
-      else er.num = mensaje
-    }
     if (!(montoCuotaEfectivo > 0)) er.cuota = 'Escribe el monto de cada cuota.'
     else if (montoCuotaEfectivo > LIMITE_CUOTA) er.cuota = 'El monto de cada cuota no puede superar los 10 dígitos.'
     if (!todasPagadas) {
       if (!primera) er.primera = `Elige la fecha de ${sujetoFecha}.`
-      else if (primera < fechaMinima && !fechaEsLaActual) er.primera = `La fecha de ${sujetoFecha} no puede ser anterior al ${formatoFecha(fechaMinima)}.`
-      else if (primera > fechaMax) er.primera = `La fecha de ${sujetoFecha} no puede ser posterior al ${formatoFecha(fechaMax)}.`
+      else if (!fechaReal(primera)) er.primera = 'Elige una fecha válida.'
     }
-    if (montoTotal > LIMITE_PRESTAMO) er.cuota = `El monto total del préstamo (suma de las cuotas) no puede superar ${formatoSoles(LIMITE_PRESTAMO)}. Baja el monto o el número de cuotas.`
+    if (montoTotal > LIMITE_PRESTAMO) er.cuota = `El total programado de cuotas no puede superar ${formatoSoles(LIMITE_PRESTAMO)}. Baja el monto o el número de cuotas.`
     setErrores(er)
     if (Object.keys(er).length) return
     const datos = { entidad, titular, montoTotal, numCuotas: nCuotas, montoCuota: montoCuotaEfectivo, primeraFecha: primera }
@@ -112,14 +105,14 @@ export default function PrestamoFormPage() {
   }
 
   return (
-    <div className="max-w-3xl lg:ml-[14%]">
-      <Link to={volverA} replace className="press mt-6 inline-flex min-h-11 items-center gap-2 text-[0.8rem] uppercase tracking-[0.12em] text-suave hover:text-tinta">
+    <div className="operations-page loan-form mx-auto max-w-2xl">
+      <Link to={volverA} replace className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
         <ArrowLeft size={20} aria-hidden="true" /> Volver
       </Link>
-      <h1 className="mt-8 text-[clamp(2.6rem,7vw,6rem)] tracking-[-0.02em]">{editando ? 'Editar préstamo' : 'Nuevo préstamo'}</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl">{editando ? 'Editar préstamo' : 'Nuevo préstamo'}</h1>
       <p className="mt-1 text-suave">Escribe la cuota tal como la cobra el banco: el sistema no calcula intereses, solo suma las cuotas para obtener el monto total. La mora o interés se agrega al registrar cada pago.</p>
       {editando && (
-        <p className={`mt-2 rounded-xl px-4 py-2 text-sm font-semibold ${hayPagos ? 'bg-pend-bg text-pend-tx' : 'bg-tinta/10 text-tinta'}`}>
+        <p className={`mt-2 rounded-xl px-4 py-2 text-sm font-semibold ${hayPagos ? 'bg-pend-bg text-pend-tx' : 'bg-brand/10 text-brand'}`}>
           {todasPagadas
             ? 'Todas las cuotas están pagadas. El monto de cada cuota ya no se puede cambiar.'
             : hayPagos
@@ -128,11 +121,11 @@ export default function PrestamoFormPage() {
         </p>
       )}
 
-      <form noValidate onSubmit={guardar} className="mt-10 flex flex-col gap-6 border-t border-regla-fria/60 pt-8">
+      <form noValidate onSubmit={guardar} className="mt-5 flex flex-col gap-5 rounded-2xl border border-borde bg-sup p-4 sm:p-6">
         <Campo etiqueta="Banco o entidad" id="p-ent" error={errores.entidad}>
           <input id="p-ent" maxLength={NOMBRE_MAX} value={entidad} onChange={(e) => setEntidad(soloLetras(e.target.value))} placeholder="Ej.: Banco de Crédito" className={claseInput(errores.entidad)} />
         </Campo>
-        <Campo etiqueta="Nombre del titular" id="p-tit" error={errores.titular} ayuda="Persona o empresa a cuyo nombre está el préstamo. Solo letras.">
+        <Campo etiqueta="Nombre del titular" id="p-tit" error={errores.titular} ayuda="Persona o empresa titular; admite tildes y signos habituales, como los puntos de S.A.C.">
           <input
             id="p-tit"
             autoComplete="off"
@@ -157,7 +150,7 @@ export default function PrestamoFormPage() {
               }}
               disabled={editando}
               placeholder="Ej.: 12"
-              className={`${claseInput(errores.num)} disabled:cursor-not-allowed disabled:bg-tinta/5 disabled:text-suave`}
+              className={`${claseInput(errores.num)} disabled:cursor-not-allowed disabled:bg-slate-900/[.05] disabled:text-suave`}
             />
           </Campo>
           <Campo etiqueta="Monto de cada cuota" id="p-cuo" error={errores.cuota} ayuda={cuotaBloqueada ? 'Bloqueado: ya hay cuotas pagadas. Solo se puede cambiar si no hay ningún pago.' : 'Máximo 10 dígitos. Se aplica a las cuotas pendientes.'}>
@@ -171,7 +164,7 @@ export default function PrestamoFormPage() {
                 onChange={(e) => setCuota(soloMontoCuota(e.target.value))}
                 disabled={cuotaBloqueada}
                 placeholder="0.00"
-                className={`${claseInput(errores.cuota)} pl-11 disabled:cursor-not-allowed disabled:bg-tinta/5 disabled:text-suave`}
+                className={`${claseInput(errores.cuota)} pl-11 disabled:cursor-not-allowed disabled:bg-slate-900/[.05] disabled:text-suave`}
               />
             </div>
           </Campo>
@@ -183,19 +176,17 @@ export default function PrestamoFormPage() {
               todasPagadas
                 ? 'Todas las cuotas están pagadas.'
                 : primeraPendiente && primeraPendiente.cuota > 1
-                  ? `Desde el ${formatoFecha(fechaMinima)}. Las cuotas pendientes se reprograman desde esta fecha; las que queden en el pasado figuran como Vencidas.`
-                  : `Desde el ${formatoFecha(fechaMinima)}. Las cuotas con fecha pasada figuran como Vencidas.`
+                  ? 'Las cuotas pendientes se reprograman desde esta fecha.'
+                  : 'Las cuotas con fecha pasada figuran como vencidas.'
             }
           >
             <input
               id="p-fec"
               type="date"
-              min={fechaMinima}
-              max={fechaMax}
               value={primera}
               onChange={(e) => setPrimeraManual(e.target.value)}
               disabled={todasPagadas}
-              className={`${claseInput(errores.primera)} disabled:cursor-not-allowed disabled:bg-tinta/5 disabled:text-suave`}
+              className={`${claseInput(errores.primera)} disabled:cursor-not-allowed disabled:bg-slate-900/[.05] disabled:text-suave`}
             />
           </Campo>
         </div>
@@ -203,23 +194,23 @@ export default function PrestamoFormPage() {
         {/* Monto total calculado automáticamente */}
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-brand/10 px-4 py-3" aria-live="polite">
           <div>
-            <p className="font-semibold">Monto total del préstamo</p>
+            <p className="font-semibold">Total programado de cuotas</p>
             <p className="text-sm text-suave">{montoTotal > 0 ? `${plan.cuotas.length} cuotas` : 'Se calcula con el número de cuotas y el monto de cada cuota'}</p>
           </div>
-          <p className="font-display text-3xl font-semibold text-tinta">{formatoSoles(montoTotal)}</p>
+          <p className="text-2xl font-bold text-brand">{formatoSoles(montoTotal)}</p>
         </div>
 
         {/* Vista previa de las cuotas */}
         <section aria-labelledby="vp">
-          <h2 id="vp" className="font-display text-xl font-semibold">
+          <h2 id="vp" className="text-lg font-bold">
             Vista previa de cuotas
           </h2>
           {plan.cuotas.length === 0 ? (
-            <p className="mt-2 rounded-xl bg-tinta/[.04] p-4 text-suave">Llena el número de cuotas, el monto y la fecha de la primera cuota para ver aquí cómo quedarán.</p>
+            <p className="mt-2 rounded-xl bg-slate-900/[.04] p-4 text-suave">Llena el número de cuotas, el monto y la fecha de la primera cuota para ver aquí cómo quedarán.</p>
           ) : (
             <Tarjeta className="mt-2 max-h-72 overflow-y-auto">
               <table className="w-full text-left">
-                <thead className="sticky top-0 bg-sup3 text-sm text-suave">
+                <thead className="sticky top-0 bg-slate-100 text-sm text-suave">
                   <tr>
                     <th className="px-4 py-2 font-semibold">Cuota</th>
                     <th className="px-4 py-2 font-semibold">Vence</th>
@@ -227,7 +218,7 @@ export default function PrestamoFormPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {plan.cuotas.map((c) => (
+                  {plan.cuotas.filter((c) => !c.pagada).map((c) => (
                     <tr key={c.numero} className="border-t border-borde">
                       <td className="px-4 py-2 font-semibold">
                         {c.numero} de {plan.cuotas.length}

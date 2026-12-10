@@ -120,16 +120,3 @@ drop table if exists public.ajustes;
 -- Titular: nombre de la persona o empresa a cuyo nombre está el recibo o el préstamo.
 alter table public.recibos   add column if not exists titular text;
 alter table public.prestamos add column if not exists titular text;
-
--- Registro de los reportes mensuales enviados por correo (sirve también para limitar el botón "Enviar reporte ahora").
-create table if not exists public.reportes_enviados (
-  id          uuid primary key default gen_random_uuid(),
-  mes         text not null,
-  origen      text not null,            -- 'automatico' (día 1) o 'manual' (botón del gerente)
-  pagos       integer not null default 0,
-  total       numeric(14,2) not null default 0,
-  enviado_en  timestamptz not null default now()
-);
-alter table public.reportes_enviados enable row level security;
-drop policy if exists "prototipo reportes" on public.reportes_enviados;
-create policy "prototipo reportes" on public.reportes_enviados for all to anon using (true) with check (true);

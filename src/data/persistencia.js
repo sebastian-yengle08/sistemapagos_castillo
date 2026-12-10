@@ -6,49 +6,9 @@ import { blobADataUrl } from '../utils/imagen'
 const URL = import.meta.env.VITE_SUPABASE_URL
 const CLAVE = import.meta.env.VITE_SUPABASE_ANON_KEY
 
-export const hayNube = !!(URL && CLAVE)
-// La sesión vive en sessionStorage: al cerrar la pestaña hay que volver a entrar.
-const nube = hayNube ? createClient(URL, CLAVE, { auth: { persistSession: true, autoRefreshToken: true, storage: window.sessionStorage } }) : null
-
-// ── Acceso con correo y contraseña (Supabase Auth) ───────────────────────────
-// El perfil sale de la cuenta: app_metadata.rol = 'asistente' | 'gerente' (solo se puede poner desde Supabase).
-const rolDe = (usuario) => {
-  const r = usuario?.app_metadata?.rol
-  return r === 'asistente' || r === 'gerente' ? r : null
-}
-
-/** Entra con correo y contraseña. Devuelve el perfil ('asistente' | 'gerente') o lanza un Error con un mensaje claro. */
-export async function iniciarSesionNube(correo, clave) {
-  const { data, error } = await nube.auth.signInWithPassword({ email: correo.trim(), password: clave })
-  if (error) {
-    const sinRed = /fetch|network/i.test(error.message)
-    throw new Error(sinRed ? 'No hay conexión. Revisa tu internet e inténtalo de nuevo.' : 'Correo o contraseña incorrectos.')
-  }
-  const rol = rolDe(data.user)
-  if (!rol) {
-    await nube.auth.signOut()
-    throw new Error('Esta cuenta aún no tiene un perfil asignado. Pide al administrador que se lo asigne.')
-  }
-  return rol
-}
-
-/** Perfil de la sesión que ya estaba abierta en esta pestaña (o null). */
-export async function sesionNube() {
-  if (!nube) return null
-  const { data } = await nube.auth.getSession()
-  return rolDe(data.session?.user)
-}
-
-export async function cerrarSesionNube() {
-  if (nube) await nube.auth.signOut()
-}
-
-/** Token de la sesión, para pedirle al servidor acciones solo del gerente (reporte por correo). */
-export async function tokenNube() {
-  if (!nube) return null
-  const { data } = await nube.auth.getSession()
-  return data.session?.access_token ?? null
-}
+// La demostración permanece aislada incluso cuando hay variables de Supabase.
+export const hayNube = false
+const nube = hayNube ? createClient(URL, CLAVE, { auth: { persistSession: false } }) : null
 
 const iso = (t) => (t ? new Date(t).toISOString() : t)
 
