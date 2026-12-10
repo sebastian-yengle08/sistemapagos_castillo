@@ -19,3 +19,6 @@ export const ANIOS_MAXIMOS = 24 // Las fechas pueden llegar hasta 24 años despu
 export const MAX_ARCHIVO_MB = 25 // Peso máximo de una foto antes de reducirla
 export const MIN_LADO_FOTO = 200 // Lado menor mínimo (en píxeles) de una foto de voucher
 export const INACTIVIDAD_MIN = 15 // Minutos sin usar la app para cerrar la sesión
+// Hora fija del aviso diario al dispositivo (Lima). Debe coincidir con HORA_AVISO de api/_lib/push.js y con el cron
+// de vercel.json (14:00 UTC). preferencias.hora_aviso no se usa: con un cron diario no hay horas por usuario.
+export const HORA_AVISO_PUSH = '09:00'
