@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "setup:local": "node supabase/setup.local.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test:db": "node supabase/tests/seguridad.pglite.mjs",

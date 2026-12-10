@@ -1,18 +1,23 @@
 # Pagos Castillo
 
-Aplicación en React, Vite y Tailwind CSS con Supabase. **Etapa actual: 3.1.C** — el ingreso ya es real (Supabase Auth); los módulos financieros se conectan a la base en la etapa 3.1.D.
+Aplicación en React, Vite y Tailwind CSS con Supabase.
 
 ## Ejecutar
 
-```sh
-npm install
-cp .env.example .env.local   # completar VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY (solo claves públicas)
+Requisitos: Node.js 20.19 o posterior de la serie 20, o 22.12 o posterior; Docker Desktop instalado y ejecutándose.
+Desde la raíz del proyecto, en PowerShell u otra terminal:
+
+```powershell
+npm ci
+npm run setup:local
 npm run dev
 ```
 
-Se ingresa con **correo y contraseña** de una cuenta de Supabase con perfil `gerente` o `asistente`. No hay PIN, registro público ni modo demostración. Crear las cuentas y asignar roles: [`docs/backend/autenticacion.md`](docs/backend/autenticacion.md). Sin las variables de Supabase, la pantalla de ingreso muestra un error de configuración.
+Si PowerShell bloquea `npm.ps1`, usa los mismos comandos con `npm.cmd` en lugar de `npm`.
 
-Mientras la integración de datos no esté lista (`src/config/integracion.js`), una cuenta autenticada ve el armazón y la navegación de su perfil, pero los módulos financieros indican que se conectan en la siguiente etapa y no muestran ni modifican datos locales.
+El segundo comando inicia Supabase local con la CLI fijada, aplica migraciones pendientes, prepara datos sintéticos y muestra las cuentas locales de gerente y asistente. Los archivos `.env.local` y `.env.test.local` no se versionan ni se sobrescriben. Si ya existen pero no corresponden a la instancia local, el comando se detiene para que revises su configuración.
+
+Abre la dirección indicada por Vite. Para volver a consultar las credenciales sintéticas, ejecuta `npm run setup:local` de nuevo o abre `.env.test.local` localmente. Para detener Supabase sin borrar sus datos: `npx supabase@3.5.0 stop`. La aplicación no habilita pagos directos ni envíos externos.
 
 ## Base de datos
 
