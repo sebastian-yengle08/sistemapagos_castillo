@@ -30,24 +30,10 @@ export function guardarProveedor(datos) {
   return proveedor
 }
 
-export function guardarMetodo(datos) {
-  if (actor !== 'gerente' || !datos.alias?.trim()) return null
-  const metodo = { ...datos, id: datos.id || nuevoId('met'), activo: datos.activo !== false }
-  if (!metodo.activo) metodo.predeterminado = false
-  let metodos = (estado.metodos || []).filter((m) => m.id !== metodo.id)
-  if (metodo.predeterminado) metodos = metodos.map((m) => ({ ...m, predeterminado: false }))
-  publicar({ ...estado, metodos: [...metodos, metodo] })
-  return metodo
-}
-
 export function guardarPreferencias(cambios) {
   if (actor !== 'gerente') return false
   publicar({ ...estado, preferencias: { ...estado.preferencias, ...cambios } })
   return true
-}
-
-export function restablecerDemo() {
-  return false
 }
 
 export function iniciarPagoSimulado(id, metodoId) {

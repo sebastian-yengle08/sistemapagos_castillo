@@ -22,7 +22,7 @@ const accesosMoviles = {
   gerente: ['/', '/deudas', '/estadisticas'],
 }
 const menus = {
-  asistente: [...shared, ['/proveedores', 'Proveedores', Users], ['/configuracion', 'Configuración', Settings]],
+  asistente: [...shared, ['/proveedores', 'Proveedores', Users], ['/metodos', 'Medios de pago', CreditCard], ['/configuracion', 'Configuración', Settings]],
   gerente: [...shared, ['/estadisticas', 'Panorama', BarChart3], ['/reportes', 'Reportes', FileText], ['/metodos', 'Medios de pago', CreditCard], ['/proveedores', 'Proveedores', Users], ['/configuracion', 'Configuración', Settings], ['/historial', 'Historial', History]],
 }
 
