@@ -605,8 +605,11 @@ describe('Revisión de seguridad', () => {
     assert.ok(tiene('politica_storage_sin_bucket', 'acceso general'), 'la política sin bucket NO se borra a ciegas: se señala')
     assert.ok(tiene('politica_permisiva_publica', 'push abierta'), 'política abierta en push_suscripciones')
     assert.ok(tiene('permiso_anon_en_tabla', 'push_suscripciones'), 'anon tiene permisos sobre push_suscripciones')
-    assert.ok(tiene('tabla_no_gestionada', 'push_suscripciones'))
     assert.ok(!tiene('politica_permisiva_publica', 'prototipo'), 'las políticas del prototipo desaparecieron')
+    // La migración 8 (aditiva) cierra push_suscripciones sin borrar la tabla ni sus filas
+    await d.exec(leer(migraciones[7]))
+    const h2 = (await admin(d, `select hallazgo, objeto from verificar_seguridad() where objeto like '%push%'`)).rows
+    assert.deepEqual(h2, [], 'tras la 8, push_suscripciones queda sin política ni permisos abiertos')
   })
 
   test('sin perfil, rol inválido, rol con otra capitalización o inexistente: acceso denegado en todo', async () => {
@@ -619,5 +622,127 @@ describe('Revisión de seguridad', () => {
       falla(await como(db, u, `select public.registrar_pago('x',0,'${hoy}','Yape','x','x')`), /solo_asistente/)
       assert.equal((await como(db, u, `select 1 from storage.objects`)).n, 0)
     }
+  })
+})
+
+// ═══ 9. Escenario A: instalación limpia ═════════════════════════════════════
+describe('9 · escenario A: instalación limpia', () => {
+  test('crea todas las estructuras, cierra reportes/push y no deja hallazgos', async () => {
+    const db = await nuevaBase()
+    const tablas = (await admin(db, `select tablename t from pg_tables where schemaname='public' order by 1`)).rows.map((r) => r.t)
+    for (const t of ['recibos','prestamos','historial','pagos','proveedores','medios_pago','medios_pago_secreto','transacciones_pago',
+                     'preferencias','perfiles','reportes_enviados','push_suscripciones']) assert.ok(tablas.includes(t), `falta ${t}`)
+    assert.deepEqual((await admin(db, `select * from verificar_seguridad()`)).rows, [])
+    falla(await como(db, 'anon', `select * from reportes_enviados`), /42501/)
+    assert.equal((await como(db, A, `select 1 from reportes_enviados`)).n, 0)  // la política solo deja ver al gerente
+  })
+  test('reportes_enviados: el gerente lee, el asistente no ve filas, nadie del cliente escribe; push_suscripciones cerrada', async () => {
+    const db = await nuevaBase()
+    await admin(db, `insert into reportes_enviados (mes, origen) values ('2026-11','manual')`)
+    assert.equal((await como(db, G, `select 1 from reportes_enviados`)).n, 1)
+    assert.equal((await como(db, A, `select 1 from reportes_enviados`)).n, 0)
+    falla(await como(db, G, `insert into reportes_enviados (mes, origen) values ('2026-12','manual')`), /42501/)
+    falla(await como(db, G, `delete from reportes_enviados`), /42501/)
+    for (const quien of ['anon', G, A]) falla(await como(db, quien, `select * from push_suscripciones`), /42501/)
+  })
+})
+
+// ═══ 10. Escenario B: actualización desde el esquema heredado ═══════════════
+// Reconstruye el esquema del prototipo (rama feat/avisos-push) con políticas abiertas, bucket público y datos sintéticos.
+// NO es una exportación del remoto real: la compatibilidad con la base real sigue SIN declararse hasta inspeccionarla.
+describe('10 · escenario B: actualización desde el esquema heredado', () => {
+  const fixture = readFileSync(path.join(raiz, 'tests', 'fixtures', 'esquema_heredado.sql'), 'utf8')
+  let db
+  const antes = {}
+  before(async () => {
+    db = new PGlite()
+    await db.exec(ARMAZON)
+    await db.exec(`insert into auth.users (id, email, raw_app_meta_data) values
+      ('${G}','g@prueba.test','{"rol":"gerente"}'), ('${A}','a@prueba.test','{"rol":"asistente"}')`)
+    await db.exec(fixture)
+    await db.exec(`
+      insert into public.prestamos (id, entidad, monto_total, num_cuotas, monto_cuota, primera_fecha, correlativo, titular)
+        values ('p_viejo','Banco Prueba',300,3,100,'2026-10-15',1,'Titular Uno');
+      insert into public.recibos (id,tipo,empresa,codigo,fecha_limite,monto,igv,estado,pago,prestamo_id,cuota) values
+        ('r_pend','Servicio','Luz Prueba','LUZ-1','2026-12-20',150.50,null,'Pendiente',null,null,null),
+        ('r_pag','Proveedor','Prov Prueba','PROV-1','2026-11-30',200,36,'Pagado',
+           '{"monto":205,"interes":5,"fecha":"2026-11-28","medio":"Yape","fotoPath":"viejo/a.jpg"}',null,null),
+        ('r_c1','Préstamo','Banco Prueba','PRE-0001-1','2026-10-15',100,null,'Pagado',
+           '{"monto":100,"interes":0,"fecha":"2026-10-14","medio":"Transferencia"}','p_viejo',1),
+        ('r_c2','Préstamo','Banco Prueba','PRE-0001-2','2026-11-15',100,null,'Pendiente',null,'p_viejo',2),
+        ('r_c3','Préstamo','Banco Prueba','PRE-0001-3','2026-12-15',100,null,'Pendiente',null,'p_viejo',3),
+        ('r_malo','Servicio','Agua Prueba','AGUA-1','2026-11-10',80,null,'Pagado','{"monto":"abc","fecha":"ayer"}',null,null);
+      insert into public.historial (id, perfil, accion, texto) values ('h1','Asistente','pago','Pagó r_pag'), ('h2','Gerente','x','texto');
+      insert into public.reportes_enviados (mes, origen, pagos, total) values ('2026-10','automatico',3,450);
+      insert into public.push_suscripciones (endpoint, datos, rol) values ('https://push.ejemplo.test/1','{"keys":{}}','asistente');
+      insert into storage.objects (bucket_id, name) values ('vouchers','viejo/a.jpg');`)
+    // Estado heredado antes de migrar (para comparar después)
+    antes.recibos = (await db.query(`select id, tipo, empresa, codigo, fecha_limite::text f, monto::text m, estado, prestamo_id, cuota from recibos order by id`)).rows
+    antes.hist = (await db.query(`select count(*)::int n from historial`)).rows[0].n
+    antes.expuesto = (await db.query(`select count(*)::int n from pg_policies where policyname like 'prototipo%' or policyname like 'acceso%'`)).rows[0].n
+    for (const f of migraciones) await db.exec(leer(f))
+  })
+
+  test('el esquema heredado era realmente inseguro antes de migrar (la prueba parte de una base abierta)', () => {
+    assert.ok(antes.expuesto >= 6)
+  })
+  test('conserva todos los registros y relaciones, sin pérdida', async () => {
+    const despues = (await admin(db, `select id, tipo, empresa, codigo, fecha_limite::text f, monto::text m, estado, prestamo_id, cuota from recibos order by id`)).rows
+    assert.deepEqual(despues, antes.recibos)
+    assert.equal((await admin(db, `select count(*)::int n from prestamos where id='p_viejo'`)).rows[0].n, 1)
+    assert.equal((await admin(db, `select count(*)::int n from recibos where prestamo_id='p_viejo'`)).rows[0].n, 3)
+    assert.ok((await admin(db, `select count(*)::int n from historial where id in ('h1','h2')`)).rows[0].n === 2)
+    assert.equal((await admin(db, `select count(*)::int n from reportes_enviados`)).rows[0].n, 1)
+    assert.equal((await admin(db, `select count(*)::int n from push_suscripciones`)).rows[0].n, 1)
+    assert.equal((await admin(db, `select count(*)::int n from storage.objects where name='viejo/a.jpg'`)).rows[0].n, 1)
+    assert.equal((await admin(db, `select count(*)::int n from recibos where pago is not null`)).rows[0].n, 3, 'recibos.pago no se borra')
+  })
+  test('migra los pagos jsonb legibles; el ilegible queda reportado, nada se inventa', async () => {
+    const p = (await admin(db, `select recibo_id, monto::text m, interes::text i, fecha::text f, medio, origen from pagos order by recibo_id`)).rows
+    assert.deepEqual(p.map((x) => x.recibo_id), ['r_c1', 'r_pag'])
+    const pag = p.find((x) => x.recibo_id === 'r_pag')
+    assert.deepEqual([pag.m, pag.i, pag.f, pag.medio, pag.origen], ['205.00', '5.00', '2026-11-28', 'Yape', 'migrado'])
+    const v = (await admin(db, `select chequeo, cantidad::int c from verificar_migracion_pagos()`)).rows
+    const get = (k) => v.find((x) => x.chequeo.startsWith(k))?.c
+    assert.equal(get('json_sin_migrar'), 1)
+    assert.equal(get('pagado_sin_pago'), 1)
+    assert.equal(get('pagos_migrados'), 2)
+  })
+  test('elimina las políticas inseguras: anon no ve nada, el bucket queda privado, sin hallazgos', async () => {
+    for (const t of ['recibos', 'prestamos', 'historial', 'pagos', 'reportes_enviados', 'push_suscripciones']) {
+      falla(await como(db, 'anon', `select * from ${t}`), /42501/, `anon aún lee ${t}`)
+    }
+    assert.equal((await admin(db, `select public from storage.buckets where id='vouchers'`)).rows[0].public, false)
+    const anonStorage = await como(db, 'anon', `select 1 from storage.objects`)
+    assert.ok(!anonStorage.ok || anonStorage.n === 0, 'anon no ve comprobantes')
+    const hallazgos = (await admin(db, `select * from verificar_seguridad()`)).rows
+    assert.deepEqual(hallazgos, [])
+    // El "authenticated using (true)" de acceso.sql tampoco sobrevive: una cuenta sin rol no ve nada
+    assert.equal((await como(db, N, `select 1 from recibos`)).n, 0)
+    assert.equal((await como(db, A, `select 1 from reportes_enviados`)).n, 0)
+  })
+  test('las restricciones nuevas aceptan lo heredado y la base sigue funcionando (RPC sobre datos migrados)', async () => {
+    assert.equal((await como(db, A, `select count(*)::int n from recibos`)).rows[0].n, 6)
+    // pagar la cuota 2 del préstamo heredado
+    const ruta = await subir(db, A)
+    const r = await como(db, A, `select public.registrar_pago('r_c2', 0, '${hoy}'::date, 'Yape', $1, $2) as id`, [ruta, huella()])
+    exito(r, 'registrar_pago sobre cuota heredada')
+    assert.equal((await admin(db, `select estado from recibos where id='r_c2'`)).rows[0].estado, 'Pagado')
+    // el recibo pendiente heredado se puede editar y pagar
+    exito(await como(db, A, `update recibos set monto = 151 where id = 'r_pend'`))
+    exito(await pagar(db, 'r_pend'), 'pagar recibo heredado')
+    // la auditoría registra lo nuevo y conserva el historial viejo
+    assert.ok((await admin(db, `select count(*)::int n from historial`)).rows[0].n > antes.hist)
+    assert.equal((await admin(db, `select count(*)::int n from historial where id='h1'`)).rows[0].n, 1)
+    // crear un préstamo nuevo no choca con el correlativo heredado
+    const c = await como(db, A, `select public.crear_prestamo('Banco Dos', 'Titular Dos', 2, 100, '2027-01-15'::date) as id`)
+    exito(c, 'crear_prestamo con correlativo heredado')
+    assert.equal((await admin(db, `select count(*)::int n from recibos where prestamo_id = $1`, [c.rows[0].id])).rows[0].n, 2)
+  })
+  test('repetir las migraciones sobre la base ya migrada no cambia nada', async () => {
+    const antesN = (await admin(db, `select (select count(*) from pagos)::int p, (select count(*) from recibos)::int r`)).rows[0]
+    for (const f of migraciones) await db.exec(leer(f))
+    assert.deepEqual((await admin(db, `select (select count(*) from pagos)::int p, (select count(*) from recibos)::int r`)).rows[0], antesN)
+    assert.deepEqual((await admin(db, `select * from verificar_seguridad()`)).rows, [])
   })
 })
