@@ -888,3 +888,173 @@ describe('11 · reporte mensual: reserva atómica, estados e idempotencia', () =
     assert.equal((await fila(db, r.rows[0].id)).error_codigo.length, 40, 'el código de error se recorta, nunca se guarda una respuesta larga')
   })
 })
+
+// ═══ 12. Avisos push (migración 11) ═════════════════════════════════════════
+describe('12 · avisos push: suscripciones por usuario, vencimientos de hoy e idempotencia', () => {
+  const servicio = async (db, sql, params) => { await db.exec(`reset role; select set_config('request.jwt.claims', '', false); set role service_role`); return intentar(db, sql, params) }
+  const P256 = 'B' + 'A'.repeat(86)   // 87 caracteres base64url (65 bytes)
+  const AUTH = 'C'.repeat(22)         // 22 caracteres base64url (16 bytes)
+  const ep = (n) => `https://fcm.googleapis.com/fcm/send/prueba-${n}`
+  const registrar = (db, usuario, endpoint, p = P256, a = AUTH) =>
+    servicio(db, `select public.registrar_suscripcion_push($1::uuid, $2, $3, $4) as id`, [usuario, endpoint, p, a])
+  const confirmar = (db, id, usuario) => servicio(db, `select public.confirmar_suscripcion_push($1::uuid, $2::uuid)`, [id, usuario])
+  const estado = async (db, usuario, endpoint) => (await servicio(db, `select public.estado_suscripcion_push($1::uuid, $2) as e`, [usuario, endpoint])).rows[0].e
+  const delDia = (db, fecha = hoy) => servicio(db, `select * from public.avisos_push_del_dia($1::date)`, [fecha])
+  const reservar = (db, sus, usuario, evento = 'vence_hoy', recibo = null, fecha = hoy) =>
+    servicio(db, `select * from public.reservar_aviso_push($1::uuid, $2::uuid, $3::date, $4, $5)`, [sus, usuario, fecha, evento, recibo])
+  const finalizar = (db, id, est, error = null) => servicio(db, `select public.finalizar_aviso_push($1::uuid, $2, $3)`, [id, est, error])
+  const activarAvisos = (db, valor = true) => admin(db, `update preferencias set notificaciones = $1 where id = true`, [valor])
+  const reciboHoy = async (db, extra = {}) => {
+    const id = await nuevoRecibo(db, extra)
+    await admin(db, `update recibos set fecha_limite = $1::date where id = $2`, [hoy, id])
+    return id
+  }
+  async function dispositivo(db, usuario, n) {
+    const r = await registrar(db, usuario, ep(n)); exito(r)
+    exito(await confirmar(db, r.rows[0].id, usuario))
+    return r.rows[0].id
+  }
+
+  test('tablas cerradas al cliente; funciones solo para el servidor, con search_path fijo; sin hallazgos', async () => {
+    const db = await nuevaBase()
+    for (const quien of ['anon', G, A]) {
+      for (const t of ['push_suscripciones', 'push_envios']) {
+        falla(await como(db, quien, `select * from ${t}`), /42501/, `${t} legible por ${quien}`)
+        falla(await como(db, quien, `delete from ${t}`), /42501/)
+      }
+      falla(await como(db, quien, `select public.registrar_suscripcion_push('${A}'::uuid, '${ep(1)}', '${P256}', '${AUTH}')`), /42501/)
+      falla(await como(db, quien, `select * from public.avisos_push_del_dia('${hoy}'::date)`), /42501/)
+      falla(await como(db, quien, `select * from public.reservar_aviso_push(gen_random_uuid(), '${A}'::uuid, '${hoy}'::date, 'vence_hoy_resumen')`), /42501/)
+      falla(await como(db, quien, `select public.quitar_suscripcion_push('${A}'::uuid, '${ep(1)}')`), /42501/)
+    }
+    const f = (await admin(db, `select proname, prosecdef, proconfig::text cfg from pg_proc where proname like '%push%'`)).rows
+    assert.equal(f.length, 9)
+    for (const x of f) { assert.ok(x.prosecdef, x.proname); assert.match(x.cfg, /search_path=pg_catalog, public, pg_temp/) }
+    assert.deepEqual((await admin(db, `select * from verificar_seguridad()`)).rows, [])
+  })
+
+  test('suscripciones: varios dispositivos por usuario; sin confirmar hasta la prueba; nadie administra las de otro', async () => {
+    const db = await nuevaBase()
+    const s1 = await registrar(db, A, ep(1)); exito(s1)
+    assert.equal(await estado(db, A, ep(1)), 'pendiente', 'no se muestra activa antes de confirmar')
+    exito(await confirmar(db, s1.rows[0].id, A))
+    assert.equal(await estado(db, A, ep(1)), 'confirmada')
+    exito(await registrar(db, A, ep(2)), 'segundo dispositivo del mismo usuario')
+    exito(await registrar(db, G, ep(3)), 'el gerente también')
+    // el mismo endpoint de otra cuenta: no se reasigna ni se confirma
+    falla(await registrar(db, G, ep(1)), /suscripcion_ajena/)
+    falla(await confirmar(db, s1.rows[0].id, G), /suscripcion_inexistente/)
+    assert.equal(await estado(db, G, ep(1)), 'ajena')
+    assert.equal((await servicio(db, `select public.quitar_suscripcion_push($1::uuid, $2) q`, [G, ep(1)])).rows[0].q, false, 'el gerente no quita la del asistente')
+    assert.equal(await estado(db, A, ep(1)), 'confirmada')
+    // renovar con las mismas claves conserva la confirmación; con claves nuevas vuelve a pendiente
+    exito(await registrar(db, A, ep(1)))
+    assert.equal(await estado(db, A, ep(1)), 'confirmada')
+    exito(await registrar(db, A, ep(1), 'B' + 'Z'.repeat(86)))
+    assert.equal(await estado(db, A, ep(1)), 'pendiente')
+    // el dueño sí la quita
+    assert.equal((await servicio(db, `select public.quitar_suscripcion_push($1::uuid, $2) q`, [A, ep(1)])).rows[0].q, true)
+    assert.equal(await estado(db, A, ep(1)), 'inexistente')
+  })
+
+  test('suscripciones: rechaza cuentas sin acceso, datos inválidos y más de 10 dispositivos', async () => {
+    const db = await nuevaBase()
+    for (const u of [N, U, randomUUID()]) falla(await registrar(db, u, ep(1)), /sin_acceso/)
+    await admin(db, `update auth.users set banned_until = now() + interval '1 day' where id = '${A2}'`)
+    falla(await registrar(db, A2, ep(1)), /sin_acceso/, 'cuenta bloqueada')
+    falla(await registrar(db, A, 'http://fcm.googleapis.com/x'), /suscripcion_invalida/)
+    falla(await registrar(db, A, ep(1), 'corta'), /suscripcion_invalida/)
+    falla(await registrar(db, A, ep(1), P256, 'x'), /suscripcion_invalida/)
+    falla(await registrar(db, A, `https://fcm.googleapis.com/${'x'.repeat(1100)}`), /suscripcion_invalida/)
+    for (let i = 0; i < 10; i++) exito(await registrar(db, A, ep(`lim-${i}`)))
+    falla(await registrar(db, A, ep('lim-10')), /limite_dispositivos/)
+    exito(await registrar(db, A, ep('lim-3')), 'renovar uno existente no cuenta como nuevo')
+  })
+
+  test('filas heredadas: se conservan sin confirmar, no reciben avisos y el dispositivo puede reactivarlas', async () => {
+    const db = await nuevaBase({ hasta: 10 })
+    await admin(db, `insert into push_suscripciones (endpoint, datos, rol) values ($1, '{"keys":{}}', 'asistente')`, [ep('vieja')])
+    for (const f of migraciones.slice(10)) await db.exec(leer(f))
+    for (const f of migraciones.slice(10)) await db.exec(leer(f))   // repetible
+    const v = (await admin(db, `select id, confirmada_en, usuario_id from push_suscripciones`)).rows
+    assert.equal(v.length, 1); assert.ok(v[0].id); assert.equal(v[0].confirmada_en, null)
+    await activarAvisos(db); await reciboHoy(db)
+    assert.equal((await delDia(db)).rows.length, 0, 'una suscripción heredada sin confirmar no recibe avisos')
+    assert.equal(await estado(db, A, ep('vieja')), 'inexistente')
+    exito(await registrar(db, A, ep('vieja')), 'el dispositivo la vuelve a activar con su cuenta')
+    assert.equal(await estado(db, A, ep('vieja')), 'pendiente')
+    assert.deepEqual((await admin(db, `select * from verificar_seguridad()`)).rows, [])
+  })
+
+  test('vencimientos de hoy: solo pendientes sin pago vigente ni cancelación; respeta la preferencia y el acceso vigente', async () => {
+    const db = await nuevaBase()
+    const sA = await dispositivo(db, A, 'a'), sG = await dispositivo(db, G, 'g')
+    const pend = await reciboHoy(db)
+    const pagada = await reciboHoy(db); exito(await pagar(db, pagada))
+    const otroDia = await nuevoRecibo(db)                                         // vence el 2026-12-31 (no hoy)
+    const cancelada = await reciboHoy(db); await admin(db, `update recibos set cancelado_en = now() where id = $1`, [cancelada])
+    const conPagoVigente = await reciboHoy(db)
+    await admin(db, `update recibos set estado = 'Pendiente' where id = $1`, [conPagoVigente])
+    exito(await pagar(db, conPagoVigente)); await admin(db, `update recibos set estado = 'Pendiente' where id = $1`, [conPagoVigente])
+    await registrar(db, A2, ep('sin-confirmar'))                                   // no confirmada: no recibe
+
+    assert.equal((await delDia(db)).rows.length, 0, 'con notificaciones desactivadas no hay avisos')
+    await activarAvisos(db)
+    const filas = (await delDia(db)).rows
+    assert.deepEqual(filas.map((f) => [f.suscripcion_id, f.recibo_id]).sort(), [[sA, pend], [sG, pend]].sort(),
+      'gerente y asistente reciben solo la obligación pendiente de hoy')
+    assert.ok(filas.every((f) => f.p256dh === P256 && f.auth === AUTH && f.endpoint.startsWith('https://')))
+    assert.ok(!filas.some((f) => [pagada, otroDia, cancelada, conPagoVigente].includes(f.recibo_id)))
+    // un usuario bloqueado deja de recibir de inmediato
+    await admin(db, `update auth.users set banned_until = now() + interval '1 day' where id = '${A}'`)
+    assert.deepEqual((await delDia(db)).rows.map((f) => f.suscripcion_id), [sG])
+    // solo la fecha de hoy en Lima
+    falla(await delDia(db, '2000-01-01'), /fecha_invalida/)
+  })
+
+  test('idempotencia: un aviso por dispositivo, día, evento y obligación; reintento solo de fallidos (máximo 3)', async () => {
+    const db = await nuevaBase()
+    const sA = await dispositivo(db, A, 'a')
+    const r = await reciboHoy(db)
+    const r1 = await reservar(db, sA, A, 'vence_hoy', r); exito(r1)
+    assert.equal(r1.rows[0].reservado, true)
+    const dup = await reservar(db, sA, A, 'vence_hoy', r)
+    assert.deepEqual([dup.rows[0].reservado, dup.rows[0].motivo], [false, 'ya_registrado'], 'una ejecución simultánea no duplica')
+    exito(await finalizar(db, r1.rows[0].id, 'fallido', 'push_500'))
+    assert.equal((await admin(db, `select fallos from push_suscripciones where id = $1`, [sA])).rows[0].fallos, 1)
+    const r2 = await reservar(db, sA, A, 'vence_hoy', r); assert.deepEqual([r2.rows[0].reservado, r2.rows[0].intento], [true, 2])
+    exito(await finalizar(db, r2.rows[0].id, 'fallido'))
+    const r3 = await reservar(db, sA, A, 'vence_hoy', r); assert.equal(r3.rows[0].intento, 3)
+    exito(await finalizar(db, r3.rows[0].id, 'fallido'))
+    assert.equal((await reservar(db, sA, A, 'vence_hoy', r)).rows[0].motivo, 'intentos_agotados')
+    // otra obligación y el resumen son avisos distintos; enviado nunca se repite
+    const otra = await reciboHoy(db)
+    const o = await reservar(db, sA, A, 'vence_hoy', otra); exito(await finalizar(db, o.rows[0].id, 'enviado'))
+    assert.equal((await reservar(db, sA, A, 'vence_hoy', otra)).rows[0].motivo, 'ya_registrado')
+    assert.equal((await reservar(db, sA, A, 'vence_hoy_resumen')).rows[0].reservado, true)
+    falla(await finalizar(db, o.rows[0].id, 'fallido'), /reserva_perdida/, 'un resultado cerrado no se reescribe')
+    // barrera final aunque se salte la función
+    falla(await admin(db, `insert into push_envios (suscripcion_id, usuario_id, fecha, evento, recibo_id) values ($1, $2, $3::date, 'vence_hoy', $4)`, [sA, A, hoy, otra]), /23505/)
+    // validaciones
+    falla(await reservar(db, sA, A, 'vence_hoy', null), /evento_invalido/)
+    falla(await reservar(db, sA, A, 'otro', r), /evento_invalido/)
+    falla(await reservar(db, sA, G, 'vence_hoy', r), /suscripcion_inexistente/, 'la suscripción de otro usuario no se usa')
+    falla(await reservar(db, sA, A, 'vence_hoy', r, '2000-01-01'), /fecha_invalida/)
+    falla(await finalizar(db, r1.rows[0].id, 'procesando'), /estado_invalido/)
+  })
+
+  test('reserva vencida → incierto (no se reintenta); expirada (404/410) elimina la suscripción', async () => {
+    const db = await nuevaBase()
+    const sA = await dispositivo(db, A, 'a'), sG = await dispositivo(db, G, 'g')
+    const r = await reciboHoy(db)
+    const a = await reservar(db, sA, A, 'vence_hoy', r)
+    await admin(db, `update push_envios set reservado_hasta = now() - interval '1 second'`)
+    const g = await reservar(db, sG, G, 'vence_hoy', r); exito(g)                // dispara la recuperación
+    assert.equal((await admin(db, `select estado from push_envios where id = $1`, [a.rows[0].id])).rows[0].estado, 'incierto')
+    assert.equal((await reservar(db, sA, A, 'vence_hoy', r)).rows[0].motivo, 'ya_registrado', 'el incierto no se reintenta')
+    exito(await finalizar(db, a.rows[0].id, 'enviado'), 'la respuesta tardía lo pasa a enviado')
+    exito(await finalizar(db, g.rows[0].id, 'expirada', 'push_410'))
+    assert.equal((await admin(db, `select count(*)::int n from push_suscripciones where id = $1`, [sG])).rows[0].n, 0)
+    assert.equal((await admin(db, `select count(*)::int n from push_envios`)).rows[0].n, 2, 'el registro de envíos se conserva')
+  })
+})
