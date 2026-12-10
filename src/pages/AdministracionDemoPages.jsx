@@ -3,9 +3,9 @@ import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
 import './operaciones.css'
 import {
-  guardarProveedor,
   guardarMetodo,
 } from '../data/store'
+import { operaciones, refrescarDatos } from '../data/datosReales'
 import { hoyISO, formatoFecha } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { Boton, EncabezadoPagina, Insignia, Tarjeta, Vacio, Ventana, claseInput } from '../components/ui'
@@ -18,7 +18,7 @@ import { sumarMontos } from '../data/dashboard'
 /** Obligaciones impagas asociadas a un proveedor (mismo criterio de siempre: por id o, en registros antiguos, por nombre). */
 function asociadasA(proveedor, recibos) {
   return recibos
-    .filter(item => item.estado !== 'Pagado' && (item.proveedorId ? item.proveedorId === proveedor.id : item.tipo === 'Proveedor' && item.empresa === proveedor.nombre))
+    .filter(item => item.estado !== 'Pagado' && item.proveedorId === proveedor.id)
     .sort((a, b) => (a.fechaLimite < b.fechaLimite ? -1 : a.fechaLimite > b.fechaLimite ? 1 : 0))
 }
 const iniciales = (nombre = '') => nombre.trim().split(/\s+/).slice(0, 2).map(p => p.charAt(0).toUpperCase()).join('') || '?'
@@ -28,29 +28,35 @@ export function ProveedoresPage() {
   const { proveedores = [], recibos = [] } = useDatos()
   const { perfil } = useAuth()
   const hoy = hoyISO()
-  const vacio = { nombre: '', documento: '', medio: 'Yape', celular: '', referencia: '' }
+  const vacio = { nombre: '', destino: 'Yape', celular: '', referencia: '' }
   const [form, setForm] = useState(vacio)
   const [busqueda, setBusqueda] = useState('')
   const [seleccion, setSeleccion] = useState(null)
   const [editando, setEditando] = useState(false)
   const [mensaje, setMensaje] = useState('')
+  const [guardandoProveedor, setGuardandoProveedor] = useState(false)
+  const envioProveedor = useRef(false)
   const proveedor = proveedores.find(item => item.id === seleccion)
   const asociados = proveedor ? asociadasA(proveedor, recibos) : []
   const vencidas = asociados.filter(item => estadoVisible(item, hoy) === 'Vencido')
   const texto = busqueda.toLowerCase().trim()
-  const visibles = proveedores.filter(item => `${item.nombre} ${item.documento || ''}`.toLowerCase().includes(texto))
+  const visibles = proveedores.filter(item => item.nombre.toLowerCase().includes(texto))
   const campoForm = nombre => ({ value: form[nombre] || '', onChange: e => setForm({ ...form, [nombre]: e.target.value }), className: claseInput() })
 
-  function guardar(evento) {
+  async function guardar(evento) {
     evento.preventDefault()
-    if (perfil !== 'asistente') return
-    if (guardarProveedor(form)) {
+    if (perfil !== 'asistente' || envioProveedor.current) return
+    envioProveedor.current = true
+    setGuardandoProveedor(true)
+    try {
+      await operaciones.guardarProveedor(form)
+      await refrescarDatos({ silencioso: true })
       setForm(vacio)
       setEditando(false)
       setMensaje('Proveedor guardado.')
-    } else {
+    } catch {
       setMensaje('No se pudo guardar el proveedor. Revisa los datos e inténtalo de nuevo.')
-    }
+    } finally { envioProveedor.current = false; setGuardandoProveedor(false) }
   }
 
   return (
@@ -73,7 +79,7 @@ export function ProveedoresPage() {
           <label className="search-field">
             <span className="sr-only">Buscar proveedor</span>
             <Search size={18} aria-hidden="true" />
-            <input type="search" className={claseInput()} value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar por nombre o documento" />
+            <input type="search" className={claseInput()} value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar por nombre" />
           </label>
           {visibles.length ? (
             <ul className="provider-list">
@@ -86,7 +92,7 @@ export function ProveedoresPage() {
                       <span className="provider-avatar" aria-hidden="true">{iniciales(item.nombre)}</span>
                       <span className="provider-row-main">
                         <strong>{item.nombre}</strong>
-                        <small>{item.documento || 'Documento no registrado'} · {item.medio}</small>
+                        <small>{item.destino}</small>
                       </span>
                       {pendientes.length > 0 && (
                         <span className={`provider-pill ${atrasadas ? 'is-overdue' : ''}`} title={`${pendientes.length} ${pendientes.length === 1 ? 'obligación pendiente' : 'obligaciones pendientes'}`}>
@@ -100,7 +106,7 @@ export function ProveedoresPage() {
               })}
             </ul>
           ) : (
-            <Vacio compacto icono={busqueda ? SearchX : Users} titulo={busqueda ? 'Sin coincidencias' : 'Aún no hay proveedores'} texto={busqueda ? 'Prueba con otro nombre o número de documento.' : perfil === 'asistente' ? 'Registra un proveedor para asociarlo a sus obligaciones.' : 'Cuando el asistente registre proveedores, aparecerán aquí.'}>
+              <Vacio compacto icono={busqueda ? SearchX : Users} titulo={busqueda ? 'Sin coincidencias' : 'Aún no hay proveedores'} texto={busqueda ? 'Prueba con otro nombre.' : perfil === 'asistente' ? 'Registra un proveedor para asociarlo a sus obligaciones.' : 'Cuando el asistente registre proveedores, aparecerán aquí.'}>
               {busqueda && <Boton variante="fantasma" onClick={() => setBusqueda('')}>Limpiar búsqueda</Boton>}
             </Vacio>
           )}
@@ -116,7 +122,7 @@ export function ProveedoresPage() {
                 <span className="provider-avatar is-large" aria-hidden="true">{iniciales(proveedor.nombre)}</span>
                 <div className="min-w-0 flex-1">
                   <h2>{proveedor.nombre}</h2>
-                  <p>{proveedor.documento ? `Documento ${proveedor.documento}` : 'Documento no registrado'}</p>
+                  <p>{proveedor.activo ? 'Activo' : 'Inactivo'}</p>
                 </div>
                 {perfil === 'asistente' && (
                   <Boton variante="secundario" className="btn-compact" onClick={() => { setForm(proveedor); setEditando(true); setMensaje('') }}>
@@ -141,12 +147,12 @@ export function ProveedoresPage() {
               </dl>
 
               <div className="provider-channel">
-                <span className="provider-channel-icon" aria-hidden="true">{['Yape', 'Plin'].includes(proveedor.medio) ? <Smartphone size={18} /> : <Building2 size={18} />}</span>
+                <span className="provider-channel-icon" aria-hidden="true">{['Yape', 'Plin'].includes(proveedor.destino) ? <Smartphone size={18} /> : <Building2 size={18} />}</span>
                 <span className="min-w-0">
                   <small>Medio de recepción</small>
-                  <strong>{proveedor.medio}</strong>
+                  <strong>{proveedor.destino}</strong>
                 </span>
-                <span className="provider-channel-ref">{['Yape', 'Plin'].includes(proveedor.medio) ? proveedor.celular : proveedor.referencia}</span>
+                <span className="provider-channel-ref">{['Yape', 'Plin'].includes(proveedor.destino) ? proveedor.celular : proveedor.referencia}</span>
               </div>
 
               <h3 className="provider-subtitle">Obligaciones pendientes</h3>
@@ -184,11 +190,10 @@ export function ProveedoresPage() {
         <h2 className="mb-4 font-display text-xl font-bold">{form.id ? 'Editar proveedor' : 'Nuevo proveedor'}</h2>
         <form className="provider-form" onSubmit={guardar}>
           <label className={campo}>Nombre o razón social<input required {...campoForm('nombre')} /></label>
-          <label className={campo}>RUC o documento (opcional)<input {...campoForm('documento')} /></label>
-          <label className={campo}>Medio de recepción<select {...campoForm('medio')}>{['Yape', 'Plin', 'Cuenta bancaria', 'Cuenta de una plataforma financiera'].map(valor => <option key={valor}>{valor}</option>)}</select></label>
-          {['Yape', 'Plin'].includes(form.medio) ? <label className={campo}>Celular<input required {...campoForm('celular')} /></label> : <label className={campo}>Referencia bancaria o financiera<input required {...campoForm('referencia')} /></label>}
+          <label className={campo}>Medio de recepción<select {...campoForm('destino')}>{['Yape', 'Plin', 'Cuenta bancaria', 'Efectivo', 'Otro'].map(valor => <option key={valor}>{valor}</option>)}</select></label>
+          {['Yape', 'Plin'].includes(form.destino) ? <label className={campo}>Celular<input required pattern="[0-9]{9}" {...campoForm('celular')} /></label> : form.destino !== 'Efectivo' && <label className={campo}>Referencia bancaria o financiera<input {...campoForm('referencia')} /></label>}
           {mensaje && <p role="status" className="text-sm text-venc-tx">{mensaje}</p>}
-          <Boton type="submit" variante="primario">Guardar proveedor</Boton>
+          <Boton type="submit" variante="primario" disabled={guardandoProveedor}>Guardar proveedor</Boton>
         </form>
       </Ventana>}
     </div>

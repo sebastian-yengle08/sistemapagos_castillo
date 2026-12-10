@@ -2,7 +2,7 @@ import { cliente } from '../auth/cliente'
 import { crearOperaciones } from './operaciones'
 
 const api = cliente ? crearOperaciones(cliente) : null
-const vacio = () => ({ recibos: [], proveedores: [], estado: 'cargando', error: null })
+const vacio = () => ({ recibos: [], proveedores: [], prestamos: [], estado: 'cargando', error: null })
 let estado = vacio(), generacion = 0
 const oyentes = new Set()
 const publicar = datos => { estado = { ...estado, ...datos }; oyentes.forEach(f => f()) }
@@ -16,7 +16,7 @@ export async function refrescarDatos({ silencioso = false } = {}) {
     const datos = await api.leer()
     if (actual === generacion) publicar({ ...datos, estado: 'listo' })
   } catch {
-    if (actual === generacion) publicar({ recibos: [], proveedores: [], estado: 'error', error: 'No se pudieron cargar los datos. Revisa tu conexión e inténtalo de nuevo.' })
+    if (actual === generacion) publicar({ ...vacio(), estado: 'error', error: 'No se pudieron cargar los datos. Revisa tu conexión e inténtalo de nuevo.' })
   }
 }
 export const operaciones = api

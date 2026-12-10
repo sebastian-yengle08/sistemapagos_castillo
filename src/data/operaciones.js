@@ -22,8 +22,8 @@ export function crearOperaciones(cliente) {
     }
   }
   async function leer() {
-    const [recibos, pagos, transacciones, proveedores] = await Promise.all(['recibos', 'pagos', 'transacciones_pago', 'proveedores'].map(leerTabla))
-    return { recibos: recibos.filter(r => !r.cancelado_en).map(r => mapearRecibo(r, pagos, transacciones)), proveedores }
+    const [recibos, pagos, transacciones, proveedores, prestamos] = await Promise.all(['recibos', 'pagos', 'transacciones_pago', 'proveedores', 'prestamos'].map(leerTabla))
+    return { recibos: recibos.filter(r => !r.cancelado_en).map(r => mapearRecibo(r, pagos, transacciones)), proveedores, prestamos: prestamos.filter(p => !p.cancelado_en).map(p => ({ id: p.id, entidad: p.entidad, titular: p.titular, numCuotas: p.num_cuotas, montoCuota: Number(p.monto_cuota), montoTotal: Number(p.monto_total), primeraFecha: p.primera_fecha, correlativo: p.correlativo })) }
   }
   async function crear(datos) { return resultado(await cliente.from('recibos').insert(datosRecibo(datos)).select().single()) }
   async function editar(id, version, datos) {
@@ -35,6 +35,14 @@ export function crearOperaciones(cliente) {
     const filas = resultado(await cliente.from('recibos').delete().eq('id', id).eq('version', version).select('id'))
     if (filas.length !== 1) throw new Error('La obligación cambió o ya no se puede eliminar. Actualiza e inténtalo de nuevo.')
   }
+  async function guardarProveedor(d) {
+    const fila = { nombre: d.nombre, destino: d.destino, celular: d.celular || null, referencia: d.referencia || null }
+    if (d.id) return resultado(await cliente.from('proveedores').update(fila).eq('id', d.id).select().single())
+    return resultado(await cliente.from('proveedores').insert(fila).select().single())
+  }
+  async function crearPrestamo(d) { return resultado(await cliente.rpc('crear_prestamo', { p_entidad: d.entidad, p_titular: d.titular, p_num_cuotas: d.numCuotas, p_monto_cuota: d.montoCuota, p_primera_fecha: d.primeraFecha })) }
+  async function editarPrestamo(id, d) { return resultado(await cliente.rpc('editar_prestamo', { p_id: id, p_entidad: d.entidad, p_titular: d.titular, p_monto_cuota: d.montoCuota, p_fecha_pendiente: d.primeraFecha })) }
+  async function cancelarPrestamo(id, motivo) { return resultado(await cliente.rpc('cancelar_prestamo', { p_id: id, p_motivo: motivo })) }
   async function registrar(id, d) { return resultado(await cliente.rpc('registrar_pago', { p_recibo_id: id, p_interes: d.interes || 0, p_fecha: d.fecha, p_medio: d.medio, p_comprobante_path: d.fotoPath, p_comprobante_hash: d.fotoHash })) }
   async function corregir(id, d) { return resultado(await cliente.rpc('corregir_pago', { p_pago_id: id, p_fecha: d.fecha, p_medio: d.medio, p_comprobante_path: d.fotoPath, p_comprobante_hash: d.fotoHash, p_motivo: d.motivo || null })) }
   async function subir(blob) {
@@ -45,5 +53,5 @@ export function crearOperaciones(cliente) {
     return path
   }
   async function urlFirmada(path) { return resultado(await cliente.storage.from('vouchers').createSignedUrl(path, 120)).signedUrl }
-  return { leer, crear, editar, eliminar, registrar, corregir, subir, urlFirmada }
+  return { leer, crear, editar, eliminar, guardarProveedor, crearPrestamo, editarPrestamo, cancelarPrestamo, registrar, corregir, subir, urlFirmada }
 }

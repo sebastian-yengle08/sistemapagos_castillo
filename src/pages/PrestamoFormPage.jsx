@@ -1,14 +1,15 @@
 // HU-08: nuevo préstamo o edición de un préstamo (solo asistente), con vista previa de cuotas.
 // El sistema no calcula intereses: el monto total es siempre (número de cuotas × monto de cada cuota).
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import './operaciones.css'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Landmark } from 'lucide-react'
 import { Boton, Campo, Insignia, Tarjeta, Vacio, claseInput } from '../components/ui'
-import { calcularCuotas, crearPrestamo, editarPrestamo, motivoRechazo, obtenerPrestamo, planEdicionPrestamo } from '../data/store'
+import { calcularCuotas } from '../data/store'
+import { operaciones, refrescarDatos } from '../data/datosReales'
 import { useDatos } from '../data/useDatos'
 import { LIMITE_PRESTAMO, LIMITE_CUOTA, MAX_CUOTAS, NOMBRE_MIN, NOMBRE_MAX } from '../config/constantes'
-import { formatoFecha, hoyISO, fechaReal } from '../utils/fechas'
+import { formatoFecha, hoyISO, fechaReal, sumarMeses } from '../utils/fechas'
 import { formatoSoles, leerMonto } from '../utils/dinero'
 import { limpiarNombre, soloLetras, soloMontoCuota } from '../utils/validacion'
 
@@ -18,14 +19,16 @@ export default function PrestamoFormPage() {
   const navegar = useNavigate()
   const hoy = hoyISO() // fecha de hoy en Lima
   // La fecha de la cuota puede ir desde el inicio del año; una fecha pasada deja esa cuota como Vencida.
-  const [original] = useState(() => (id ? obtenerPrestamo(id) : null))
-  const { recibos } = useDatos()
+  const { recibos, prestamos } = useDatos()
+  const [original] = useState(() => (id ? prestamos.find(p => p.id === id) : null))
 
   const [entidad, setEntidad] = useState(original?.entidad ?? '')
   const [titular, setTitular] = useState(original?.titular ?? '')
   const [num, setNum] = useState(original ? String(original.numCuotas) : '')
   const [cuota, setCuota] = useState(original ? original.montoCuota.toFixed(2) : '')
   const [errores, setErrores] = useState({})
+  const [guardando, setGuardando] = useState(false)
+  const enviando = useRef(false)
   const [primeraManual, setPrimeraManual] = useState(null) // null = usar la fecha calculada de la primera cuota pendiente
 
   const cuotasPrestamo = editando ? recibos.filter((r) => r.prestamoId === id) : []
@@ -52,7 +55,11 @@ export default function PrestamoFormPage() {
   // Vista previa de cuotas (al editar, las ya pagadas se muestran como Pagado y no cambian)
   const plan = useMemo(() => {
     if (!cuotasOk) return { cuotas: [], minimoCuotas: 0 }
-    if (editando && original) return planEdicionPrestamo(id, { numCuotas: nCuotas, montoCuota: montoCuotaEfectivo, primeraFecha: primera })
+    if (editando && original) {
+      const pagadas = new Map(cuotasPrestamo.filter(r => r.estado === 'Pagado').map(r => [r.cuota, r]))
+      const base = primeraPendiente?.cuota ?? 1
+      return { minimoCuotas: Math.max(0, ...pagadas.keys()), cuotas: Array.from({ length: nCuotas }, (_, i) => { const numero = i + 1; const p = pagadas.get(numero); return p ? { numero, fechaLimite: p.fechaLimite, monto: p.monto, pagada: true } : { numero, fechaLimite: sumarMeses(primera, numero - base), monto: montoCuotaEfectivo } }) }
+    }
     return { cuotas: calcularCuotas({ numCuotas: nCuotas, montoCuota: montoCuotaEfectivo, primeraFecha: primera }), minimoCuotas: 0 }
   }, [cuotasOk, editando, original, id, nCuotas, montoCuotaEfectivo, primera, recibos])
   const montoTotal = Math.round(plan.cuotas.reduce((t, c) => t + c.monto, 0) * 100) / 100
@@ -71,8 +78,9 @@ export default function PrestamoFormPage() {
   const ultimaFecha = plan.cuotas[plan.cuotas.length - 1]?.fechaLimite
   const volverA = editando ? `/prestamos/${id}` : '/prestamos'
 
-  function guardar(e) {
+  async function guardar(e) {
     e.preventDefault()
+    if (enviando.current) return
     const er = {}
     const nombreBanco = limpiarNombre(entidad)
     const sujetoFecha = primeraPendiente?.cuota > 1 ? `la cuota ${primeraPendiente.cuota}` : 'la primera cuota'
@@ -95,13 +103,14 @@ export default function PrestamoFormPage() {
     setErrores(er)
     if (Object.keys(er).length) return
     const datos = { entidad, titular, montoTotal, numCuotas: nCuotas, montoCuota: montoCuotaEfectivo, primeraFecha: primera }
-    const p = editando ? editarPrestamo(id, datos) : crearPrestamo(datos)
-    if (!p) {
-      // El store rechazó el guardado: se muestra el motivo real, junto al campo que corresponde
-      const r = motivoRechazo()
-      return setErrores({ [r.campo]: r.mensaje })
-    }
-    navegar(`/prestamos/${p.id}`, { replace: true, state: { aviso: editando ? 'Cambios del préstamo guardados' : 'Préstamo guardado y cuotas creadas' } })
+    enviando.current = true
+    setGuardando(true)
+    try {
+      const nuevoId = editando ? (await operaciones.editarPrestamo(id, datos), id) : await operaciones.crearPrestamo(datos)
+      await refrescarDatos({ silencioso: true })
+      navegar(`/prestamos/${nuevoId}`, { replace: true, state: { aviso: editando ? 'Cambios del préstamo guardados' : 'Préstamo guardado y cuotas creadas' } })
+    } catch (error) { setErrores({ general: error.hint || 'No se pudo guardar. Actualiza y revisa el estado antes de intentar nuevamente.' }) }
+    finally { enviando.current = false; setGuardando(false) }
   }
 
   return (
@@ -246,7 +255,7 @@ export default function PrestamoFormPage() {
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Boton onClick={() => navegar(volverA, { replace: true })}>Cancelar</Boton>
-          <Boton variante="primario" type="submit" className="sm:min-w-56">
+          <Boton variante="primario" type="submit" disabled={guardando} className="sm:min-w-56">
             {editando ? 'Guardar cambios' : 'Guardar préstamo'}
           </Boton>
         </div>
