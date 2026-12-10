@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { useTema } from './useTema'
 import ControlTema from './ControlTema'
 import CentroNotificaciones from './CentroNotificaciones'
+import { MARCA_CONTORNO, MARCA_DETALLE } from './marca'
 
 // Avisos no tiene acceso propio: se consulta desde la campana del encabezado.
 const shared = [
@@ -27,8 +28,8 @@ export function Marca() {
   return (
     <span className="marca">
       <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
-        <path d="M5 31V11h5V5h5v6h6V5h5v6h5v20H5Z" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
-        <path d="M14 31v-7a4 4 0 0 1 8 0v7M10 17h2m12 0h2" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+        <path d={MARCA_CONTORNO} stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
+        <path d={MARCA_DETALLE} stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
       </svg>
       <strong>Pagos Castillo</strong>
     </span>

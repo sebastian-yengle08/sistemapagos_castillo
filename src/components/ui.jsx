@@ -9,6 +9,9 @@ const VARIANTES_BOTON = {
   secundario: 'btn-secondary',
   fantasma: 'btn-ghost',
   peligro: 'btn-danger',
+  destructive: 'btn-destructive',
+  activar: 'btn-activate',
+  primary: 'btn-primary', secondary: 'btn-secondary', ghost: 'btn-ghost',
 }
 
 /** Clases de botón para usarlas también en enlaces (<Link className={claseBoton('primario')}>). */
@@ -53,6 +56,7 @@ export const TONOS = {
 const TONO_DE_ESTADO = {
   Pendiente: 'neutro',
   'Vence hoy': 'pend',
+  'Vence pronto': 'pend',
   Vencido: 'venc',
   Vencida: 'venc',
   Pagado: 'pag',
@@ -76,9 +80,9 @@ export function Insignia({ estado, tamano = 'md', className = '' }) {
 }
 
 /** Indicador financiero o de conteo. destacado: tarjeta protagonista con profundidad azul. */
-export function Indicador({ etiqueta, valor, nota, tono, destacado = false, indice = 0, className = '' }) {
+export function Indicador({ etiqueta, valor, nota, tono, destacado = false, variante = destacado ? 'principal' : 'secundario', indice = 0, className = '' }) {
   return (
-    <div className={`kpi surface reveal ${destacado ? 'kpi-featured' : ''} ${className}`} style={{ '--i': indice }} data-tono={tono}>
+    <div className={`kpi surface reveal ${variante === 'principal' ? 'kpi-featured' : 'kpi-secondary'} ${className}`} style={{ '--i': indice }} data-tono={tono}>
       <p className="kpi-label">
         {tono && <span className="kpi-dot" aria-hidden="true" />}
         {etiqueta}
