@@ -60,8 +60,10 @@ Proceso periódico del servidor que revisa `incierta` y `procesando` antiguas co
 - Fuente de datos: `recibos`, `pagos` vigentes (`anulado_en is null`), `prestamos`. Reglas ya vigentes: las **obligaciones** se agrupan por fecha de vencimiento y los **pagos** por fecha efectiva de pago.
 - Destinatario: `preferencias.correo_reportes` (una sola fila, la edita el gerente).
 - Lectura con llave de servicio desde el servidor; nunca desde el navegador. Las cuentas de correo y sus claves son variables de entorno del servidor.
-- Estructura existente compatible: la tabla `reportes_enviados` (control de límite de envíos) existe en la base real pero **no** en este repositorio; la rama de reportes debe crearla en su migración. La migración 7 solo la deja accesible únicamente para la llave de servicio si ya existe.
-- Disparo: tarea programada del servidor (propia de esa rama) o envío manual restringido a la sesión del gerente.
+- Registro: `reportes_enviados` (migraciones 8 y 10) con estados `procesando`, `enviado`, `fallido`, `incierto` y `sin_destinatario`; lo escribe solo el servidor mediante `reservar_reporte`, `marcar_inicio_smtp` y `finalizar_reporte`; el gerente lo lee.
+- Disparo: Vercel Cron (`GET /api/reporte-mensual` con `CRON_SECRET`, días 1 a 3 a las 10:00 UTC) o envío manual del gerente (`POST /api/reporte-mensual` con su token de sesión, `{ mes, solicitud }`).
+- Sin correo configurado no se envía (`sin_destinatario`); `REPORT_TO` no se usa.
+- Implementación, estados, límites y activación: [`reportes.md`](reportes.md).
 
 ## 3. Notificaciones push (rama de avisos)
 

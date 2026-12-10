@@ -20,8 +20,9 @@ const lineasTexto = (valor, ancho) => {
 }
 const dinero = n => `S/ ${Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-// Un único generador PDF, con fuentes PDF estándar y coordenadas en puntos A4.
-export function generarReportePdf({ mes, hoy, obligaciones, pagos, totalObligaciones, totalPagado, saldoActual }) {
+// Un único generador PDF, con fuentes PDF estándar y coordenadas en puntos A4. Lo usan el navegador
+// (Descargar PDF) y el servidor (envío por correo); `pie` solo cambia el texto del pie de página.
+export function generarReportePdf({ mes, hoy, obligaciones, pagos, totalObligaciones, totalPagado, saldoActual, pie: textoPie = 'Pagos Castillo - Demostración local' }) {
   const paginas = []
   let pagina, y
   const txt = (x, alto, valor, size = 9, bold = false, color = '0.10 0.16 0.27') => {
@@ -82,7 +83,7 @@ export function generarReportePdf({ mes, hoy, obligaciones, pagos, totalObligaci
   paginas.forEach((contenido, indice) => {
     const id = objetos.length + 1, streamId = id + 1
     refs.push(`${id} 0 R`)
-    const pie = `0.35 0.40 0.48 rg BT /F1 8 Tf 38 30 Td (${escapar('Pagos Castillo - Demostración local')}) Tj ET BT /F1 8 Tf 475 30 Td (${escapar(`Página ${indice + 1} de ${paginas.length}`)}) Tj ET`
+    const pie = `0.35 0.40 0.48 rg BT /F1 8 Tf 38 30 Td (${escapar(textoPie)}) Tj ET BT /F1 8 Tf 475 30 Td (${escapar(`Página ${indice + 1} de ${paginas.length}`)}) Tj ET`
     const stream = `${contenido.join('\n')}\n${pie}`
     objetos.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${streamId} 0 R >>`)
     objetos.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`)

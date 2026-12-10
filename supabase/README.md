@@ -55,6 +55,8 @@ Se aplican **en este orden**, una por una. Todas son idempotentes (se pueden rep
 | 6 | `20261210000006_auditoria.sql` | Disparadores que escriben `historial`. |
 | 7 | `20261210000007_permisos_rls.sql` | Quita las políticas abiertas, crea las nuevas, recorta permisos por columna y deja el bucket `vouchers` privado. |
 | 8 | `20261210000008_reportes_y_push_heredados.sql` | Preserva `reportes_enviados` y `push_suscripciones` (las crea solo si faltan), quita sus políticas abiertas y las deja solo para el servidor (el gerente lee `reportes_enviados`). No borra datos. |
+| 9 | `20261210000009_configuracion.sql` | `listar_cuentas()` y `seleccionar_medio_predeterminado()` (solo gerente). |
+| 10 | `20261210000010_reportes_automaticos.sql` | Estados del envío del reporte mensual, índice único de un envío automático por mes, idempotencia de envíos manuales y `reservar_reporte` / `marcar_inicio_smtp` / `finalizar_reporte` (solo `service_role`). Conserva las filas históricas como `enviado` y **marca** (no borra) duplicados automáticos. Detalle: [`docs/backend/reportes.md`](../docs/backend/reportes.md). |
 
 Compatibilidad con el esquema heredado, consultas de inspección para el propietario y resultados de las pruebas de instalación limpia y de actualización: [`docs/backend/compatibilidad-esquema.md`](../docs/backend/compatibilidad-esquema.md).
 

@@ -756,3 +756,135 @@ describe('10 · escenario B: actualización desde el esquema heredado', () => {
     assert.deepEqual((await admin(db, `select * from verificar_seguridad()`)).rows, [])
   })
 })
+
+// ═══ 11. Reporte mensual automático (migración 10) ══════════════════════════
+describe('11 · reporte mensual: reserva atómica, estados e idempotencia', () => {
+  // La llave de servicio de Supabase entra a PostgreSQL con el rol service_role
+  const servicio = async (db, sql, params) => { await db.exec(`reset role; select set_config('request.jwt.claims', '', false); set role service_role`); return intentar(db, sql, params) }
+  const reservar = (db, mes, origen, solicitud = null, por = null) =>
+    servicio(db, `select * from public.reservar_reporte($1, $2, $3::uuid, $4::uuid)`, [mes, origen, solicitud, por])
+  const finalizar = (db, id, estado, extra = {}) =>
+    servicio(db, `select public.finalizar_reporte($1::uuid, $2, $3, $4, $5, $6, $7)`,
+      [id, estado, extra.pagos ?? 0, extra.total ?? 0, extra.destinatario ?? null, extra.mensaje ?? null, extra.error ?? null])
+  const fila = async (db, id) => (await admin(db, `select * from reportes_enviados where id = $1`, [id])).rows[0]
+  const previo = (n) => { const [a, m] = hoy.split('-').map(Number); const t = a * 12 + m - 1 - n; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}` }
+  const MES = previo(1)
+
+  test('conserva los registros históricos; los duplicados automáticos se marcan, no se borran', async () => {
+    const db = await nuevaBase({ hasta: 9 })
+    await admin(db, `insert into reportes_enviados (mes, origen, pagos, total, enviado_en) values
+      ('2026-09','automatico',3,450,'2026-10-01T13:00:00Z'), ('2026-09','automatico',3,450,'2026-10-01T13:05:00Z'),
+      ('2026-09','manual',3,450,'2026-10-02T10:00:00Z'), ('2026-10','automatico',5,800,'2026-11-01T13:00:00Z')`)
+    for (const f of migraciones.slice(9)) await db.exec(leer(f))
+    for (const f of migraciones.slice(9)) await db.exec(leer(f))   // repetible
+    const filas = (await admin(db, `select mes, origen, estado, duplicado_historico d, creado_en = enviado_en c from reportes_enviados order by enviado_en`)).rows
+    assert.equal(filas.length, 4)
+    assert.deepEqual(filas.map((f) => [f.mes, f.origen, f.estado, f.d, f.c]), [
+      ['2026-09', 'automatico', 'enviado', false, true], ['2026-09', 'automatico', 'enviado', true, true],
+      ['2026-09', 'manual', 'enviado', false, true], ['2026-10', 'automatico', 'enviado', false, true]])
+    // un mes ya enviado históricamente no se vuelve a enviar automáticamente
+    falla(await reservar(db, '2026-10', 'automatico'), /ya_registrado/)
+    assert.deepEqual((await admin(db, `select * from verificar_seguridad()`)).rows, [])
+  })
+
+  test('solo el servidor ejecuta las funciones; el gerente solo lee el registro', async () => {
+    const db = await nuevaBase()
+    for (const quien of ['anon', G, A]) {
+      falla(await como(db, quien, `select * from public.reservar_reporte('${MES}', 'automatico')`), /42501/)
+      falla(await como(db, quien, `select public.marcar_inicio_smtp(gen_random_uuid())`), /42501/)
+      falla(await como(db, quien, `select public.finalizar_reporte(gen_random_uuid(), 'enviado')`), /42501/)
+    }
+    const r = await reservar(db, MES, 'automatico'); exito(r)
+    assert.equal((await como(db, G, `select 1 from reportes_enviados`)).n, 1)
+    assert.equal((await como(db, A, `select 1 from reportes_enviados`)).n, 0)
+    falla(await como(db, G, `update reportes_enviados set estado = 'enviado'`), /42501/)
+    const seguras = (await admin(db, `select proname, prosecdef, proconfig::text cfg from pg_proc where proname in ('reservar_reporte','marcar_inicio_smtp','finalizar_reporte')`)).rows
+    assert.equal(seguras.length, 3)
+    for (const f of seguras) { assert.ok(f.prosecdef); assert.match(f.cfg, /search_path=pg_catalog, public, pg_temp/) }
+    assert.deepEqual((await admin(db, `select * from verificar_seguridad()`)).rows, [])
+  })
+
+  test('un solo envío automático por mes: duplicado bloqueado; fallido permite reintento (máximo 3)', async () => {
+    const db = await nuevaBase()
+    const r1 = await reservar(db, MES, 'automatico'); exito(r1)
+    falla(await reservar(db, MES, 'automatico'), /ya_registrado/, 'segunda reserva mientras procesa')
+    exito(await finalizar(db, r1.rows[0].id, 'fallido', { error: 'smtp_535' }))
+    const r2 = await reservar(db, MES, 'automatico'); exito(r2)
+    assert.equal(r2.rows[0].intento, 2)
+    exito(await finalizar(db, r2.rows[0].id, 'sin_destinatario', { error: 'sin_destinatario' }))
+    const r3 = await reservar(db, MES, 'automatico'); exito(r3)
+    exito(await finalizar(db, r3.rows[0].id, 'fallido'))
+    falla(await reservar(db, MES, 'automatico'), /intentos_agotados/)
+    // otro mes es independiente
+    exito(await reservar(db, previo(2), 'automatico'))
+  })
+
+  test('enviado bloquea el automático; un reenvío manual intencional sí se permite', async () => {
+    const db = await nuevaBase()
+    const r = await reservar(db, MES, 'automatico')
+    exito(await servicio(db, `select public.marcar_inicio_smtp($1::uuid)`, [r.rows[0].id]))
+    exito(await finalizar(db, r.rows[0].id, 'enviado', { pagos: 4, total: 1250.5, destinatario: 'ge***@empresa.pe', mensaje: '<m@x>' }))
+    const f = await fila(db, r.rows[0].id)
+    assert.deepEqual([f.estado, f.pagos, f.total, f.destinatario, f.mensaje_id], ['enviado', 4, '1250.50', 'ge***@empresa.pe', '<m@x>'])
+    assert.ok(f.enviado_en)
+    falla(await reservar(db, MES, 'automatico'), /ya_registrado/)
+    exito(await reservar(db, MES, 'manual', randomUUID(), G), 'reenvío manual del gerente')
+    // un resultado ya cerrado no se reescribe
+    falla(await finalizar(db, r.rows[0].id, 'fallido'), /reserva_perdida/)
+  })
+
+  test('el índice único parcial es la barrera final aunque se salte la función', async () => {
+    const db = await nuevaBase()
+    exito(await admin(db, `insert into reportes_enviados (mes, origen, estado) values ('${MES}','automatico','procesando')`))
+    falla(await admin(db, `insert into reportes_enviados (mes, origen, estado) values ('${MES}','automatico','incierto')`), /23505/)
+    exito(await admin(db, `insert into reportes_enviados (mes, origen, estado) values ('${MES}','automatico','fallido')`))
+  })
+
+  test('recuperación de reservas vencidas: sin SMTP iniciado → fallido (reintentable); con SMTP iniciado → incierto (no se reintenta solo)', async () => {
+    const db = await nuevaBase()
+    const a = await reservar(db, previo(1), 'automatico')
+    const b = await reservar(db, previo(2), 'automatico')
+    exito(await servicio(db, `select public.marcar_inicio_smtp($1::uuid)`, [b.rows[0].id]))
+    await admin(db, `update reportes_enviados set reservado_hasta = now() - interval '1 second' where estado = 'procesando'`)
+    // marcar inicio sobre una reserva vencida falla: no se envía
+    falla(await servicio(db, `select public.marcar_inicio_smtp($1::uuid)`, [a.rows[0].id]), /reserva_perdida/)
+    exito(await reservar(db, previo(3), 'automatico'))   // cualquier reserva dispara la recuperación
+    assert.deepEqual([(await fila(db, a.rows[0].id)).estado, (await fila(db, a.rows[0].id)).error_codigo], ['fallido', 'reserva_vencida'])
+    assert.equal((await fila(db, b.rows[0].id)).estado, 'incierto')
+    exito(await reservar(db, previo(1), 'automatico'), 'el fallido se reintenta')
+    falla(await reservar(db, previo(2), 'automatico'), /ya_registrado/, 'el incierto NO se reintenta automáticamente')
+    // si la confirmación del proveedor llega tarde, el incierto por vencimiento pasa a enviado
+    exito(await finalizar(db, b.rows[0].id, 'enviado'))
+    assert.equal((await fila(db, b.rows[0].id)).estado, 'enviado')
+  })
+
+  test('manual: solo gerente vigente, solicitud idempotente, uno a la vez y con límite de frecuencia', async () => {
+    const db = await nuevaBase()
+    falla(await reservar(db, MES, 'manual', randomUUID(), A), /solo_gerente/)
+    falla(await reservar(db, MES, 'manual', randomUUID(), N), /solo_gerente/)
+    falla(await reservar(db, MES, 'manual', randomUUID(), U), /solo_gerente/, 'rol en user_metadata no vale')
+    falla(await reservar(db, MES, 'manual', null, G), /solicitud_invalida/)
+    const s = randomUUID()
+    const r = await reservar(db, MES, 'manual', s, G); exito(r)
+    falla(await reservar(db, MES, 'manual', randomUUID(), G), /envio_en_curso/)
+    exito(await finalizar(db, r.rows[0].id, 'enviado'))
+    falla(await reservar(db, MES, 'manual', s, G), /solicitud_repetida/, 'doble clic / reintento de red')
+    for (let i = 0; i < 2; i++) { const x = await reservar(db, MES, 'manual', randomUUID(), G); exito(x); exito(await finalizar(db, x.rows[0].id, 'enviado')) }
+    falla(await reservar(db, MES, 'manual', randomUUID(), G), /limite_envios/)
+    // gerente bloqueado ya no puede
+    await admin(db, `update reportes_enviados set creado_en = now() - interval '2 days'`)
+    await admin(db, `update auth.users set banned_until = now() + interval '1 day' where id = '${G}'`)
+    falla(await reservar(db, MES, 'manual', randomUUID(), G), /solo_gerente/)
+  })
+
+  test('valida mes, origen y estado; no acepta meses futuros', async () => {
+    const db = await nuevaBase()
+    falla(await reservar(db, '2026-13', 'automatico'), /mes_invalido/)
+    falla(await reservar(db, '2999-01', 'automatico'), /mes_futuro/)
+    falla(await reservar(db, MES, 'otro'), /origen_invalido/)
+    const r = await reservar(db, MES, 'automatico')
+    falla(await finalizar(db, r.rows[0].id, 'procesando'), /estado_invalido/)
+    exito(await finalizar(db, r.rows[0].id, 'fallido', { error: 'x'.repeat(80) }))
+    assert.equal((await fila(db, r.rows[0].id)).error_codigo.length, 40, 'el código de error se recorta, nunca se guarda una respuesta larga')
+  })
+})

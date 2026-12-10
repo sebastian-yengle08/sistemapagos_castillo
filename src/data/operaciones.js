@@ -65,5 +65,23 @@ export function crearOperaciones(cliente) {
     return path
   }
   async function urlFirmada(path) { return resultado(await cliente.storage.from('vouchers').createSignedUrl(path, 120)).signedUrl }
-  return { leer, crear, editar, eliminar, guardarProveedor, guardarPreferencias, guardarMedio, seleccionarMedio, listarCuentas, crearPrestamo, editarPrestamo, cancelarPrestamo, registrar, corregir, subir, urlFirmada }
+  // Registro de envíos del reporte mensual (RLS: solo el gerente lo lee; nadie del cliente escribe).
+  async function enviosReporte(mes) {
+    return resultado(await cliente.from('reportes_enviados').select('id,mes,origen,estado,intento,destinatario,error_codigo,creado_en,enviado_en,actualizado_en').eq('mes', mes).order('creado_en', { ascending: false }).limit(10))
+  }
+  // El envío lo hace el servidor: valida la sesión y el rol en la base; el navegador nunca ve credenciales de correo.
+  async function enviarReporte(mes, solicitud, buscar = fetch) {
+    const { data } = await cliente.auth.getSession()
+    const token = data?.session?.access_token
+    if (!token) return { ok: false, codigo: 'sin_sesion', error: 'Tu sesión no es válida. Vuelve a ingresar.' }
+    let respuesta
+    try {
+      respuesta = await buscar('/api/reporte-mensual', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ mes, solicitud }) })
+    } catch {
+      return { ok: false, estado: 'incierto', codigo: 'sin_respuesta', error: 'No hubo respuesta del servidor. Revisa el registro de envíos antes de reintentar.' }
+    }
+    const cuerpo = await respuesta.json().catch(() => ({}))
+    return { ...cuerpo, ok: respuesta.ok && cuerpo.ok === true, http: respuesta.status }
+  }
+  return { leer, crear, editar, eliminar, guardarProveedor, guardarPreferencias, guardarMedio, seleccionarMedio, listarCuentas, crearPrestamo, editarPrestamo, cancelarPrestamo, registrar, corregir, subir, urlFirmada, enviosReporte, enviarReporte }
 }
