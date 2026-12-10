@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
 import './operaciones.css'
@@ -10,7 +10,7 @@ import {
 import { hoyISO, formatoFecha } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { Boton, EncabezadoPagina, Insignia, Tarjeta, Vacio, Ventana, claseInput } from '../components/ui'
-import { ArrowLeft, Building2, CheckCircle2, ChevronRight, MousePointerClick, Pencil, Plus, Search, SearchX, Smartphone, Users } from 'lucide-react'
+import { ArrowLeft, Building2, CheckCircle2, ChevronLeft, ChevronRight, MousePointerClick, Pencil, Plus, Power, Search, SearchX, Smartphone, Star, Users } from 'lucide-react'
 import { estadoVisible } from '../utils/estado'
 import { sum, tituloMes, campo, Encabezado, Fila } from './Sprint2Common'
 import { Link } from 'react-router-dom'
@@ -196,12 +196,16 @@ export function ProveedoresPage() {
 }
 export function MetodosPage() {
   const { metodos = [] } = useDatos()
-  const [seleccion, setSeleccion] = useState(0)
+  const [seleccion, setSeleccion] = useState(null)
+  const [direccion, setDireccion] = useState(1)
+  const inicioTactil = useRef(null)
   const [abierto, setAbierto] = useState(false)
   const [errorMetodo, setErrorMetodo] = useState('')
   const activos = metodos.filter(m => m.activo)
-  const seleccionado = activos[seleccion % activos.length]
-  const siguiente = activos.length > 1 ? activos[(seleccion + 1) % activos.length] : null
+  const indiceActivo = Math.max(0, activos.findIndex(m => m.id === seleccion))
+  const seleccionado = activos[indiceActivo]
+  const siguiente = activos.length > 1 ? activos[(indiceActivo + 1) % activos.length] : null
+  const mover = paso => { if (activos.length < 2) return; setDireccion(paso); setSeleccion(activos[(indiceActivo + paso + activos.length) % activos.length].id) }
   const [form, setForm] = useState({
     tipo: 'Tarjeta',
     alias: '',
@@ -226,7 +230,7 @@ export function MetodosPage() {
       <div className="wallet-layout">
         <section className="wallet-stage">
           {seleccionado ? <>
-            <div className="wallet-stack" key={seleccionado.id}>
+            <div className={`wallet-stack ${direccion < 0 ? 'is-previous' : 'is-next'}`} key={seleccionado.id} onTouchStart={e => { inicioTactil.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }} onTouchEnd={e => { if (!inicioTactil.current) return; const dx = e.changedTouches[0].clientX - inicioTactil.current.x; const dy = e.changedTouches[0].clientY - inicioTactil.current.y; inicioTactil.current = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) mover(dx < 0 ? 1 : -1) }}>
               {siguiente && <div className="wallet-back"><span>{siguiente.marca || siguiente.plataforma || siguiente.tipo}</span></div>}
               <div className={`wallet-card ${seleccionado.tipo === 'Tarjeta' ? '' : 'wallet-digital'}`}>
                 <div className="wallet-card-head"><span>Pagos Castillo</span><strong>{seleccionado.marca || seleccionado.plataforma || seleccionado.tipo}</strong></div>
@@ -235,13 +239,8 @@ export function MetodosPage() {
                 <div className="wallet-card-head"><span>{seleccionado.alias}</span><span>{seleccionado.activo ? 'Activo' : 'Inactivo'}</span></div>
               </div>
             </div>
-            <div className="wallet-selection"><div><h2>{seleccionado.alias}</h2><p>{seleccionado.predeterminado ? 'Método predeterminado' : 'Método de demostración'} · {seleccionado.activo ? 'Activo' : 'Inactivo'}</p></div>
-              {activos.length > 1 && <Boton onClick={() => setSeleccion((seleccion + 1) % activos.length)}>Cambiar medio →</Boton>}
-            </div>
-            <div className="flex flex-wrap gap-2 mt-4">
-              <Boton onClick={() => guardarMetodo({ ...seleccionado, activo: !seleccionado.activo })}>{seleccionado.activo ? 'Desactivar' : 'Activar'}</Boton>
-              {seleccionado.activo && !seleccionado.predeterminado && <Boton onClick={() => guardarMetodo({ ...seleccionado, predeterminado: true })}>Hacer predeterminado</Boton>}
-            </div>
+            <div className="wallet-selection"><div><h2>{seleccionado.alias}</h2><p>Método de demostración · Activo</p>{seleccionado.predeterminado && <span className="wallet-default"><Star size={13} aria-hidden="true" /> Predeterminado</span>}</div></div>
+            {activos.length > 1 && <div className="wallet-navigation" aria-label="Navegación de medios"><button type="button" aria-label="Medio anterior" onClick={() => mover(-1)}><ChevronLeft size={20} /></button><div className="wallet-dots">{activos.map((m, i) => <button type="button" key={m.id} aria-label={`Ver medio ${i + 1}: ${m.alias}`} aria-current={i === indiceActivo ? 'true' : undefined} onClick={() => { setDireccion(i < indiceActivo ? -1 : 1); setSeleccion(m.id) }}><span /></button>)}</div><button type="button" aria-label="Medio siguiente" onClick={() => mover(1)}><ChevronRight size={20} /></button></div>}
           </> : <div className="wallet-empty"><h2>Sin medios activos</h2><p>Activa un medio de demostración para utilizarlo en el pago simulado.</p></div>}
           <Boton variante="primario" onClick={() => setAbierto(true)}>Agregar medio ficticio</Boton>
         </section>
@@ -334,7 +333,7 @@ export function MetodosPage() {
         <Tarjeta className="wallet-list">
           <h2 className="p-5 text-xl font-bold">Métodos configurados</h2>
           {metodos.map((m) => (
-            <div key={m.id} className="border-t border-borde p-4">
+            <div key={m.id} className="wallet-method-row border-t border-borde p-4">
               <div className="flex justify-between gap-2">
                 <div>
                   <strong>{m.alias}</strong>
@@ -344,24 +343,28 @@ export function MetodosPage() {
                   </p>
                   <p className="text-sm">
                     {m.activo ? 'Activo' : 'Inactivo'}
-                    {m.predeterminado && ' · Predeterminado'}
                     {m.saldo && ` · Saldo simulado ${formatoSoles(m.saldo)}`}
                   </p>
+                  {m.predeterminado && <span className="wallet-default"><Star size={13} aria-hidden="true" /> Predeterminado</span>}
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="wallet-method-actions mt-3 flex flex-wrap gap-2">
                 <Boton
+                  variante={m.activo ? 'destructive' : 'activar'}
+                  className="btn-compact"
                   onClick={() => guardarMetodo({ ...m, activo: !m.activo })}
                 >
-                  {m.activo ? 'Desactivar' : 'Activar'}
+                  <Power size={16} aria-hidden="true" />{m.activo ? 'Desactivar' : 'Activar'}
                 </Boton>
                 {m.activo && !m.predeterminado && (
                   <Boton
+                    variante="activar"
+                    className="btn-compact"
                     onClick={() =>
                       guardarMetodo({ ...m, predeterminado: true })
                     }
                   >
-                    Hacer predeterminado
+                    <Star size={16} aria-hidden="true" />Hacer predeterminado
                   </Boton>
                 )}
               </div>
