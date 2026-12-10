@@ -1,3 +1,28 @@
+
+## Etapa 2.1.C.4 — estabilización del frontend
+
+El detalle conserva montada la página de origen al abrirse desde Inicio, Obligaciones, Calendario y Notificaciones; la reserva del espacio de la barra de desplazamiento evita el cambio de ancho al bloquear el fondo. Se unificó la terminología visible de los formularios y se aclararon los caracteres admitidos para titulares. En una sesión local aislada se verificaron navegación, permisos por perfil, edición, registro manual, alta de proveedor y acceso a los controles móviles. Son comprobaciones de demostración: pasarela real, correo automático, notificaciones push, documentos de origen y auditoría individual siguen pendientes de integración o implementación.
+
+## Etapa 2.1.C.3 — refinamiento para revisión
+
+Medios de pago incorpora carrusel de medios activos con flechas, indicadores y gesto táctil; las acciones administrativas permanecen en la lista. Panorama utiliza una paleta categórica diferenciada, total central y resaltado sincronizado; Reportes aclara los indicadores sin cambiar sus cálculos. El detalle de obligaciones usa panel lateral u hoja móvil expandible y conserva filtros y desplazamiento al cerrarse desde el listado. Se reutilizan los flujos y permisos existentes. El modelo actual no registra documentos de origen ni identifica de forma inequívoca cada evento del historial por obligación: se muestran solo creación, pago y vencimiento programado disponibles. Pendiente de revisión manual.
+
+## Etapa 2.1.C.2.1 — correcciones para revisión
+
+Panorama recupera líneas de referencia alineadas con el eje y denomina «Pagado» al indicador existente. El selector compartido incluye iconos. Reportes abre comprobantes en visor independiente, con ampliación y descarga para imágenes y PDF disponibles; el gerente conserva acceso de consulta. El PDF mensual utiliza el símbolo oficial, período en español, indicadores destacados y colores de estado, conservando la paginación. La composición de 2.1.C.2 fue aprobada por el usuario; estas correcciones quedan pendientes de revisión manual.
+
+## Etapa 2.1.C.2 — Panorama y Reportes para revisión
+
+Panorama prioriza los indicadores del mes seleccionado, usa barras proporcionales a una escala común de 12 meses y sincroniza selección, lista y distribución del total por categoría. La lista muestra cinco pendientes inicialmente y permite desplegar el resto. Reportes separa vencimientos de pagos efectivos, conserva el saldo y los estados actuales, y ofrece PDF con tablas paginadas y encabezados repetidos. El envío automático sigue sin implementar. Las fechas civiles se muestran por componentes; los datos de demostración se generan en `src/data/seed.js` relativos al día de creación en Lima, por lo que capturas de perfiles recién inicializados en días distintos pueden diferir. La etapa 2.1.C.1.1 quedó aprobada visualmente por el usuario; 2.1.C.2 queda pendiente de su revisión manual.
+
+## Etapa 2.1.C.1.1 — correcciones para revisión
+
+La cuadrícula del calendario usa los colores del estado compartido y la agenda denomina «Por vencer» al filtro que agrupa pendientes y próximas. Los indicadores principales se ampliaron en Obligaciones, Calendario, Préstamos y Reportes (pagos efectivos); Panorama separa importe e insignia. En Medios de pago se añadieron iconos a las acciones e insignia de predeterminado, conservando la lógica. Verificación focalizada en escritorio y móvil, ambos temas; pendiente de nueva revisión manual del usuario.
+
+## Etapa 2.1.C.1 — trabajo en curso
+
+Clasificación compartida de vencimiento, insignias y ajustes de indicadores; calendario incorpora selector de mes. Reportes identifica sus estados y saldo como actuales: no existe instantánea comprobada del cierre histórico. La validación visual integral y los pendientes de consolidación se registran en el informe de entrega; no declarar la etapa aprobada hasta completarlos.
+
 # Estado actual del frontend
 
 Actualizado el 9 de diciembre de 2026 a partir del código de `feat/frontend-redesign` y las verificaciones registradas en esta conversación. La rama activa contiene una demostración local. Los estados visuales representan trabajo realizado y problemas comunicados por el usuario, no una aprobación final de cada módulo.

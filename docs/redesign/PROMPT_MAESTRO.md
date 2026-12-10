@@ -1,3 +1,8 @@
+
+## Decisiones aprobadas para 2.1.C.1
+
+Estados de obligación: vencida roja, pagada verde, pendiente gris y vence pronto ámbar (hoy y tres días siguientes, zona America/Lima). Las transacciones conservan sus estados técnicos. Los indicadores priorizan obligaciones y el selector de calendario mantiene flechas y Hoy; en escritorio es un panel anclado y en móvil una hoja. En medios de pago, predeterminado usa azul de marca, activar azul secundario y desactivar rojo suave. Sin cambios de modelo ni fórmulas.
+
 # PAGOS CASTILLO — REDISEÑO INTEGRAL DEL FRONTEND
 
 > **Actualización para el traspaso, 9 de diciembre de 2026.** Este documento conserva la especificación original. Las secciones siguientes describen requisitos y objetivos, mientras que [ESTADO_ACTUAL.md](./ESTADO_ACTUAL.md) registra el estado observado, [INDICE_VISUAL.md](./INDICE_VISUAL.md) organiza las referencias y evidencias, y [HANDOFF_CLAUDE.md](./HANDOFF_CLAUDE.md) define la continuación. La implementación actual es una demostración local y no constituye una integración financiera real.

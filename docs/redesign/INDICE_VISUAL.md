@@ -1,3 +1,28 @@
+
+## Etapa 2.1.C.1
+
+Referencias aprobadas: insignias de Obligaciones, indicador protagonista azul suave, panel de mes anclado en escritorio y hoja inferior móvil. Evidencias representativas: [calendario de escritorio](./evidencias/etapa-2-1c-1/calendario-escritorio.png) y [selector móvil oscuro](./evidencias/etapa-2-1c-1/calendario-movil-oscuro.png). La revisión visual integral de todas las pantallas permanece pendiente.
+
+## Etapa 2.1.C.1.1
+
+Evidencias focalizadas: [Calendario](./evidencias/etapa-2-1c-1-1/calendario.png), [Reportes móvil](./evidencias/etapa-2-1c-1-1/reportes-movil.png), [Panorama](./evidencias/etapa-2-1c-1-1/panorama.png) y [Medios de pago móvil](./evidencias/etapa-2-1c-1-1/medios-movil.png). Etapa aprobada visualmente por el usuario.
+
+## Etapa 2.1.C.2
+
+[Panorama escritorio](./evidencias/etapa-2-1c-2/estadisticas-1440-claro.png), [Panorama móvil oscuro](./evidencias/etapa-2-1c-2/estadisticas-390-oscuro.png), [Reportes escritorio oscuro](./evidencias/etapa-2-1c-2/reportes-1440-oscuro.png), [Reportes móvil](./evidencias/etapa-2-1c-2/reportes-390-claro.png) y [PDF de demostración](./evidencias/etapa-2-1c-2/reporte-ejemplo.pdf). La composición general fue aprobada por el usuario.
+
+## Etapa 2.1.C.2.1
+
+[Panorama con eje](./evidencias/etapa-2-1c-2-1/panorama.png), visor de comprobante en [escritorio](./evidencias/etapa-2-1c-2-1/visor-1440-claro.png) y [móvil oscuro](./evidencias/etapa-2-1c-2-1/visor-390-oscuro.png), y [PDF de demostración actualizado](./evidencias/etapa-2-1c-2-1/reporte-ejemplo.pdf). Los comprobantes de las capturas se generaron en una sesión aislada de prueba. Pendiente de revisión manual.
+
+## Etapa 2.1.C.3
+
+Evidencias: medios de pago en [escritorio](./evidencias/etapa-2-1c-3/medios-escritorio.png) y [móvil](./evidencias/etapa-2-1c-3/medios-movil.png); detalle para [gerente](./evidencias/etapa-2-1c-3/detalle-gerente.png) y [asistente móvil](./evidencias/etapa-2-1c-3/detalle-asistente-movil.png); categorías en [escritorio](./evidencias/etapa-2-1c-3/categorias.png) y [móvil](./evidencias/etapa-2-1c-3/categorias-movil.png). Diseño aprobado visualmente por el usuario.
+
+## Etapa 2.1.C.4
+
+Evidencias focalizadas de demostración: detalle sobre Inicio en [escritorio](./evidencias/etapa-2-1c-4/inicio-1440-claro.png) y [móvil oscuro](./evidencias/etapa-2-1c-4/inicio-390-oscuro.png), y [formulario móvil](./evidencias/etapa-2-1c-4/formulario-movil.png). No acreditan integraciones reales.
+
 # Índice visual del rediseño
 
 Inventario del 9 de diciembre de 2026. Las rutas son relativas a `docs/redesign/`. Las evidencias muestran demostraciones locales en el momento de su captura. Su fecha no garantiza que coincidan con cada detalle del código actual ni implica aprobación visual.
