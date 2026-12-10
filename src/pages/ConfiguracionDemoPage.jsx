@@ -1,11 +1,11 @@
 // Configuración del dispositivo. Todo se guarda localmente (demostración): no hay envío
 // de notificaciones al dispositivo ni servicios externos conectados.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { UserRound, Bell, Palette, Shield, CreditCard, FileText, ChevronLeft, ChevronRight, Sun, Moon, Monitor, Info, KeyRound, Database, Clock3, RotateCcw, Check } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
-import { guardarPreferencias, restablecerDemo } from '../data/store'
+import { operaciones, refrescarDatos } from '../data/datosReales'
 import { hoyISO } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { Boton, EncabezadoPagina, Interruptor, claseInput } from '../components/ui'
@@ -18,7 +18,7 @@ const GRUPOS = [
   { titulo: 'Preferencias', items: [['notificaciones', 'Notificaciones', 'Avisos de vencimiento', Bell], ['apariencia', 'Apariencia', 'Tema de la interfaz', Palette]] },
 ]
 const ADMINISTRACION = [
-  ['/metodos', 'Medios de pago', 'Gestión de demostración', CreditCard],
+  ['/metodos', 'Medios de pago', 'Metadatos registrados', CreditCard],
   ['/reportes', 'Reportes', 'Consulta y configuración', FileText],
 ]
 const TEMAS = [
@@ -54,16 +54,34 @@ function CabeceraSeccion({ icono: Icono, titulo, texto }) {
 }
 
 export function ConfiguracionPage() {
-  const { recibos, preferencias = {} } = useDatos()
+  const { recibos, preferencias: datosPreferencias } = useDatos()
+  const preferencias = datosPreferencias ?? {}
   const { perfil } = useAuth()
   const [vista, setVista] = useState(false)
   const [mensaje, setMensaje] = useState('')
   const [seccion, setSeccion] = useState('perfil')
   const [abierta, setAbierta] = useState(false)
   const [tema, setTema] = useTema()
+  const [correo, setCorreo] = useState(preferencias.correo_reportes ?? '')
+  const [guardando, setGuardando] = useState(false)
+  const bloqueo = useRef(false)
+  const [cuentas, setCuentas] = useState(null)
   const esGerente = perfil === 'gerente'
   const hoy = recibos.filter(r => r.estado !== 'Pagado' && r.fechaLimite === hoyISO())
   const elegir = valor => { setSeccion(valor); setAbierta(true); setVista(false) }
+  useEffect(() => {
+    if (seccion !== 'usuarios' || !esGerente) return undefined
+    let activo = true
+    operaciones.listarCuentas().then(c => { if (activo) setCuentas(c) }).catch(() => { if (activo) setCuentas(false) })
+    return () => { activo = false }
+  }, [seccion, esGerente])
+  async function guardarPreferencias(cambios) {
+    if (!esGerente || bloqueo.current) return
+    bloqueo.current = true; setGuardando(true); setMensaje('')
+    try { await operaciones.guardarPreferencias(cambios); await refrescarDatos({ silencioso: true }); setMensaje('Preferencias guardadas.') }
+    catch { setMensaje('No se pudieron guardar las preferencias. Revisa los datos e inténtalo de nuevo.') }
+    finally { bloqueo.current = false; setGuardando(false) }
+  }
 
   return (
     <div className={`operations-page settings-page ${abierta ? 'settings-open' : ''}`}>
@@ -92,6 +110,7 @@ export function ConfiguracionPage() {
                   <ChevronRight size={17} className="settings-chevron" aria-hidden="true" />
                 </Link>
               ))}
+              <button type="button" onClick={() => elegir('usuarios')}><span className="settings-icon"><UserRound size={18} /></span><span><strong>Usuarios</strong><small>Consulta de cuentas</small></span><ChevronRight size={17} /></button>
             </div>
           )}
         </nav>
@@ -110,17 +129,17 @@ export function ConfiguracionPage() {
                 </div>
               </div>
               <div className="settings-rows">
-                <Ajuste icono={KeyRound} titulo="Acceso" texto="Ingreso local mediante PIN de 4 dígitos." />
-                <Ajuste icono={Database} titulo="Datos" texto="Datos de demostración guardados en este navegador." />
+                <Ajuste icono={KeyRound} titulo="Acceso" texto="Autenticación mediante Supabase Auth." />
+                <Ajuste icono={Database} titulo="Datos" texto="Datos financieros almacenados en Supabase." />
               </div>
             </>}
 
             {seccion === 'notificaciones' && <>
               <CabeceraSeccion icono={Bell} titulo="Notificaciones" texto="Avisos de vencimiento en la campana del encabezado." />
               <p className="settings-callout"><Info size={16} aria-hidden="true" /> El envío de notificaciones al dispositivo aún no está implementado. Estas preferencias se guardan para cuando esté disponible.</p>
-              <div className="settings-rows">
+              {!esGerente ? <p>Solo el gerente puede consultar y modificar estas preferencias.</p> : <div className="settings-rows">
                 <Ajuste titulo="Avisos de vencimiento" texto={esGerente ? 'Recibir un resumen de obligaciones que vencen hoy.' : 'Solo el gerente puede cambiar esta preferencia.'}>
-                  <Interruptor checked={!!preferencias.notificaciones} disabled={!esGerente} onChange={valor => guardarPreferencias({ notificaciones: valor })}>
+                  <Interruptor checked={!!preferencias.notificaciones} disabled={guardando} onChange={valor => guardarPreferencias({ notificaciones: valor })}>
                     <span className="sr-only">Avisos de vencimiento</span>
                   </Interruptor>
                 </Ajuste>
@@ -128,13 +147,15 @@ export function ConfiguracionPage() {
                   <label className="settings-time">
                     <span className="sr-only">Horario preferido</span>
                     <Clock3 size={17} aria-hidden="true" />
-                    <input type="time" disabled={!esGerente} className={claseInput()} value={preferencias.hora || '09:00'} onChange={e => guardarPreferencias({ hora: e.target.value })} />
+                    <input type="time" disabled={guardando} className={claseInput()} value={(preferencias.hora_aviso || '09:00').slice(0, 5)} onChange={e => e.target.value && guardarPreferencias({ hora_aviso: e.target.value })} />
                   </label>
                 </Ajuste>
                 <Ajuste titulo="Vista previa" texto="Muestra cómo se vería el resumen de hoy.">
                   <Boton variante="secundario" className="btn-compact" aria-expanded={vista} onClick={() => setVista(!vista)}>{vista ? 'Ocultar' : 'Probar'}</Boton>
                 </Ajuste>
-              </div>
+                <form onSubmit={e => { e.preventDefault(); guardarPreferencias({ correo_reportes: correo.trim() || null }) }}><label>Correo para reportes<input type="email" maxLength={254} className={claseInput()} value={correo} onChange={e => setCorreo(e.target.value)} /></label><Boton type="submit" disabled={guardando}>Guardar correo</Boton></form>
+              </div>}
+              {mensaje && <p role="status">{mensaje}</p>}
               {vista && (
                 <div role="status" className="notification-preview">
                   <span className="notification-preview-icon" aria-hidden="true"><Bell size={18} /></span>
@@ -170,13 +191,11 @@ export function ConfiguracionPage() {
             {seccion === 'seguridad' && <>
               <CabeceraSeccion icono={Shield} titulo="Seguridad" texto="Sesión y datos de este navegador." />
               <div className="settings-rows">
-                <Ajuste icono={Clock3} titulo="Bloqueo por inactividad" texto="La sesión de demostración se bloquea tras un periodo sin actividad." />
-                <Ajuste icono={RotateCcw} titulo="Restablecer demostración" texto="Vuelve a cargar los datos de prueba de este navegador. Se pierden los cambios realizados.">
-                  <Boton variante="peligro" className="btn-compact" onClick={() => { if (window.confirm('¿Restablecer los datos de demostración?')) { restablecerDemo(); setMensaje('Datos de demostración restablecidos.') } }}>Restablecer</Boton>
-                </Ajuste>
+                <Ajuste icono={Clock3} titulo="Bloqueo por inactividad" texto="La sesión se cierra tras un periodo sin actividad." />
               </div>
               {mensaje && <p role="status" className="settings-success"><Check size={16} aria-hidden="true" /> {mensaje}</p>}
             </>}
+            {seccion === 'usuarios' && esGerente && <><CabeceraSeccion icono={UserRound} titulo="Usuarios" texto="Cuentas y roles registrados en Supabase Auth." />{cuentas === null ? <p role="status">Cargando cuentas…</p> : cuentas === false ? <p role="alert">No se pudieron consultar las cuentas.</p> : <ul>{cuentas.map(c => <li key={c.id}>{c.correo} · {c.rol || 'Sin rol'}{c.bloqueada ? ' · Bloqueada' : ''}</li>)}</ul>}<p>La creación, el bloqueo y el cambio de roles se realizan desde el canal administrativo de Supabase.</p></>}
           </section>
         </div>
       </div>

@@ -2,12 +2,13 @@
 // Saldo, mora e intereses usan las funciones existentes (resumenPrestamo, interesCuota, totalPagoCuota)
 // sin cambiar sus fórmulas. La mora registrada se informa aparte y no se suma al saldo.
 import { useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, CalendarClock, CheckCircle2, Info, Landmark, Pencil } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useDatos } from '../data/useDatos'
 import { resumenPrestamo } from '../data/store'
-import { EncabezadoPagina, Insignia, Segmentado, Vacio, claseBoton } from '../components/ui'
+import { Boton, EncabezadoPagina, Insignia, Segmentado, Vacio, Ventana, claseBoton } from '../components/ui'
+import { operaciones, refrescarDatos } from '../data/datosReales'
 import { estadoVisible } from '../utils/estado'
 import { formatoFecha, hoyISO } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
@@ -27,7 +28,12 @@ export default function PrestamoDetallePage() {
   const fondo = useLocation()
   const { state } = fondo
   const { perfil } = useAuth()
+  const navegar = useNavigate()
   const [filtro, setFiltro] = useState('Todas')
+  const [cancelando, setCancelando] = useState(false)
+  const [motivo, setMotivo] = useState('')
+  const [errorCancelacion, setErrorCancelacion] = useState('')
+  const [enviando, setEnviando] = useState(false)
   const p = prestamos.find((x) => x.id === id)
   if (!p) {
     return (
@@ -61,6 +67,13 @@ export default function PrestamoDetallePage() {
           </Link>
         )}
       </EncabezadoPagina>
+      {perfil === 'asistente' && <Boton onClick={() => setCancelando(true)}>Cancelar préstamo</Boton>}
+      <Ventana abierta={cancelando} onCerrar={() => !enviando && setCancelando(false)} titulo="Cancelar préstamo">
+        <h2>Cancelar préstamo</h2><p>La cancelación solo es posible si no hay movimientos financieros.</p>
+        <label>Motivo<textarea value={motivo} onChange={e => setMotivo(e.target.value)} minLength={5} maxLength={200} /></label>
+        {errorCancelacion && <p role="alert">{errorCancelacion}</p>}
+        <Boton disabled={enviando || motivo.trim().length < 5} onClick={async () => { if (enviando) return; setEnviando(true); try { await operaciones.cancelarPrestamo(p.id, motivo); await refrescarDatos({ silencioso: true }); navegar('/prestamos', { replace: true }) } catch (e) { setErrorCancelacion(e.hint || 'No se pudo cancelar el préstamo. Actualiza y verifica sus movimientos.') } finally { setEnviando(false) } }}>Confirmar cancelación</Boton>
+      </Ventana>
 
       <section className="panel loan-summary reveal" style={{ '--i': 0 }} aria-label="Resumen del préstamo">
         <div className="loan-summary-progress">

@@ -2,14 +2,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Download, FileText } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
-import { guardarPreferencias } from '../data/store'
 import { resumenDashboard, sumarMontos } from '../data/dashboard'
 import { datosPeriodo, escalaGrafico } from '../utils/analitica'
 import { generarReportePdf } from '../utils/reportePdf'
 import { estadoVisible } from '../utils/estado'
 import { formatoFecha, hoyISO } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
-import { Boton, EncabezadoPagina, Indicador, Insignia, claseBoton, claseInput } from '../components/ui'
+import { Boton, EncabezadoPagina, Indicador, Insignia, claseBoton } from '../components/ui'
 import { iconoDeTipo } from '../components/ReciboFila'
 import SelectorMes from '../components/SelectorMes'
 import VisorComprobante from '../components/VisorComprobante'
@@ -27,7 +26,7 @@ export function EstadisticasPage() {
   const [categoriaActiva, setCategoriaActiva] = useState(null)
   const seleccionar = valor => { setMes(valor); setMostrarTodas(false); setCategoriaActiva(null) }
   const datos = datosPeriodo(recibos, mes)
-  const liquidado = sumarMontos(datos.obligaciones.filter(r => r.estado === 'Pagado'))
+  const liquidado = datos.totalPagado
   const vencido = sumarMontos(datos.pendientes.filter(r => r.fechaLimite < hoy))
   const escala = escalaGrafico(meses.map(item => item.total))
   const categorias = CATEGORIAS.map((tipo, i) => ({ tipo, color: COLORES[i], valor: sumarMontos(datos.obligaciones.filter(r => r.tipo === tipo)) }))
@@ -40,8 +39,8 @@ export function EstadisticasPage() {
     <div className="analytics-period"><span>Mes seleccionado</span><SelectorMes valor={mes} onCambio={seleccionar} minimo={meses[0].mes} maximo={meses[11].mes} /></div>
     <div className="kpi-grid analytics-kpis">
       <Indicador etiqueta="Total del mes" valor={formatoSoles(datos.totalObligaciones)} nota="Obligaciones por vencimiento" destacado />
-      <Indicador etiqueta="Pendiente" valor={formatoSoles(datos.saldoActual)} tono="neutro" />
-      <Indicador etiqueta="Pagado" valor={formatoSoles(liquidado)} tono="pag" />
+      <Indicador etiqueta="Saldo pendiente actual" valor={formatoSoles(datos.saldoActual)} tono="neutro" />
+      <Indicador etiqueta="Pagado en el mes" valor={formatoSoles(liquidado)} tono="pag" />
       <Indicador etiqueta="Vencido" valor={formatoSoles(vencido)} tono="venc" />
     </div>
     <section className="panel panorama-chart reveal" aria-label="Evolución de obligaciones">
@@ -64,11 +63,9 @@ function TablaReporte({ titulo, descripcion, filas, pago, hoy, verComprobante })
 }
 
 export function ReportesPage() {
-  const { recibos, preferencias = {} } = useDatos()
+  const { recibos } = useDatos()
   const hoy = hoyISO(), actual = hoy.slice(0, 7)
   const [mes, setMes] = useState(actual)
-  const [correo, setCorreo] = useState(preferencias.correo || '')
-  const [mensaje, setMensaje] = useState('')
   const [comprobante, setComprobante] = useState(null)
   const fechas = recibos.flatMap(r => [r.fechaLimite, r.pago?.fecha]).filter(f => /^\d{4}-\d{2}-\d{2}$/.test(f || '') && f.slice(0, 7) <= actual)
   const minimo = fechas.length ? fechas.sort()[0].slice(0, 7) : actual
@@ -87,6 +84,5 @@ export function ReportesPage() {
     <TablaReporte titulo="Obligaciones con vencimiento en el periodo" descripcion="Los estados y el saldo son actuales; no existe una instantánea del cierre histórico." filas={datos.obligaciones} hoy={hoy} verComprobante={setComprobante} />
     <TablaReporte titulo="Pagos efectuados durante el periodo" descripcion="Incluye pagos por fecha efectiva, aunque su vencimiento pertenezca a otro mes." filas={datos.pagos} pago hoy={hoy} verComprobante={setComprobante} />
     <VisorComprobante recibo={comprobante} onCerrar={() => setComprobante(null)} />
-    <section className="panel report-email"><div><h2>Correo destinatario</h2><p>El envío automático aún no está implementado.</p></div><form onSubmit={e => { e.preventDefault(); guardarPreferencias({ correo }); setMensaje('Correo guardado en este dispositivo.') }}><label><span className="sr-only">Correo destinatario</span><input type="email" required className={claseInput()} value={correo} onChange={e => setCorreo(e.target.value)} /></label><Boton type="submit">Guardar correo</Boton></form><p role="status">{mensaje}</p></section>
   </div>
 }

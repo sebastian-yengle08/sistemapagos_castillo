@@ -16,6 +16,13 @@ test('separa vencimientos, pagos efectivos y saldo actual', () => {
   assert.equal(datos.pagos.length, 1)
 })
 
+test('suma pagos efectivos con exactitud de céntimos', () => {
+  const recibos = [0.1, 0.2].map((monto, i) => ({ id: i, estado: 'Pagado', fechaLimite: '2025-12-31', monto, pago: { fecha: '2026-01-01', monto } }))
+  const datos = datosPeriodo(recibos, '2026-01')
+  assert.equal(datos.totalPagado, 0.3)
+  assert.equal(datos.totalObligaciones, 0)
+})
+
 test('el eje incluye cero y las alturas son proporcionales sin mínimos artificiales', () => {
   const escala = escalaGrafico([0, 125, 510])
   assert.equal(escala.altura(0), 0)

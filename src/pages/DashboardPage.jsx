@@ -4,6 +4,7 @@ import { ArrowRight, Plus } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
 import { resumenDashboard, sumarMontos } from '../data/dashboard'
+import { datosPeriodo } from '../utils/analitica'
 import { hoyISO, fechaLarga, formatoFecha, sumarDias } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { estadoDeuda, tituloMes } from './Sprint2Common'
@@ -55,7 +56,7 @@ export default function DashboardPage() {
   const [filtro, setFiltro] = useState('hoy')
   const seleccionado = meses.find(item => item.mes === mes)
   const recibosMes = recibos.filter(recibo => recibo.fechaLimite.startsWith(mes))
-  const pagadoMes = sumarMontos(recibosMes.filter(recibo => recibo.estado === 'Pagado'))
+  const pagadoMes = datosPeriodo(recibos, mes).totalPagado
   const pendientesMes = recibosMes.filter(recibo => recibo.estado !== 'Pagado')
   const maximo = Math.max(1, ...meses.map(item => item.total))
   const vencidas = pendientes.filter(recibo => recibo.fechaLimite < hoy)
@@ -112,7 +113,7 @@ export default function DashboardPage() {
                 {meses.map(item => <option key={item.mes} value={item.mes}>{tituloMes(item.mes)}</option>)}
               </select>
             </label>
-            <p className="month-detail">Liquidadas {formatoSoles(pagadoMes)} · Pendientes {formatoSoles(sumarMontos(pendientesMes))} · {pendientesMes.length} obligaciones</p>
+            <p className="month-detail">Pagos efectivos {formatoSoles(pagadoMes)} · Saldo actual {formatoSoles(sumarMontos(pendientesMes))} · {pendientesMes.length} obligaciones</p>
             <button className="text-link month-toggle" onClick={() => setMostrarMes(!mostrarMes)} aria-expanded={mostrarMes}>
               {mostrarMes ? 'Ocultar' : 'Ver'} obligaciones pendientes <ArrowRight size={16} />
             </button>
