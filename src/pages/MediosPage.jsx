@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Power, Star } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ChevronLeft, ChevronRight, Power, ShieldCheck, Star } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useDatos } from '../data/useDatos'
 import { operaciones, refrescarDatos } from '../data/datosReales'
-import { Boton, EncabezadoPagina, Tarjeta, Ventana, claseInput } from '../components/ui'
+import { Boton, EncabezadoPagina, Tarjeta, Ventana, claseBoton, claseInput } from '../components/ui'
 
 const vacio = { alias: '', tipo: 'tarjeta', marca: 'Visa', ultimos4: '' }
 export default function MediosPage() {
@@ -30,7 +31,9 @@ export default function MediosPage() {
     finally { bloqueo.current = false; setOcupado(false) }
   }
   return <div className="operations-page">
-    <EncabezadoPagina titulo="Medios de pago" texto="Metadatos informativos. La vinculación y los pagos directos aún no están disponibles." />
+    <EncabezadoPagina titulo="Medios de pago" texto={gerente ? 'Metadatos informativos de las tarjetas. Las reservas para pago directo se gestionan en autorizaciones.' : 'Metadatos informativos de las tarjetas.'}>
+      {gerente && <Link to="/metodos/autorizaciones" className={claseBoton('secundario')}><ShieldCheck size={18} aria-hidden="true" /> Gestionar autorizaciones</Link>}
+    </EncabezadoPagina>
     <div className="wallet-layout"><section className="wallet-stage">
       {actual ? <><div className={`wallet-stack ${direccion < 0 ? 'is-previous' : 'is-next'}`} key={actual.id} onTouchStart={e => { tactil.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }} onTouchEnd={e => { if (!tactil.current) return; const dx = e.changedTouches[0].clientX - tactil.current.x, dy = e.changedTouches[0].clientY - tactil.current.y; tactil.current = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) mover(dx < 0 ? 1 : -1) }}>
         {siguiente && <div className="wallet-back"><span>{siguiente.marca || siguiente.tipo}</span></div>}
