@@ -1082,3 +1082,75 @@ describe('12 · avisos push: suscripciones por usuario, vencimientos de hoy e id
     assert.equal((await admin(db, `select count(*)::int n from push_envios`)).rows[0].n, 2, 'el registro de envíos se conserva')
   })
 })
+
+test('pago directo: reclama obligación una sola vez y rechaza roles o proveedores incorrectos', async () => {
+  const db = await nuevaBase()
+  const rec = await nuevoRecibo(db, { monto: 5 })
+  const proveedor = randomUUID()
+  exito(await admin(db, `insert into proveedores (id,nombre,destino) values ($1,'Rios prueba','Otro')`, [proveedor]))
+  exito(await admin(db, `update recibos set proveedor_id=$1 where id=$2`, [proveedor,rec]))
+  const args = [rec, proveedor, '456', G]
+  const claim = `select * from public.directo_reservar($1,$2,$3,$4)`
+  falla(await como(db, G, claim, args), /42501/)
+  falla(await admin(db, claim, [rec, proveedor, '456', A]), /solo_gerente/)
+  falla(await admin(db, claim, [rec, randomUUID(), '456', G]), /proveedor/)
+  const first = await admin(db, claim, args); exito(first)
+  assert.equal(Number(first.rows[0].monto), 5)
+  falla(await admin(db, claim, args), /pago_en_proceso/)
+  falla(await pagar(db, rec), /pago_en_proceso/)
+})
+
+test('pago directo: confirma exactamente una vez y conserva bloqueo al conciliar captura incierta', async () => {
+  const db = await nuevaBase()
+  const rec = await nuevoRecibo(db, { monto: 5 })
+  const proveedor = randomUUID()
+  await admin(db, `insert into proveedores (id,nombre,destino) values ($1,'Rios segunda','Otro')`, [proveedor])
+  await admin(db, `update recibos set proveedor_id=$1 where id=$2`, [proveedor,rec])
+  const reserva = (await admin(db, `select * from directo_reservar($1,$2,$3,$4)`, [rec,proveedor,'456',G])).rows[0]
+  exito(await admin(db, `select directo_observar($1,$2,$3,$4,$5)`, [reserva.id,reserva.operacion_key,'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee','999',G]))
+  exito(await admin(db, `select directo_incierta($1,$2,$3,$4,$5)`, [reserva.id,reserva.operacion_key,'error',null,G]))
+  const diagnosticada=(await admin(db, `select request_id,collector_observado,payment_id,estado from transacciones_pago where id=$1`, [reserva.id])).rows[0]
+  assert.deepEqual(diagnosticada,{request_id:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',collector_observado:'999',payment_id:null,estado:'incierta'})
+  const prueba = { id:'123', collector_id:'456', external_reference:reserva.referencia_externa, transaction_amount:5, currency_id:'PEN', live_mode:false, captured:false, status:'authorized', status_detail:'pending_capture', date_created:new Date().toISOString() }
+  let aplicado = await admin(db, `select * from directo_aplicar($1,$2,$3::jsonb,$4)`, [reserva.id,reserva.operacion_key,JSON.stringify(prueba),G]); exito(aplicado)
+  assert.equal(aplicado.rows[0].directo_fase,'autorizada')
+  assert.equal(aplicado.rows[0].request_id,'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
+  const captura = await admin(db, `select * from directo_iniciar($1,'captura',$2)`, [reserva.id,A]); exito(captura)
+  const k = captura.rows[0].operacion_key
+  aplicado = await admin(db, `select * from directo_aplicar($1,$2,$3::jsonb,$4)`, [reserva.id,k,JSON.stringify(prueba),A]); exito(aplicado)
+  assert.equal(aplicado.rows[0].directo_fase,'incierta')
+  falla(await admin(db, `select * from directo_iniciar($1,'captura',$2)`, [reserva.id,A]), /operacion_no_disponible/)
+  const confirmado = {...prueba,status:'approved',status_detail:'accredited',captured:true,date_approved:new Date().toISOString()}
+  aplicado = await admin(db, `select * from directo_aplicar($1,$2,$3::jsonb,$4)`, [reserva.id,k,JSON.stringify(confirmado),A]); exito(aplicado)
+  assert.equal(aplicado.rows[0].directo_fase,'confirmada')
+  exito(await admin(db, `select * from directo_aplicar($1,$2,$3::jsonb,$4)`, [reserva.id,k,JSON.stringify(confirmado),A]))
+  assert.equal((await admin(db, `select count(*)::int n from pagos where recibo_id=$1 and origen='pasarela'`, [rec])).rows[0].n,1)
+  falla(await admin(db, `select * from directo_iniciar($1,'captura',$2)`, [reserva.id,A]), /operacion_no_disponible/)
+  const pago = (await admin(db, `select id from pagos where recibo_id=$1 and origen='pasarela'`, [rec])).rows[0].id
+  falla(await como(db, A, `select corregir_pago($1,$2::date,'efectivo',null,null,'corrección')`, [pago,hoy]), /pago_pasarela_no_editable/)
+})
+
+test('pago directo: cancelar impide capturar y una reserva vencida conserva el bloqueo', async () => {
+  const db = await nuevaBase()
+  const proveedor = randomUUID()
+  await admin(db, `insert into proveedores (id,nombre,destino) values ($1,'Rios tercero','Otro')`, [proveedor])
+  async function reservar() {
+    const recibo = await nuevoRecibo(db, {monto:5})
+    await admin(db, `update recibos set proveedor_id=$1 where id=$2`, [proveedor,recibo])
+    const r=await admin(db, `select * from directo_reservar($1,$2,$3,$4)`, [recibo,proveedor,'456',G]); exito(r)
+    return {recibo,t:r.rows[0]}
+  }
+  const primero=await reservar()
+  const prueba={id:'234',collector_id:'456',external_reference:primero.t.referencia_externa,transaction_amount:5,currency_id:'PEN',live_mode:false,captured:false,status:'authorized',status_detail:'pending_capture',date_created:new Date().toISOString()}
+  exito(await admin(db, `select * from directo_aplicar($1,$2,$3::jsonb,$4)`, [primero.t.id,primero.t.operacion_key,JSON.stringify(prueba),G]))
+  falla(await admin(db, `select * from directo_iniciar($1,'cancelacion',$2)`, [primero.t.id,A]), /rol_invalido/)
+  const c=await admin(db, `select * from directo_iniciar($1,'cancelacion',$2)`, [primero.t.id,G]); exito(c)
+  exito(await admin(db, `select * from directo_aplicar($1,$2,$3::jsonb,$4)`, [primero.t.id,c.rows[0].operacion_key,JSON.stringify({...prueba,status:'cancelled',status_detail:'by_collector'}),G]))
+  falla(await admin(db, `select * from directo_iniciar($1,'captura',$2)`, [primero.t.id,A]), /operacion_no_disponible/)
+  const segundo=await reservar()
+  const vieja={...prueba,id:'235',external_reference:segundo.t.referencia_externa,date_created:'2020-01-01T00:00:00Z'}
+  const vencida=await admin(db, `select * from directo_aplicar($1,$2,$3::jsonb,$4)`, [segundo.t.id,segundo.t.operacion_key,JSON.stringify(vieja),G]); exito(vencida)
+  assert.equal(vencida.rows[0].directo_fase,'vencida')
+  falla(await admin(db, `select * from directo_iniciar($1,'captura',$2)`, [segundo.t.id,A]), /operacion_no_disponible/)
+  falla(await pagar(db, segundo.recibo), /pago_en_proceso/)
+})

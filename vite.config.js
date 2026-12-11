@@ -20,7 +20,7 @@ export default defineConfig(({ command }) => {
           // servidor (llave de servicio, SMTP) deben venir del entorno de la terminal.
           const publicas = loadEnv(server.config.mode, server.config.envDir || process.cwd(), ['VITE_SUPABASE_', 'VITE_VAPID_PUBLIC_KEY'])
           for (const [k, v] of Object.entries(publicas)) process.env[k] ??= v
-          for (const ruta of ['reporte-mensual', 'avisos-push']) {
+          for (const ruta of ['reporte-mensual', 'avisos-push', 'pago-directo']) {
             server.middlewares.use(`/api/${ruta}`, async (req, res) => {
               const { default: handler } = await server.ssrLoadModule(`/api/${ruta}.js`)
               await handler(req, res)
