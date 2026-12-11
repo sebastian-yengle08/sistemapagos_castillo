@@ -11,6 +11,8 @@ import { iconoDeTipo } from '../components/ReciboFila'
 import { estadoVisible } from '../utils/estado'
 import { diasEntre, fechaLimaDeInstante, formatoFecha, hoyISO } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
+import { transaccionDirecta } from '../pagoDirecto/fases'
+import { PagoDirectoDetalle } from '../pagoDirecto/componentes'
 const PAGOS_LISTOS = true
 
 export default function ReciboDetallePage() {
@@ -34,7 +36,9 @@ export default function ReciboDetallePage() {
   const dias = r ? diasEntre(hoy, r.fechaLimite) : 0
   const Icono = iconoDeTipo(r?.tipo)
   const pagado = r?.estado === 'Pagado'
+  // Cualquier transacción abierta (incluido el pago directo) bloquea el pago manual, la edición y la eliminación.
   const procesando = r?.transaccion?.estado === 'Procesando'
+  const directa = r ? transaccionDirecta(r) : null
   const cuotaPrevia = r?.prestamoId && !pagado ? recibos.filter(x => x.prestamoId === r.prestamoId && x.cuota < r.cuota && x.estado !== 'Pagado').sort((a,b) => a.cuota - b.cuota)[0]?.cuota : null
   const proveedor = r?.proveedorId ? proveedores.find(p => p.id === r.proveedorId) : null
   const nota = dias < 0 ? `${-dias} ${dias === -1 ? 'día de atraso' : 'días de atraso'}` : dias === 0 ? 'Vence hoy' : `Faltan ${dias} ${dias === 1 ? 'día' : 'días'}`
@@ -53,9 +57,10 @@ export default function ReciboDetallePage() {
         <section className="detail-finance" aria-label="Resumen financiero"><p>Importe pendiente</p><strong>{formatoSoles(pagado ? 0 : r.monto)}</strong><div><span><CalendarClock size={16} aria-hidden="true" /> Vence {formatoFecha(r.fechaLimite)}</span>{!pagado && <span className={estado === 'Vencido' ? 'text-venc-tx' : estado === 'Vence pronto' ? 'text-pend-tx' : ''}>{nota}</span>}</div></section>
         <section className="detail-section"><h2>Información de la obligación</h2>{info.length ? <dl>{info.map(([k,v]) => <div className="detail-data" key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl> : <p className="detail-empty">No hay información adicional registrada.</p>}{r.prestamoId && <Link className="text-link" to={`/prestamos/${r.prestamoId}`}>Ver cronograma del préstamo →</Link>}</section>
         <section className="detail-section"><h2>Documentos asociados</h2><p className="detail-empty">No hay documentos de origen registrados.</p></section>
-        <section className="detail-section"><h2>Actividad</h2><ol className="detail-timeline">{r.creadoEn && <li><strong>Obligación registrada</strong><span>{formatoFecha(fechaLimaDeInstante(r.creadoEn))}</span></li>}{r.pago?.fecha && <li><strong>Pago registrado</strong><span>{formatoFecha(r.pago.fecha)} · {formatoSoles(r.pago.monto ?? r.monto)}</span></li>}<li><strong>Vencimiento programado</strong><span>{formatoFecha(r.fechaLimite)}</span></li></ol>{PAGOS_LISTOS && r.pago && <Boton className="btn-compact" onClick={() => setVerComprobante(true)}><FileText size={16} aria-hidden="true" /> Ver comprobante de pago</Boton>}</section>
+        <section className="detail-section"><h2>Actividad</h2><ol className="detail-timeline">{r.creadoEn && <li><strong>Obligación registrada</strong><span>{formatoFecha(fechaLimaDeInstante(r.creadoEn))}</span></li>}{r.pago?.fecha && <li><strong>Pago registrado</strong><span>{formatoFecha(r.pago.fecha)} · {formatoSoles(r.pago.monto ?? r.monto)}{r.pago.origen === 'pasarela' ? ' · Mercado Pago' : ''}</span></li>}<li><strong>Vencimiento programado</strong><span>{formatoFecha(r.fechaLimite)}</span></li></ol>{PAGOS_LISTOS && r.pago && r.pago.origen !== 'pasarela' && <Boton className="btn-compact" onClick={() => setVerComprobante(true)}><FileText size={16} aria-hidden="true" /> Ver comprobante de pago</Boton>}</section>
+        <PagoDirectoDetalle key={r.id} recibo={r} perfil={perfil} proveedor={proveedor} />
         {perfil === 'asistente' && <section className="detail-actions" aria-label="Acciones de la obligación">
-          {procesando && <p role="status" className="detail-empty">Hay una transacción en curso o pendiente de conciliación.</p>}
+          {procesando && !directa && <p role="status" className="detail-empty">Hay una transacción en curso o pendiente de conciliación.</p>}
           {cuotaPrevia && <p className="detail-warning"><Banknote size={18} aria-hidden="true" /> Primero hay que pagar la cuota {cuotaPrevia} de este préstamo.</p>}
           {PAGOS_LISTOS && !pagado && !cuotaPrevia && !procesando && <Boton variante="primario" onClick={() => setPagando(true)}><Wallet size={18} aria-hidden="true" /> Registrar pago manual</Boton>}
           {PAGOS_LISTOS && pagado && r.pago?.origen === 'manual' && !procesando && <Boton onClick={() => setCorrigiendo(true)}>Corregir pago</Boton>}

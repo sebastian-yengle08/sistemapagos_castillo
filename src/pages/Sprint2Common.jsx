@@ -3,6 +3,7 @@ import { estadoVisible } from '../utils/estado'
 import { Insignia } from '../components/ui'
 import { hoyISO, formatoFecha } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
+import { transaccionDirecta } from '../pagoDirecto/fases'
 
 export const sum = (list) => list.reduce((a, r) => a + Number(r.monto || 0), 0)
 export const tituloMes = (mes) =>
@@ -14,6 +15,10 @@ export const tituloMes = (mes) =>
 export const campo = 'block mb-1 font-semibold'
 
 export function estadoDeuda(r, hoy = hoyISO()) {
+  const directa = transaccionDirecta(r)
+  if (directa?.fase === 'autorizada') return 'Fondos reservados'
+  if (directa?.fase === 'vencida') return 'Reserva vencida'
+  if (directa?.fase === 'incierta') return 'Pago por verificar'
   if (r.transaccion?.estado === 'Procesando') return 'Pago en procesamiento'
   const estado = estadoVisible(r, hoy)
   return estado === 'Vencido' ? 'Vencida' : estado

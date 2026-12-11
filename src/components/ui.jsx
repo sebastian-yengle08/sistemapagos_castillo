@@ -62,14 +62,17 @@ const TONO_DE_ESTADO = {
   Pagado: 'pag',
   Pagada: 'pag',
   'Pago en procesamiento': 'info',
+  'Fondos reservados': 'info',
+  'Reserva vencida': 'venc',
+  'Pago por verificar': 'pend',
 }
 
 /** Tono semántico de un estado de obligación. */
 export const tonoDeEstado = (estado) => TONOS[TONO_DE_ESTADO[estado] ?? 'neutro']
 
 /** Insignia de estado: color + punto + palabra (nunca solo color). */
-export function Insignia({ estado, tamano = 'md', className = '' }) {
-  const s = tonoDeEstado(estado)
+export function Insignia({ estado, tono, tamano = 'md', className = '' }) {
+  const s = tono && TONOS[tono] ? TONOS[tono] : tonoDeEstado(estado)
   const medida = tamano === 'sm' ? 'gap-1.5 px-2.5 py-0.5 text-xs' : 'gap-1.5 px-3 py-0.5 text-sm'
   return (
     <span className={`inline-flex items-center whitespace-nowrap rounded-full border font-semibold ${medida} ${s.cls} ${className}`}>

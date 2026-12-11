@@ -80,7 +80,7 @@ export function DeudasPage() {
           <span className="sr-only">Filtrar estado</span>
           <Selector value={estado} onChange={(e) => setEstado(e.target.value)}>
             <option value="">Estado: todos</option>
-            {['Pendiente', 'Vence pronto', 'Vencida', 'Pago en procesamiento'].map((valor) => (
+            {['Pendiente', 'Vence pronto', 'Vencida', 'Fondos reservados', 'Pago en procesamiento', 'Pago por verificar', 'Reserva vencida'].map((valor) => (
               <option key={valor}>{valor}</option>
             ))}
           </Selector>

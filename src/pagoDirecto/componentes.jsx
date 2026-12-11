@@ -1,0 +1,102 @@
+import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { CreditCard, Loader2, RefreshCw, ShieldCheck } from 'lucide-react'
+import { Boton, Insignia } from '../components/ui'
+import { formatoSoles } from '../utils/dinero'
+import { refrescarDatos } from '../data/datosReales'
+import { accionesPermitidas, descripcionFase, mensajeError, normalizarTransaccion, transaccionDirecta, FASES_DEFINITIVAS } from './fases'
+import { ejecutarOperacion } from './operar'
+import { pagoDirecto } from './cliente'
+
+const formatoInstante = (iso) => iso ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date(iso)) : '—'
+export { formatoInstante }
+
+/** Insignia y explicación de la fase de una operación directa. */
+export function EstadoOperacion({ transaccion, compacto = false }) {
+  const d = descripcionFase(transaccion.fase)
+  return (
+    <div className={`direct-status ${compacto ? 'is-compact' : ''}`} data-tono={d.tono}>
+      <div className="direct-status-head">
+        <Insignia estado={d.etiqueta} tono={d.tono} tamano="sm" />
+        {d.ocupado && <Loader2 size={16} className="direct-spin" aria-hidden="true" />}
+      </div>
+      {!compacto && <p>{d.texto}</p>}
+      <dl className="direct-facts">
+        <div><dt>Importe</dt><dd>{formatoSoles(transaccion.monto)}</dd></div>
+        {transaccion.ultimos4 && <div><dt>Tarjeta</dt><dd>•••• {transaccion.ultimos4}</dd></div>}
+        {transaccion.venceEn && !FASES_DEFINITIVAS.includes(transaccion.fase) && <div><dt>Reserva vence</dt><dd>{formatoInstante(transaccion.venceEn)}</dd></div>}
+        {transaccion.verificadaEn && <div><dt>Verificado</dt><dd>{formatoInstante(transaccion.verificadaEn)}</dd></div>}
+      </dl>
+    </div>
+  )
+}
+
+/**
+ * Sección del detalle de una obligación con pago directo.
+ * Asistente: captura la reserva existente (sin datos de tarjeta) o concilia.
+ * Gerente: consulta el estado; reserva y cancela desde Configuración → Medios de pago.
+ */
+export function PagoDirectoDetalle({ recibo, perfil, proveedor }) {
+  const abierta = transaccionDirecta(recibo)
+  const [resultado, setResultado] = useState(null)
+  const [mensaje, setMensaje] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [confirmando, setConfirmando] = useState(false)
+  const bloqueo = useRef(false)
+  // Lo registrado en Supabase manda; el último resultado solo se muestra cuando ya no hay operación abierta.
+  const t = abierta ?? (resultado?.reciboId === recibo.id ? resultado : null)
+  if (!t) return null
+  const acciones = accionesPermitidas(t.fase, perfil)
+  const destinatario = proveedor?.nombre ?? recibo.empresa
+
+  async function operar(accion) {
+    if (bloqueo.current) return
+    bloqueo.current = true; setOcupado(true); setMensaje(null); setConfirmando(false)
+    try {
+      const r = await ejecutarOperacion(pagoDirecto, { accion, transaccionId: t.id })
+      if (r.transaccion) setResultado(r.transaccion)
+      if (r.tipo === 'resultado') setMensaje({ tono: r.transaccion.fase === 'confirmada' ? 'ok' : 'info', texto: descripcionFase(r.transaccion.fase).texto })
+      else setMensaje({ tono: 'error', texto: mensajeError(r.codigo) + (r.transaccion ? ` Estado registrado: ${descripcionFase(r.transaccion.fase).etiqueta}.` : '') })
+    } finally {
+      await refrescarDatos({ silencioso: true })
+      bloqueo.current = false; setOcupado(false)
+    }
+  }
+  async function actualizar() {
+    if (bloqueo.current) return
+    bloqueo.current = true; setOcupado(true); setMensaje(null)
+    try {
+      const r = await pagoDirecto.consultar(t.id)
+      if (r.ok) setResultado(normalizarTransaccion(r.datos))
+      else setMensaje({ tono: 'error', texto: mensajeError(r.codigo) })
+    } finally {
+      await refrescarDatos({ silencioso: true })
+      bloqueo.current = false; setOcupado(false)
+    }
+  }
+
+  return (
+    <section className="detail-section direct-section" aria-label="Pago directo con Mercado Pago" aria-busy={ocupado}>
+      <h2><ShieldCheck size={18} aria-hidden="true" /> Pago directo</h2>
+      <EstadoOperacion transaccion={t} />
+      {mensaje && <p role={mensaje.tono === 'error' ? 'alert' : 'status'} className={`direct-message is-${mensaje.tono}`}>{mensaje.texto}</p>}
+      {acciones.capturar && !confirmando && (
+        <Boton variante="primario" disabled={ocupado} onClick={() => setConfirmando(true)}><CreditCard size={18} aria-hidden="true" /> Pagar</Boton>
+      )}
+      {acciones.capturar && confirmando && (
+        <div className="direct-confirm" role="group" aria-label="Confirmar pago">
+          <p>Se cobrará <strong>{formatoSoles(t.monto)}</strong> a favor de <strong>{destinatario}</strong> usando los fondos ya reservados{t.ultimos4 ? ` en la tarjeta •••• ${t.ultimos4}` : ''}. No se pedirán datos de tarjeta.</p>
+          <div className="detail-action-row">
+            <Boton disabled={ocupado} onClick={() => setConfirmando(false)}>Volver</Boton>
+            <Boton variante="primario" disabled={ocupado} onClick={() => operar('capturar')}>{ocupado ? 'Procesando…' : `Confirmar pago de ${formatoSoles(t.monto)}`}</Boton>
+          </div>
+        </div>
+      )}
+      <div className="detail-action-row">
+        {acciones.conciliar && <Boton disabled={ocupado} onClick={() => operar('conciliar')}><RefreshCw size={16} aria-hidden="true" /> Conciliar con Mercado Pago</Boton>}
+        {abierta && <Boton variante="fantasma" className="btn-compact" disabled={ocupado} onClick={actualizar}>Actualizar estado</Boton>}
+      </div>
+      {perfil === 'gerente' && abierta && <Link className="text-link" to="/metodos/autorizaciones">Gestionar autorizaciones →</Link>}
+    </section>
+  )
+}
