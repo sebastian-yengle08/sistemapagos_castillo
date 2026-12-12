@@ -11,14 +11,14 @@ import { useDatos } from '../data/useDatos'
 
 // Avisos no tiene acceso propio: se consulta desde la campana del encabezado.
 const shared = [
-  ['/', 'Inicio', Home],
+  ['/dashboard', 'Inicio', Home],
   ['/deudas', 'Obligaciones', Wallet],
   ['/prestamos', 'Préstamos', Landmark],
 ]
 // Accesos fijos de la barra inferior móvil (el resto va en «Más»).
 const accesosMoviles = {
-  asistente: ['/', '/deudas', '/prestamos'],
-  gerente: ['/', '/deudas', '/estadisticas'],
+  asistente: ['/dashboard', '/deudas', '/prestamos'],
+  gerente: ['/dashboard', '/deudas', '/estadisticas'],
 }
 const menus = {
   asistente: [...shared, ['/proveedores', 'Proveedores', Users], ['/metodos', 'Medios de pago', CreditCard], ['/configuracion', 'Configuración', Settings]],
