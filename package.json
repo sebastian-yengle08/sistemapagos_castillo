@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:db": "node supabase/tests/seguridad.pglite.mjs",
+    "test:e2e": "node e2e/navegacion.mjs",
     "test": "node --test"
   },
   "dependencies": {
@@ -26,6 +27,7 @@
     "@electric-sql/pglite": "0.6.3",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.2",
+    "playwright": "1.66.0",
     "tailwindcss": "^4.3.3",
     "vite": "^8.3.4"
   }
