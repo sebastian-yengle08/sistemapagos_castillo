@@ -53,7 +53,12 @@ export default function RutasModulos() {
         <Route path="recibos/:id" element={datos.estado === 'listo' ? <ReciboDetallePage /> : <EstadoDatos datos={datos} />} />
       </Route>
     </Routes>
-    {fondo && datos.estado === 'listo' && <Routes><Route path="recibos/:id" element={<ReciboDetallePage />} /></Routes>}
+    {fondo && datos.estado === 'listo' && <Routes>
+      <Route path="recibos/nuevo" element={<SoloAsistente><ReciboFormPage /></SoloAsistente>} />
+      <Route path="prestamos/nuevo" element={<SoloAsistente><PrestamoFormPage /></SoloAsistente>} />
+      <Route path="recibos/:id" element={<ReciboDetallePage />} />
+      <Route path="*" element={null} />
+    </Routes>}
   </>
 }
 function EstadoDatos({ datos }) {

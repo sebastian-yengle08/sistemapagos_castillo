@@ -1,7 +1,7 @@
 // HU-08: lista de préstamos. El asistente los registra; el gerente los consulta.
 // Los importes salen de resumenPrestamo (store.js) sin fórmulas nuevas: el saldo es la suma
 // de las cuotas no pagadas y no incluye mora ni intereses (ver docs/redesign/ESTADO_ACTUAL.md).
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { ChevronRight, Landmark, Plus } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
@@ -17,6 +17,7 @@ import './operaciones.css'
 export default function PrestamosPage() {
   const { prestamos, recibos } = useDatos()
   const { perfil } = useAuth()
+  const fondo = useLocation()
   const hoy = hoyISO()
   const estadoDe = (c) => estadoVisible(c, hoy)
   const lista = prestamos.map((p) => ({ p, ind: indicadoresPrestamo(resumenPrestamo(p, recibos), estadoDe) }))
@@ -27,7 +28,7 @@ export default function PrestamosPage() {
     <div className="operations-page loans-page">
       <EncabezadoPagina titulo="Préstamos" texto="Avance de pago y próximos vencimientos de cada préstamo.">
         {perfil === 'asistente' && (
-          <Link to="/prestamos/nuevo" className={claseBoton('primario')}>
+          <Link to="/prestamos/nuevo" state={{ fondo }} className={claseBoton('primario')}>
             <Plus size={19} aria-hidden="true" /> Nuevo préstamo
           </Link>
         )}
