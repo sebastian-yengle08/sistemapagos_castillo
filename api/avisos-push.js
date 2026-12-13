@@ -11,6 +11,7 @@ import { leerCuerpo, mismoSecreto, responder, tokenBearer } from './_lib/http.js
 import { CARGA_PRUEBA, cargaAviso, endpointValido, enviarAvisosDelDia, enviarConReintento, fechaLima, ttlHastaFinDelDia, validarSuscripcion } from './_lib/push.js'
 import { crearEmisor, leerVapid } from './_lib/emisorPush.js'
 import { clienteServicio, crearRepositorioPush, urlSupabase, verificarSesion } from './_lib/repositorio.js'
+import { procesarEventos } from './_lib/eventosPush.js'
 
 // Solo códigos cortos: nunca endpoints, claves, tokens ni datos de obligaciones
 const registrar = (origen) => (etapa, codigo) => console.error(`[avisos-push] ${origen} ${etapa}: ${codigo}`)
@@ -46,7 +47,9 @@ export function crearManejador({ env = process.env, ahora = () => new Date(), de
         if (!recibido || !mismoSecreto(recibido, env.CRON_SECRET)) return responder(res, 401, { ok: false, codigo: 'no_autorizado' })
         const vapid = leerVapid(env)
         if (!baseLista() || !vapid.ok) { registrar('programado')('configuracion', 'incompleta'); return responder(res, 503, { ok: false, codigo: 'configuracion_incompleta' }) }
-        const r = await enviarAvisosDelDia({ repo: deps.repo(), emisor: deps.emisor(vapid.vapid), ahora: ahora(), log: registrar('programado') })
+        const repo = deps.repo(), emisor = deps.emisor(vapid.vapid), instante = ahora()
+        if (repo.reclamarEventos) await procesarEventos({ repo, emisor, ahora: instante, log: registrar('recuperacion') })
+        const r = await enviarAvisosDelDia({ repo, emisor, ahora: instante, log: registrar('programado') })
         // 200 aunque haya fallos: quedan registrados en push_envios y Vercel no reintenta por su cuenta
         return responder(res, 200, { ok: true, ...r })
       }

@@ -1060,7 +1060,7 @@ describe('12 · avisos push: suscripciones por usuario, vencimientos de hoy e id
   test('tablas cerradas al cliente; funciones solo para el servidor, con search_path fijo; sin hallazgos', async () => {
     const db = await nuevaBase()
     for (const quien of ['anon', G, A]) {
-      for (const t of ['push_suscripciones', 'push_envios']) {
+      for (const t of ['push_suscripciones', 'push_envios', 'push_eventos']) {
         falla(await como(db, quien, `select * from ${t}`), /42501/, `${t} legible por ${quien}`)
         falla(await como(db, quien, `delete from ${t}`), /42501/)
       }
@@ -1070,7 +1070,7 @@ describe('12 · avisos push: suscripciones por usuario, vencimientos de hoy e id
       falla(await como(db, quien, `select public.quitar_suscripcion_push('${A}'::uuid, '${ep(1)}')`), /42501/)
     }
     const f = (await admin(db, `select proname, prosecdef, proconfig::text cfg from pg_proc where proname like '%push%'`)).rows
-    assert.equal(f.length, 9)
+    assert.equal(f.length, 13)
     for (const x of f) { assert.ok(x.prosecdef, x.proname); assert.match(x.cfg, /search_path=pg_catalog, public, pg_temp/) }
     assert.deepEqual((await admin(db, `select * from verificar_seguridad()`)).rows, [])
   })
