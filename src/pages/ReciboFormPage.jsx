@@ -184,7 +184,7 @@ export default function ReciboFormPage() {
           )}
         </fieldset>
 
-        {esProveedor && <div><label htmlFor="proveedor-select" className="mb-1.5 block font-semibold">Proveedor registrado</label><select id="proveedor-select" className={claseInput()} value={proveedorId} onChange={(e) => { setProveedorId(e.target.value); setEmpresa(proveedores.find((p) => p.id === e.target.value)?.nombre || '') }}><option value="">Selecciona un proveedor</option>{proveedores.filter(p => p.activo).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></div>}
+        {esProveedor && <div><label htmlFor="proveedor-select" className="mb-1.5 block font-semibold">Proveedor registrado</label><select id="proveedor-select" className={claseInput()} value={proveedorId} onChange={(e) => { setProveedorId(e.target.value); setEmpresa(proveedores.find((p) => p.id === e.target.value)?.nombre || '') }}><option value="">Selecciona un proveedor</option>{proveedores.filter(p => p.activo || (editando && p.id === original?.proveedorId)).map((p) => <option key={p.id} value={p.id} disabled={!p.activo}>{p.nombre}{!p.activo ? ' (inactivo)' : ''}</option>)}</select></div>}
         {esProveedor && <Campo etiqueta="Concepto (opcional)" id="f-concepto"><input id="f-concepto" value={concepto} onChange={(e) => setConcepto(e.target.value)} className={claseInput()} placeholder="Ej.: Materiales de construcción" /></Campo>}
         <Campo etiqueta={etiquetaEmpresa} id="f-empresa" error={errores.empresa}>
           <input

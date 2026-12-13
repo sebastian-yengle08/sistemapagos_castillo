@@ -25,7 +25,7 @@ export function ProveedoresPage() {
   const { proveedores = [], recibos = [] } = useDatos()
   const { perfil } = useAuth()
   const hoy = hoyISO()
-  const vacio = { nombre: '', destino: 'Cuenta bancaria', celular: '', referencia: '' }
+  const vacio = { nombre: '', destino: 'Cuenta bancaria', documento: '', correo: '', telefono: '' }
   const [form, setForm] = useState(vacio)
   const [busqueda, setBusqueda] = useState('')
   const [seleccion, setSeleccion] = useState(null)
@@ -54,6 +54,18 @@ export function ProveedoresPage() {
     } catch {
       setMensaje('No se pudo guardar el proveedor. Revisa los datos e inténtalo de nuevo.')
     } finally { envioProveedor.current = false; setGuardandoProveedor(false) }
+  }
+
+  async function cambiarEstado() {
+    if (perfil !== 'asistente' || envioProveedor.current || !proveedor) return
+    envioProveedor.current = true
+    setGuardandoProveedor(true)
+    try {
+      await operaciones.guardarProveedor({ id: proveedor.id, activo: !proveedor.activo })
+      await refrescarDatos({ silencioso: true })
+      setMensaje(proveedor.activo ? 'Proveedor desactivado.' : 'Proveedor reactivado.')
+    } catch { setMensaje('No se pudo cambiar el estado del proveedor.') }
+    finally { envioProveedor.current = false; setGuardandoProveedor(false) }
   }
 
   return (
@@ -126,6 +138,7 @@ export function ProveedoresPage() {
                     <Pencil size={16} aria-hidden="true" /> Editar
                   </Boton>
                 )}
+                {perfil === 'asistente' && <Boton disabled={guardandoProveedor} onClick={cambiarEstado}>{proveedor.activo ? 'Desactivar' : 'Reactivar'}</Boton>}
               </div>
 
               <dl className="provider-stats">
@@ -143,13 +156,18 @@ export function ProveedoresPage() {
                 </div>
               </dl>
 
+              <dl className="mt-4 space-y-1 text-sm">
+                {proveedor.documento && <div><dt className="inline font-semibold">Documento: </dt><dd className="inline">{proveedor.documento}</dd></div>}
+                {proveedor.correo && <div><dt className="inline font-semibold">Correo: </dt><dd className="inline">{proveedor.correo}</dd></div>}
+                {proveedor.telefono && <div><dt className="inline font-semibold">Teléfono: </dt><dd className="inline">{proveedor.telefono}</dd></div>}
+              </dl>
+
               <div className="provider-channel">
                 <span className="provider-channel-icon" aria-hidden="true">{['Yape', 'Plin'].includes(proveedor.destino) ? <Smartphone size={18} /> : <Building2 size={18} />}</span>
                 <span className="min-w-0">
                   <small>Medio de recepción</small>
                   <strong>{proveedor.destino}</strong>
                 </span>
-                <span className="provider-channel-ref">{['Yape', 'Plin'].includes(proveedor.destino) ? proveedor.celular : proveedor.referencia}</span>
               </div>
 
               <h3 className="provider-subtitle">Obligaciones pendientes</h3>
@@ -187,8 +205,11 @@ export function ProveedoresPage() {
         <h2 className="mb-4 font-display text-xl font-bold">{form.id ? 'Editar proveedor' : 'Nuevo proveedor'}</h2>
         <form className="provider-form" onSubmit={guardar}>
           <label className={campo}>Nombre o razón social<input required {...campoForm('nombre')} /></label>
+          <label className={campo}>Documento (DNI o RUC, opcional)<input inputMode="numeric" maxLength={11} pattern="[0-9]{8}|[0-9]{11}" title="Ingresa 8 dígitos para DNI o 11 para RUC" {...campoForm('documento')} /></label>
+          <label className={campo}>Correo electrónico (opcional)<input type="email" maxLength={254} {...campoForm('correo')} /></label>
+          <label className={campo}>Teléfono (opcional)<input type="tel" maxLength={16} pattern="\+?[0-9]{7,15}" title="Ingresa de 7 a 15 dígitos, con + opcional" {...campoForm('telefono')} /></label>
           <label className={campo}>Medio de recepción<select {...campoForm('destino')}>{['Yape', 'Plin'].includes(form.destino) && <option value={form.destino} disabled>{form.destino} (histórico)</option>}{['Cuenta bancaria', 'Efectivo', 'Otro'].map(valor => <option key={valor}>{valor}</option>)}</select></label>
-          {['Yape', 'Plin'].includes(form.destino) ? <label className={campo}>Celular<input required pattern="[0-9]{9}" {...campoForm('celular')} /></label> : form.destino !== 'Efectivo' && <label className={campo}>Referencia bancaria o financiera<input {...campoForm('referencia')} /></label>}
+          {['Yape', 'Plin'].includes(form.destino) && <p className="text-sm text-suave">El destino histórico se conserva.</p>}
           {mensaje && <p role="status" className="text-sm text-venc-tx">{mensaje}</p>}
           <Boton type="submit" variante="primario" disabled={guardandoProveedor}>Guardar proveedor</Boton>
         </form>
