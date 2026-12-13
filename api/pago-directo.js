@@ -33,6 +33,7 @@ const resultado = ({data,error}) => { if (error) { const e=new Error('error_base
 function crearRepositorio(db) {
   const rpc=async(nombre,args)=>resultado(await db.rpc(nombre,args))
   return {
+    async categoria(recibo) { return resultado(await db.from('recibos').select('tipo').eq('id',recibo).maybeSingle())?.tipo },
     reservar:(recibo,proveedor,collector,actor)=>rpc('directo_reservar',{p_recibo:recibo,p_proveedor:proveedor,p_collector:collector,p_actor:actor}),
     iniciar:(id,tipo,actor)=>rpc('directo_iniciar',{p_id:id,p_tipo:tipo,p_actor:actor}),
     incierta:(id,key,error,request,actor)=>rpc('directo_incierta',{p_id:id,p_key:key,p_error:error,p_request:request ?? null,p_actor:actor}),
@@ -72,7 +73,7 @@ export function crearManejador({env=process.env,dependencias}={}) {
       const datos=b.accion==='reservar' ? await servicio.reservar(b.reciboId,v.usuarioId,b.tarjeta) : b.accion==='conciliar' ? await servicio.conciliar(b.transaccionId,v.usuarioId) : await servicio.mutar(b.transaccionId,b.accion==='capturar' ? 'captura' : 'cancelacion',v.usuarioId)
       return enviar(res,200,{ok:true,datos:mostrar(datos)})
     } catch (e) {
-      const permitidos=['resultado_incierto','collector_no_verificado','configuracion_invalida','operacion_no_disponible','obligacion_no_disponible','prestamo_no_admitido','proveedor_no_habilitado','pago_en_proceso','transaccion_inexistente','rol_invalido']
+      const permitidos=['resultado_incierto','collector_no_verificado','configuracion_invalida','operacion_no_disponible','obligacion_no_disponible','categoria_no_admitida','prestamo_no_admitido','proveedor_no_habilitado','pago_en_proceso','transaccion_inexistente','rol_invalido']
       const codigo=permitidos.includes(e.codigo) ? e.codigo : permitidos.includes(e.message) ? e.message : 'error_interno'
       return enviar(res,codigo==='resultado_incierto' ? 503 : codigo==='error_interno' ? 500 : 409,{ok:false,codigo})
     }

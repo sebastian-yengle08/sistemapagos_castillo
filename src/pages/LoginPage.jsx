@@ -1,6 +1,7 @@
 // Ingreso con Supabase Auth (correo y contraseña). Sustituye al PIN de la demostración.
 // Conserva la composición de la pantalla anterior: panel de marca con el orbe 3D en escritorio, tarjeta de ingreso a la derecha.
 import { useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AlertCircle, Eye, EyeOff, Info, Loader2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { ErrorAuth, MENSAJES } from '../auth/servicio'
@@ -15,6 +16,7 @@ const CAJA_ERROR = `${CAJA} border-venc-bd bg-venc-bg text-venc-tx`
 const CAJA_AVISO = `${CAJA} border-borde-fuerte bg-sup text-tinta`
 
 export default function LoginPage() {
+  const navegar = useNavigate()
   const { estado, aviso, errorConfig, ingresar, reintentar, limpiarAviso } = useAuth()
   const [theme, setTheme] = useTema()
   const [correo, setCorreo] = useState('')
@@ -40,6 +42,7 @@ export default function LoginPage() {
     limpiarAviso()
     try {
       await ingresar(correo, clave)
+      navegar('/deudas', { replace: true })
     } catch (err) {
       setErrorGeneral(err instanceof ErrorAuth ? err.message : MENSAJES.otro)
       setClave('') // la contraseña no se conserva tras un intento fallido

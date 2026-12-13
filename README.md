@@ -56,6 +56,17 @@ Abre la dirección indicada por Vite, normalmente `http://localhost:5173`.
 
 La primera ejecución puede tardar varios minutos debido a la descarga de las imágenes de Docker.
 
+## Prueba local de navegación
+
+Con el entorno sintético preparado mediante `npm run setup:local`, inicia Vite en otra terminal con `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort`. Después ejecuta:
+
+```powershell
+npx playwright install chromium
+npm run test:e2e
+```
+
+La prueba requiere exclusivamente la aplicación en `http://127.0.0.1:5173` y Supabase local en `http://127.0.0.1:55321`. Lee las cuentas sintéticas de `.env.test.local`, rechazando otros destinos y correos, e intercepta el tráfico fuera de esos dos orígenes. No guarda credenciales ni sesiones. Playwright 1.66.0 es una dependencia de desarrollo fijada; la instalación de Chromium se realiza una vez y no se incluye en el repositorio.
+
 ## Credenciales locales
 
 Las credenciales de prueba se muestran en la terminal después de ejecutar:

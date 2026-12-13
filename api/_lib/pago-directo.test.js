@@ -7,7 +7,7 @@ const autorizado = {id:'123',collector_id:'456',external_reference:'ref',transac
 
 test('persiste la reserva e ID antes de consultar por ID', async () => {
   const pasos=[]
-  const repo={reservar:async()=>{pasos.push('reserva');return {...base}},guardarId:async()=>pasos.push('id'),aplicar:async()=>{pasos.push('aplicar');return {...base,directo_fase:'autorizada'}},incierta:async()=>pasos.push('incierta')}
+  const repo={categoria:async()=> 'Proveedor',reservar:async()=>{pasos.push('reserva');return {...base}},guardarId:async()=>pasos.push('id'),aplicar:async()=>{pasos.push('aplicar');return {...base,directo_fase:'autorizada'}},incierta:async()=>pasos.push('incierta')}
   const mp={cuenta:async()=>true,crear:async()=>{pasos.push('crear');return {data:autorizado}},consultar:async()=>{pasos.push('consultar');return {data:autorizado}}}
   const s=crearServicioDirecto({repo,mp,proveedor:'p',collector:'456'})
   await s.reservar('r1','gerente',{})
@@ -38,7 +38,7 @@ test('una respuesta perdida con ID se concilia por consulta directa tras reinici
 
 test('fallo al persistir el ID deja la operación bloqueada sin consultar ni repetir el POST', async () => {
   let mutaciones=0,marcada=0,consultas=0
-  const repo={reservar:async()=>({...base}),guardarId:async()=>{throw Error('error_base')},incierta:async()=>marcada++}
+  const repo={categoria:async()=> 'Proveedor',reservar:async()=>({...base}),guardarId:async()=>{throw Error('error_base')},incierta:async()=>marcada++}
   const mp={cuenta:async()=>true,crear:async()=>{mutaciones++;return {data:autorizado}},consultar:async()=>consultas++}
   const s=crearServicioDirecto({repo,mp,proveedor:'p',collector:'456'})
   await assert.rejects(()=>s.reservar('r1','gerente',{}),/resultado_incierto/)
@@ -74,7 +74,7 @@ test('captura y cancelación consultan antes y después de la mutación', async 
     const pasos=[]
     const t={...base,estado:'procesando',directo_fase:'autorizada',payment_id:'123',proveedor_id:'p',entorno:'sandbox'}
     const final=tipo==='captura' ? {...autorizado,status:'approved',status_detail:'accredited',captured:true,date_approved:'2026-12-11T01:00:00Z'} : {...autorizado,status:'cancelled',status_detail:'by_collector'}
-    const repo={leer:async()=>t,iniciar:async()=>{pasos.push('iniciar');return {...t,operacion_tipo:tipo}},aplicar:async(_id,_key,e)=>{pasos.push('aplicar');return e},incierta:async()=>pasos.push('incierta')}
+    const repo={categoria:async()=> 'Proveedor',leer:async()=>t,iniciar:async()=>{pasos.push('iniciar');return {...t,operacion_tipo:tipo}},aplicar:async(_id,_key,e)=>{pasos.push('aplicar');return e},incierta:async()=>pasos.push('incierta')}
     let n=0
     const mp={cuenta:async()=>true,consultar:async()=>{pasos.push('consultar');return {data:++n===1?autorizado:final}},capturar:async()=>{pasos.push('mutar');return {data:final}},cancelar:async()=>{pasos.push('mutar');return {data:final}}}
     const s=crearServicioDirecto({repo,mp,proveedor:'p',collector:'456'})
@@ -99,7 +99,7 @@ test('conserva request ID de captura exitosa cuando el GET posterior falla', asy
   const t={...base,payment_id:'123',estado:'procesando',proveedor_id:'p',entorno:'sandbox'}
   const observaciones=[]
   let n=0
-  const repo={leer:async()=>t,iniciar:async()=>({...t,operacion_tipo:'captura'}),observar:async(...x)=>observaciones.push(x),incierta:async()=>{}}
+  const repo={categoria:async()=> 'Proveedor',leer:async()=>t,iniciar:async()=>({...t,operacion_tipo:'captura'}),observar:async(...x)=>observaciones.push(x),incierta:async()=>{}}
   const mp={cuenta:async()=>true,consultar:async()=>{if (++n===1) return {data:autorizado}; throw Error('timeout')},capturar:async()=>({data:autorizado,requestId:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'})}
   const s=crearServicioDirecto({repo,mp,proveedor:'p',collector:'456'})
   await assert.rejects(()=>s.mutar('t1','captura','actor'),/resultado_incierto/)

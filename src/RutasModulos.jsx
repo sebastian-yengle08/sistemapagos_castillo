@@ -33,7 +33,8 @@ export default function RutasModulos() {
   return <>
     <Routes location={fondo || location}>
       <Route element={<Layout />}>
-        <Route index element={datos.estado === 'listo' ? <DashboardPage /> : <EstadoDatos datos={datos} />} />
+        <Route index element={<Navigate to="/deudas" replace />} />
+        <Route path="dashboard" element={datos.estado === 'listo' ? <DashboardPage /> : <EstadoDatos datos={datos} />} />
         <Route path="*" element={<ModulosPendientesPage />} />
         <Route path="deudas" element={datos.estado === 'listo' ? <DeudasPage /> : <EstadoDatos datos={datos} />} />
         <Route path="pagos" element={datos.estado === 'listo' ? <PagosPage /> : <EstadoDatos datos={datos} />} />
