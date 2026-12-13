@@ -23,8 +23,8 @@ test('una categoría no admitida responde 409 y no inicia ni captura pagos', asy
   const env={SUPABASE_URL:'http://127.0.0.1:55321',VITE_SUPABASE_ANON_KEY:'publica',SUPABASE_SERVICE_ROLE_KEY:'servicio',MP_RIOS_SANDBOX_ACCESS_TOKEN:'TEST-a',MP_RIOS_PROVEEDOR_ID:proveedor,MP_RIOS_SANDBOX_COLLECTOR_ID:'456'}
   let llamadas=0
   const rechazar=async()=>{const e=new Error('error_base'); e.codigo='categoria_no_admitida'; throw e}
-  const repo={reservar:rechazar,iniciar:rechazar,leer:async()=>({proveedor_id:proveedor,collector_esperado:'456',entorno:'sandbox'})}
-  const mp={cuenta:async()=>true,crear:async()=>{llamadas++},capturar:async()=>{llamadas++},cancelar:async()=>{llamadas++}}
+  const repo={categoria:async()=> 'Servicio',reservar:rechazar,iniciar:rechazar,leer:async()=>({recibo_id:'r1',proveedor_id:proveedor,collector_esperado:'456',entorno:'sandbox'})}
+  const mp={cuenta:async()=>{llamadas++;return true},crear:async()=>{llamadas++},consultar:async()=>{llamadas++},capturar:async()=>{llamadas++},cancelar:async()=>{llamadas++}}
   const tarjeta={token:'test',installments:1,payment_method_id:'visa',payer:{email:'prueba@example.test'}}
   for (const [accion,rol,body] of [['reservar','gerente',{reciboId:'r1',tarjeta}],['capturar','asistente',{transaccionId:'22222222-2222-4222-8222-222222222222'}]]) {
     const handler=crearManejador({env,dependencias:{repo,mp,verificar:async()=>({ok:true,rol,usuarioId:'u'})}})

@@ -33,6 +33,7 @@ const resultado = ({data,error}) => { if (error) { const e=new Error('error_base
 function crearRepositorio(db) {
   const rpc=async(nombre,args)=>resultado(await db.rpc(nombre,args))
   return {
+    async categoria(recibo) { return resultado(await db.from('recibos').select('tipo').eq('id',recibo).maybeSingle())?.tipo },
     reservar:(recibo,proveedor,collector,actor)=>rpc('directo_reservar',{p_recibo:recibo,p_proveedor:proveedor,p_collector:collector,p_actor:actor}),
     iniciar:(id,tipo,actor)=>rpc('directo_iniciar',{p_id:id,p_tipo:tipo,p_actor:actor}),
     incierta:(id,key,error,request,actor)=>rpc('directo_incierta',{p_id:id,p_key:key,p_error:error,p_request:request ?? null,p_actor:actor}),

@@ -29,6 +29,7 @@ export function crearServicioDirecto({ repo, mp, proveedor, collector }) {
   }
   return {
     async reservar(reciboId, actor, tarjeta) {
+      if (await repo.categoria(reciboId) !== 'Proveedor') throw new Error('categoria_no_admitida')
       if (!await mp.cuenta(collector)) throw new Error('collector_no_verificado')
       const t = await repo.reservar(reciboId, proveedor, collector, actor)
       try {
@@ -43,9 +44,10 @@ export function crearServicioDirecto({ repo, mp, proveedor, collector }) {
       } catch (error) { await marcar(t, error, actor); throw new Error('resultado_incierto') }
     },
     async mutar(id, tipo, actor) {
-      if (!await mp.cuenta(collector)) throw new Error('collector_no_verificado')
       const anterior = await repo.leer(id)
       if (!anterior || anterior.proveedor_id !== proveedor || anterior.collector_esperado !== collector || anterior.entorno !== 'sandbox') throw new Error('configuracion_invalida')
+      if (tipo === 'captura' && await repo.categoria(anterior.recibo_id) !== 'Proveedor') throw new Error('categoria_no_admitida')
+      if (!await mp.cuenta(collector)) throw new Error('collector_no_verificado')
       const t = await repo.iniciar(id, tipo, actor)
       try {
         const previo = await mp.consultar(t.payment_id)
