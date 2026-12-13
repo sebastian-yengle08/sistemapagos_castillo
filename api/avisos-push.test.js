@@ -18,8 +18,8 @@ const AUTH = Buffer.alloc(16, 9).toString('base64url')
 const EP = 'https://fcm.googleapis.com/fcm/send/dispositivo-1'
 const SUS = { endpoint: EP, expirationTime: null, keys: { p256dh: P256, auth: AUTH } }
 
-function preparar({ env = ENV, ahora = '2026-12-10T14:10:00Z', emisor, registrar } = {}) {
-  const llamadas = { registros: [], confirmadas: [], retiradas: [], quitadas: [], envios: [], vapid: null, avisosDelDia: 0 }
+function preparar({ env = ENV, ahora = '2026-12-10T14:10:00Z', emisor, registrar, filas = [], reserva } = {}) {
+  const llamadas = { registros: [], confirmadas: [], retiradas: [], quitadas: [], envios: [], finales: [], vapid: null, avisosDelDia: 0 }
   const repo = {
     async registrar(u, s) { llamadas.registros.push([u, s.endpoint]); if (registrar) return registrar(u, s); return 'sus-1' },
     async confirmar(id, u) { llamadas.confirmadas.push([id, u]) },
@@ -27,7 +27,10 @@ function preparar({ env = ENV, ahora = '2026-12-10T14:10:00Z', emisor, registrar
     async estado(u, e) { return u === 'a1' && e === EP ? 'confirmada' : 'inexistente' },
     async quitar(u, e) { llamadas.quitadas.push([u, e]); return u === 'a1' },
     async notificacionesActivas() { return true },
-    async avisosDelDia() { llamadas.avisosDelDia++; return [] },
+    async avisosDelDia() { llamadas.avisosDelDia++; return filas },
+    async vencimientosActivacion(id, u) { return filas.filter(f => f.suscripcion_id === id && f.usuario_id === u).map(f => f.recibo_id) },
+    async reservarLote(id, u, fecha, recibos) { return reserva ?? { grupo: 'l1', reservados: recibos } },
+    async finalizarLote(id, u, estado) { llamadas.finales.push(estado); if (estado === 'enviado') llamadas.confirmadas.push(['sus-1', u]) },
     async reservar() { return { id: 'e1', reservado: true } },
     async finalizar() {},
   }
@@ -90,6 +93,29 @@ describe('ejecución programada (cron)', () => {
 })
 
 describe('suscripción del dispositivo', () => {
+  test('con deuda de hoy envía vencimiento solo al dispositivo activado, incluso de noche', async () => {
+    const filas = ['sus-1', 'otro'].map(s => ({ suscripcion_id: s, usuario_id: 'a1', endpoint: s === 'sus-1' ? EP : 'https://fcm.googleapis.com/otro', p256dh: P256, auth: AUTH, recibo_id: 'r1' }))
+    const { handler, llamadas } = preparar({ filas, ahora: '2026-12-11T03:00:00Z' })
+    const r = await post(handler, 'token-asistente', { accion: 'suscribir', suscripcion: SUS })
+    assert.equal(r.status, 200)
+    assert.deepEqual(llamadas.envios, [[EP, 'vence_hoy']])
+  })
+  test('con vencimiento rechazado o incierto no confirma la suscripción', async () => {
+    const filas = [{ suscripcion_id: 'sus-1', usuario_id: 'a1', recibo_id: 'r1' }]
+    for (const [fallo, estado] of [[{ statusCode: 403 }, 'fallido'], [new Error('timeout'), 'incierto'], [{ statusCode: 410 }, 'expirada']]) {
+      const { handler, llamadas } = preparar({ filas, emisor: { async enviar() { throw fallo } } })
+      assert.equal((await post(handler, 'token-asistente', { accion: 'suscribir', suscripcion: SUS })).status, 502)
+      assert.deepEqual(llamadas.finales, [estado])
+      assert.deepEqual(llamadas.confirmadas, [])
+    }
+  })
+  test('una reserva concurrente o resumen histórico no produce un segundo envío ni confirma', async () => {
+    const filas = [{ suscripcion_id: 'sus-1', usuario_id: 'a1', recibo_id: 'r1' }]
+    const { handler, llamadas } = preparar({ filas, reserva: { grupo: null, reservados: [], motivo: 'ya_registrado' } })
+    assert.equal((await post(handler, 'token-asistente', { accion: 'suscribir', suscripcion: SUS })).status, 409)
+    assert.deepEqual(llamadas.envios, [])
+    assert.deepEqual(llamadas.confirmadas, [])
+  })
   test('sin sesión o sin rol válido no se administra nada', async () => {
     const { handler, llamadas } = preparar()
     assert.equal((await post(handler, null, { accion: 'suscribir', suscripcion: SUS })).status, 401)
