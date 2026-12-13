@@ -1813,3 +1813,22 @@ html[data-theme=dark] { --category-service: #478fff; --category-provider: #35bad
   .calendar-agenda .segmented { display: inline-flex; width: auto; }
   .calendar-agenda-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 3.4.C.3.B: barras apiladas del Dashboard (por vencimiento: pagado abajo, pendiente arriba) */
+.chart-legend { display: flex; gap: 14px; margin-top: 6px; color: var(--pc-muted); font-size: 12px; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend span::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--seg-color); }
+.chart-legend .is-pag, .month-breakdown .is-pag { --seg-color: var(--color-pag-dot); }
+.chart-legend .is-pend, .month-breakdown .is-pend { --seg-color: var(--color-brand); }
+.bar-chart-stacked .bar-stack { display: flex; flex-direction: column; overflow: hidden; background: var(--pc-line); }
+.bar-chart-stacked .bar-seg { display: block; flex-basis: 0; min-height: 0; }
+.bar-chart-stacked .bar-seg.is-pend { background: linear-gradient(#479fff, var(--color-brand)); }
+.bar-chart-stacked .bar-seg.is-pag { background: var(--color-pag-dot); }
+.bar-chart-stacked button[aria-pressed=true] .bar-stack { background: var(--pc-line); outline: 2px solid var(--pc-text); outline-offset: 2px; }
+html[data-theme=dark] .bar-chart-stacked button[aria-pressed=true] .bar-stack { background: var(--pc-line); }
+.month-breakdown { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 0; }
+.month-breakdown > div { padding: 8px 10px; border-radius: 10px; background: var(--pc-panel); border: 1px solid var(--pc-line); }
+.month-breakdown dt { display: flex; align-items: center; gap: 6px; color: var(--pc-muted); font-size: 12px; }
+.month-breakdown .is-pag dt::before, .month-breakdown .is-pend dt::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--seg-color); }
+.month-breakdown dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .month-breakdown dd { font-size: 13px; } .month-breakdown > div { padding: 6px 8px; } }
