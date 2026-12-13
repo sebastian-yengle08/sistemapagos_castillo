@@ -60,11 +60,15 @@ Sin cambios en `api/_lib/reporte.js`, `api/reporte-mensual.js` ni `src/utils/rep
 | Sin botón «Ver pagos registrados» | PASA | revisión de código + build |
 | Sin filtros de pagados | PASA | revisión (Obligaciones y Préstamo) |
 | Búsquedas sin pagadas | PASA | la búsqueda filtra sobre `deudasVisibles` |
-| `/pagos` y `/recibos/:id` pagado bloqueados | PASA (código) | redirección y aviso; **no verificado en navegador** |
-| Proveedores y préstamos | PASA (código) | `asociadasA` y `esOperativa` |
-| Zona horaria America/Lima | PASA | tests existentes de `fechas` y `reporte` |
+| `/pagos`, `/pagos/*` y `/recibos/:id` pagado bloqueados | PASA | E2E, ambos roles y vistas |
+| Proveedores (cada ficha) y préstamos | PASA | E2E |
+| Desaparición tras pago manual + KPI actualizados | PASA | E2E (pago sintético local con voucher) |
+| Recién pagada tampoco accesible por URL | PASA | E2E |
+| Dashboard gerente: 12 barras, detalle mensual sin pagadas | PASA | E2E |
+| Reportes: sin pagadas individuales; PDF descargable | PASA | E2E |
+| Zona horaria America/Lima | PASA | E2E con `timezoneId` America/Lima + tests de `fechas` y `reporte` |
 | Reporte PDF con pagadas | PASA | suites existentes |
-| Ambos roles, escritorio y móvil, evidencias visuales | **NO EJECUTADO** | entorno local no disponible (ver abajo) |
+| Ambos roles × escritorio (1366×900) y móvil (390×844) | PASA | E2E `e2e/pagadas-solo-pdf.mjs`: **52/52 verificaciones** |
 
 Suites:
 
@@ -72,25 +76,25 @@ Suites:
 - `npm run test:db` (PGlite): **59/59**.
 - `npm run build`: OK (solo el aviso habitual de chunk > 500 kB).
 - `git diff --check`: OK.
-- `npm run test:e2e`: no ejecutado porque requiere Supabase local.
+- `npm run test:e2e` (navegación existente): aprobado para gerente y asistente.
+- `node e2e/pagadas-solo-pdf.mjs` (nuevo): 52/52.
 
-## Bloqueo de validación visual
+## Entorno de validación
 
-No hay `.env.local` / `.env.test.local` y Docker Desktop no está en ejecución, así que no se puede levantar Supabase local (127.0.0.1:55321). Para completar:
+- Supabase local (127.0.0.1:55321) y Vite (127.0.0.1:5173). La prueba bloquea cualquier otro origen.
+- La base local ya tenía aplicada la migración `20261211000013`, que proviene de la rama de pagos y no existe en esta rama. Por eso `npm run setup:local` se detiene en `migration up`. **No se revirtió ni reparó** el historial de migraciones. Las cuentas sintéticas y los `.env*` locales se prepararon con los mismos pasos del instalador, omitiendo solo `migration up` (script temporal, ya eliminado). Esta etapa no cambia el esquema.
+- Playwright 1.66 espera Chromium 1259, que no está descargado. Se usó el Chromium 1255 instalado mediante `PLAYWRIGHT_CHROMIUM_EXECUTABLE`, variable que la prueba ya admite.
+- La prueba E2E registra un pago manual sintético en la base local.
 
-```powershell
-npm run setup:local
-```
-
-```powershell
-npm run dev
-```
+Para repetir:
 
 ```powershell
-npm run test:e2e
+$env:PLAYWRIGHT_CHROMIUM_EXECUTABLE = "$env:LOCALAPPDATA\ms-playwright\chromium-1255\chrome-win64\chrome.exe"; node e2e/pagadas-solo-pdf.mjs
 ```
 
-Luego revisar con ambos roles, en escritorio y móvil: Obligaciones (sin botón), `/pagos` (redirige), una obligación pagada por URL (aviso), el detalle de un préstamo con cuotas pagadas, Reportes, y el registro de un pago manual (desaparece y se actualizan los KPI).
+## Evidencias visuales
+
+`evidencias/etapa-3.4.C.3/`: obligaciones, URL directa de pagada, préstamo y dashboard para cada rol y vista; reportes (gerente) en escritorio y móvil; listado tras el pago manual (asistente).
 
 ## Riesgos residuales
 
@@ -98,8 +102,9 @@ Luego revisar con ambos roles, en escritorio y móvil: Obligaciones (sin botón)
 2. **Comprobantes (vouchers)** solo eran visibles en el detalle o los reportes de pagadas; ahora no se ven en la app (siguen almacenados).
 3. **«Descargar PDF» en Reportes:** el gerente puede generar localmente el mismo PDF que llega por correo. Se considera conforme, porque el PDF es el canal permitido; confirmar con el profesor.
 4. La discrepancia gráfico/detalle del Dashboard está documentada y no corregida (ver propuesta).
-5. Validación visual y E2E pendientes.
+5. La validación se hizo sobre una base local con el esquema de la rama de pagos (migración 13 adicional). Conviene repetir la prueba E2E sobre una base con solo las migraciones de `main`.
+6. La prueba no abre el PDF descargado. El contenido de pagadas en el PDF se valida con las suites de `api/_lib/reporte.test.js` y `reportePdf.test.js`.
 
 ## Veredicto
 
-**NO-GO para publicar** hasta completar la validación visual y E2E en el entorno local, y decidir los riesgos 1 y 4. El código, las pruebas unitarias y de BD y el build están en verde.
+**GO técnico condicionado.** Los requisitos están implementados y verificados: unitarias 116/116, BD 59/59, E2E existente aprobado, E2E nuevo 52/52, build y `diff --check` OK. Antes de publicar, el equipo debe aceptar el riesgo 1 («Corregir pago» sin interfaz) y elegir la opción del Dashboard (riesgo 4). Si se acepta, se puede publicar.
