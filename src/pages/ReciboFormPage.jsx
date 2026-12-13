@@ -151,13 +151,12 @@ export default function ReciboFormPage() {
     } finally { enviando.current = false; setGuardando(false) }
   }
 
-  return (
-    <div className="mx-auto max-w-2xl">
-      <Link to={editando ? `/recibos/${id}` : (origen || '/deudas')} replace state={{ origen }} className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
-        <ArrowLeft size={20} aria-hidden="true" /> Volver
-      </Link>
-      <h1 className="text-2xl font-bold sm:text-3xl">{editando ? 'Editar obligación' : 'Nueva obligación'}</h1>
+  // Abierto desde un botón con pantalla de fondo: el formulario se muestra como ventana emergente.
+  const enVentana = !!state?.fondo
+  const cerrarFormulario = () => navegar(editando ? `/recibos/${id}` : (origen || '/deudas'), { replace: true, state: { origen } })
+  const titulo = editando ? 'Editar obligación' : 'Nueva obligación'
 
+  const formulario = (
       <form
         noValidate
         autoComplete="off"
@@ -165,7 +164,7 @@ export default function ReciboFormPage() {
           e.preventDefault()
           guardar()
         }}
-        className="mt-5 flex flex-col gap-5 rounded-2xl border border-borde bg-sup p-4 sm:p-6"
+        className={enVentana ? "mt-5 flex flex-col gap-5" : "mt-5 flex flex-col gap-5 rounded-2xl border border-borde bg-sup p-4 sm:p-6"}
       >
         <fieldset>
           <legend className="mb-1.5 text-base font-semibold">Tipo de obligación</legend>
@@ -250,6 +249,9 @@ export default function ReciboFormPage() {
           </Boton>
         </div>
       </form>
+  )
+
+  const dialogos = (<>
 
       {/* HU-05: aviso de código repetido */}
       <Ventana abierta={!!duplicado} onCerrar={() => setDuplicado(null)} titulo={duplicado?.estado === 'Pagado' ? 'El código ingresado ya está registrado' : 'Este código ya está registrado'}>
@@ -315,6 +317,28 @@ export default function ReciboFormPage() {
           </Boton>
         </div>
       </Ventana>
+  </>)
+
+  if (enVentana) {
+    return (
+      <>
+        <Ventana abierta={!duplicado && avisos.length === 0} onCerrar={guardando ? undefined : cerrarFormulario} titulo={titulo} ancho="max-w-2xl">
+          <h2 className="text-2xl font-bold">{titulo}</h2>
+          {formulario}
+        </Ventana>
+        {dialogos}
+      </>
+    )
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <Link to={editando ? `/recibos/${id}` : (origen || '/deudas')} replace state={{ origen }} className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
+        <ArrowLeft size={20} aria-hidden="true" /> Volver
+      </Link>
+      <h1 className="text-2xl font-bold sm:text-3xl">{titulo}</h1>
+      {formulario}
+      {dialogos}
     </div>
   )
 }

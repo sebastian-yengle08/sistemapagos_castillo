@@ -2,9 +2,9 @@
 // El sistema no calcula intereses: el monto total es siempre (número de cuotas × monto de cada cuota).
 import { useMemo, useRef, useState } from 'react'
 import './operaciones.css'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Landmark } from 'lucide-react'
-import { Boton, Campo, Insignia, Tarjeta, Vacio, claseInput } from '../components/ui'
+import { Boton, Campo, Insignia, Tarjeta, Vacio, Ventana, claseInput } from '../components/ui'
 import { calcularCuotas } from '../data/store'
 import { operaciones, refrescarDatos } from '../data/datosReales'
 import { useDatos } from '../data/useDatos'
@@ -17,6 +17,8 @@ export default function PrestamoFormPage() {
   const { id } = useParams()
   const editando = !!id
   const navegar = useNavigate()
+  // Abierto desde un botón con pantalla de fondo: el formulario se muestra como ventana emergente.
+  const enVentana = !!useLocation().state?.fondo
   const hoy = hoyISO() // fecha de hoy en Lima
   // La fecha de la cuota puede ir desde el inicio del año; una fecha pasada deja esa cuota como Vencida.
   const { recibos, prestamos } = useDatos()
@@ -113,11 +115,11 @@ export default function PrestamoFormPage() {
     finally { enviando.current = false; setGuardando(false) }
   }
 
-  return (
-    <div className="operations-page loan-form mx-auto max-w-2xl">
-      <Link to={volverA} replace className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
+  const cuerpo = (
+    <div className={enVentana ? 'loan-form' :'operations-page loan-form mx-auto max-w-2xl'}>
+      {!enVentana && <Link to={volverA} replace className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
         <ArrowLeft size={20} aria-hidden="true" /> Volver
-      </Link>
+      </Link>}
       <h1 className="text-2xl font-bold sm:text-3xl">{editando ? 'Editar préstamo' : 'Nuevo préstamo'}</h1>
       <p className="mt-1 text-suave">Escribe la cuota tal como la cobra el banco: el sistema no calcula intereses, solo suma las cuotas para obtener el monto total. La mora o interés se agrega al registrar cada pago.</p>
       {editando && (
@@ -130,7 +132,7 @@ export default function PrestamoFormPage() {
         </p>
       )}
 
-      <form noValidate onSubmit={guardar} className="mt-5 flex flex-col gap-5 rounded-2xl border border-borde bg-sup p-4 sm:p-6">
+      <form noValidate onSubmit={guardar} className={enVentana ? 'mt-5 flex flex-col gap-5' : 'mt-5 flex flex-col gap-5 rounded-2xl border border-borde bg-sup p-4 sm:p-6'}>
         <Campo etiqueta="Banco o entidad" id="p-ent" error={errores.entidad}>
           <input id="p-ent" maxLength={NOMBRE_MAX} value={entidad} onChange={(e) => setEntidad(soloLetras(e.target.value))} placeholder="Ej.: Banco de Crédito" className={claseInput(errores.entidad)} />
         </Campo>
@@ -261,5 +263,12 @@ export default function PrestamoFormPage() {
         </div>
       </form>
     </div>
+  )
+
+  if (!enVentana) return cuerpo
+  return (
+    <Ventana abierta onCerrar={guardando ? undefined : () => navegar(volverA, { replace: true })} titulo={editando ? 'Editar préstamo' : 'Nuevo préstamo'} ancho="max-w-2xl">
+      {cuerpo}
+    </Ventana>
   )
 }

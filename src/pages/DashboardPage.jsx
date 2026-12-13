@@ -71,7 +71,7 @@ export default function DashboardPage() {
         titulo={perfil === 'gerente' ? 'Dashboard' : 'Tu jornada'}
         texto={`${fechaLarga(hoy)} · ${perfil === 'gerente' ? 'Resumen de las obligaciones de la empresa' : 'Organiza tus próximos vencimientos'}`}
       >
-        {perfil === 'asistente' && <Link className={claseBoton('primario')} to="/recibos/nuevo" state={{ origen: '/' }}><Plus size={18} aria-hidden="true" /> Nueva obligación</Link>}
+        {perfil === 'asistente' && <Link className={claseBoton('primario')} to="/recibos/nuevo" state={{ origen: '/', fondo }}><Plus size={18} aria-hidden="true" /> Nueva obligación</Link>}
       </EncabezadoPagina>
 
       <div className="dashboard-grid">
