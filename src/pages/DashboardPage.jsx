@@ -48,6 +48,7 @@ function Deuda({ recibo, hoy }) {
 export default function DashboardPage() {
   const { recibos } = useDatos()
   const { perfil } = useAuth()
+  const fondo = useLocation()
   const hoy = hoyISO()
   const { pendientes, total, meses } = resumenDashboard(recibos, hoy)
   const [mes, setMes] = useState(meses[11].mes)
