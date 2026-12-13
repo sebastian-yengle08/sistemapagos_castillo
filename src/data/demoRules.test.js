@@ -1,6 +1,28 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { deudasVisibles, resolverPago } from './demoRules.js'
+import { deudasVisibles, esOperativa, resolverPago } from './demoRules.js'
+
+test('3.4.C.3: solo impagas del mes actual y anteriores; pagadas y futuras excluidas', () => {
+  const hoy = '2026-12-13'
+  const deudas = [
+    { id: 'impaga-mes', estado: 'Pendiente', fechaLimite: '2026-12-20' },
+    { id: 'impaga-anterior', estado: 'Pendiente', fechaLimite: '2025-11-05' },
+    { id: 'pagada-mes', estado: 'Pagado', fechaLimite: '2026-12-02', pago: { fecha: '2026-12-02' } },
+    { id: 'pagada-anterior', estado: 'Pagado', fechaLimite: '2026-10-02', pago: { fecha: '2026-10-03' } },
+    { id: 'futura', estado: 'Pendiente', fechaLimite: '2027-01-05' },
+    { id: 'pagada-futura', estado: 'Pagado', fechaLimite: '2027-01-05', pago: { fecha: '2026-12-10' } },
+  ]
+  assert.deepEqual(deudasVisibles(deudas, hoy).map((r) => r.id), ['impaga-anterior', 'impaga-mes'])
+  // Incluir futuras nunca reincorpora pagadas.
+  assert.deepEqual(deudasVisibles(deudas, hoy, true).map((r) => r.id), ['impaga-anterior', 'impaga-mes', 'futura'])
+  assert.equal(esOperativa(deudas[2]), false)
+  assert.equal(esOperativa(deudas[0]), true)
+})
+
+test('3.4.C.3: cambio de año: diciembre anterior visible en enero', () => {
+  const deudas = [{ id: 1, estado: 'Pendiente', fechaLimite: '2026-12-31' }, { id: 2, estado: 'Pagado', fechaLimite: '2026-12-31' }]
+  assert.deepEqual(deudasVisibles(deudas, '2027-01-01').map((r) => r.id), [1])
+})
 
 test('el listado inicial incluye solo deudas impagas hasta el mes actual', () => {
   const deudas = [
