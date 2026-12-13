@@ -14,7 +14,6 @@ assert.equal(env.VITE_SUPABASE_URL, supabase, 'Supabase debe ser exclusivamente 
 for (const rol of ['gerente', 'asistente']) validarCuenta(cuentas[`${rol.toUpperCase()}_EMAIL`], cuentas.CLAVE_SINTETICA, rol)
 const carpeta = 'evidencias/etapa-3.4.C.3'
 mkdirSync(carpeta, { recursive: true })
-const VOUCHER = 'evidencias/etapa-3.5/e2e-gerente-mobile.png'
 const VISTAS = { escritorio: { width: 1366, height: 900 }, movil: { width: 390, height: 844 } }
 
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {}) })
@@ -128,13 +127,47 @@ async function revisarRol(rol, vista) {
   await page.locator('.dashboard h1').waitFor()
   assert.ok(!(await hrefs(page)).some(id => idsPagadas.has(id)))
   if (rol === 'gerente') {
-    assert.equal(await page.locator('.bar-chart button').count(), 12)
-    await page.locator('.bar-chart button').nth(10).click()
+    const barras = page.locator('.bar-chart button')
+    assert.equal(await barras.count(), 12)
+    // Cada barra: segmentos por VENCIMIENTO, calculados aquí de forma independiente en céntimos.
+    const c = lista => lista.reduce((s, r) => s + Math.round(Number(r.monto || 0) * 100), 0)
+    const fmt = valor => page.evaluate(async v => (await import('/src/utils/dinero.js')).formatoSoles(v), valor)
+    const mesesBarras = await barras.evaluateAll(bs => bs.map(b => ({ mes: b.dataset.mes, pend: Number(b.querySelector('.is-pend')?.style.flexGrow || 0), pag: Number(b.querySelector('.is-pag')?.style.flexGrow || 0) })))
+    let mixto = null, vacio = 0
+    for (const b of mesesBarras) {
+      const delMes = d.recibos.filter(r => r.fechaLimite.startsWith(b.mes))
+      const pagC = c(delMes.filter(r => r.estado === 'Pagado')), pendC = c(delMes.filter(r => r.estado !== 'Pagado'))
+      assert.equal(b.pag, pagC, `Segmento pagado de ${b.mes}`)
+      assert.equal(b.pend, pendC, `Segmento pendiente de ${b.mes}`)
+      if (pagC && pendC && !mixto) mixto = { ...b, pagC, pendC }
+      if (!pagC && !pendC) vacio++
+    }
+    ok('barras apiladas: pagado + pendiente por vencimiento coinciden con los datos (12 meses)')
+    const objetivo = mixto ?? mesesBarras.at(-1)
+    await page.locator(`.bar-chart button[data-mes="${objetivo.mes}"]`).click()
+    const dd = await page.locator('.month-breakdown dd').allTextContents()
+    const pagC = objetivo.pagC ?? objetivo.pag, pendC = objetivo.pendC ?? objetivo.pend
+    assert.deepEqual(dd, [await fmt((pagC + pendC) / 100), await fmt(pagC / 100), await fmt(pendC / 100)])
+    assert.equal(await page.locator('.chart-value strong').innerText(), await fmt((pagC + pendC) / 100))
+    await page.getByText('El detalle de las obligaciones pagadas está disponible en el reporte mensual PDF').waitFor()
+    ok(`mes seleccionado (${objetivo.mes}${mixto ? ', mixto' : ''}): total, pagado y pendiente agregados correctos; nota PDF visible`)
+    if (vacio) ok(`${vacio} meses sin obligaciones renderizados con total 0`)
     await page.locator('.month-toggle').click()
-    assert.ok(!(await hrefs(page)).some(id => idsPagadas.has(id)))
-    ok('dashboard: gráfico de 12 meses y detalle mensual sin pagadas')
-  } else ok('dashboard sin pagadas')
-  await page.screenshot({ path: `${carpeta}/${rol}-${vista}-dashboard.png`, fullPage: true })
+    const listados = await hrefs(page.locator('.month-list'))
+    assert.ok(!listados.some(id => idsPagadas.has(id)))
+    assert.deepEqual(listados.sort(), d.recibos.filter(r => r.fechaLimite.startsWith(objetivo.mes) && r.estado !== 'Pagado').map(r => r.id).sort())
+    ok('detalle mensual: solo pendientes del mes')
+    await page.screenshot({ path: `${carpeta}/${rol}-${vista}-dashboard.png`, fullPage: true })
+    await page.getByRole('button', { name: 'Oscuro' }).click()
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark')
+    await page.waitForTimeout(700) // transición de colores del tema (.35s)
+    await page.screenshot({ path: `${carpeta}/${rol}-${vista}-dashboard-oscuro.png`, fullPage: true })
+    await page.getByRole('button', { name: 'Claro' }).click()
+    ok('dashboard en modo claro y oscuro')
+  } else {
+    ok('dashboard sin pagadas')
+    await page.screenshot({ path: `${carpeta}/${rol}-${vista}-dashboard.png`, fullPage: true })
+  }
 
   // Reportes (solo gerente)
   if (rol === 'gerente') {
@@ -170,7 +203,12 @@ async function pagoManual() {
   await page.getByRole('button', { name: 'Registrar pago manual' }).click()
   const medios = page.getByRole('radiogroup', { name: 'Medio de pago' }).locator('button')
   if (await medios.count()) await medios.first().click()
-  await page.locator('input[type=file]').last().setInputFiles(VOUCHER)
+  // Comprobante sintético único: el servidor rechaza (correctamente) un comprobante ya usado en un pago vigente.
+  const lienzo = await context.newPage()
+  await lienzo.setContent(`<p style="font:24px sans-serif;padding:20px">Comprobante sintético ${crypto.randomUUID()}</p>`)
+  const voucher = await lienzo.screenshot({ clip: { x: 0, y: 0, width: 640, height: 120 } })
+  await lienzo.close()
+  await page.locator('input[type=file]').last().setInputFiles({ name: 'comprobante.png', mimeType: 'image/png', buffer: voucher })
   try {
     await page.getByRole('button', { name: 'Confirmar pago' }).click({ timeout: 15000 })
     await page.getByRole('heading', { name: 'Pago registrado' }).waitFor({ timeout: 20000 })
