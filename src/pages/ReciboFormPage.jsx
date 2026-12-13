@@ -252,8 +252,15 @@ export default function ReciboFormPage() {
       </form>
 
       {/* HU-05: aviso de código repetido */}
-      <Ventana abierta={!!duplicado} onCerrar={() => setDuplicado(null)} titulo="Este código ya está registrado">
-        {duplicado && (
+      <Ventana abierta={!!duplicado} onCerrar={() => setDuplicado(null)} titulo={duplicado?.estado === 'Pagado' ? 'El código ingresado ya está registrado' : 'Este código ya está registrado'}>
+        {duplicado?.estado === 'Pagado' ? (
+          <>
+            <h2 className="text-xl font-bold">El código ingresado ya está registrado</h2>
+            <div className="mt-5 flex justify-end">
+              <Boton variante="primario" onClick={() => setDuplicado(null)}>Entendido</Boton>
+            </div>
+          </>
+        ) : duplicado && (
           <>
             <div className="flex items-center gap-3">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-pend-bg text-pend-tx">

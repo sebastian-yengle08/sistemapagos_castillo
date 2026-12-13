@@ -1,5 +1,11 @@
 # HANDOFF 3.4.C.3 — Obligaciones pagadas visibles exclusivamente en PDF
 
+## Corrección P2 del PR #13
+
+- La detección de códigos duplicados sigue incluyendo obligaciones pagadas e impagas. Para una pagada, el formulario muestra únicamente «El código ingresado ya está registrado» y el botón para cerrar; las impagas conservan el aviso con sus datos.
+- `e2e/duplicados-privacidad.mjs`: prueba en Chromium con datos sintéticos, creación y edición, duplicados pagados e impagos, código nuevo y ausencia de datos individuales y enlaces de pagadas. También comprueba la búsqueda real, normalización y exclusión del ID editado. Las operaciones de guardado están simuladas; no modifica bases de datos.
+- Validación: prueba focalizada OK; `npm test` 120/120; `npm run build` OK (aviso previo de chunk > 500 kB); `git diff --check` OK. No se ejecutaron por separado las suites de base de datos, PDF ni SMTP; `npm test` incluye sus pruebas unitarias existentes.
+
 Incluye la etapa **3.4.C.3.B** (validación final y cierre).
 
 ## Rama y base
