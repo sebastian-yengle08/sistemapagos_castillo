@@ -1085,7 +1085,7 @@ describe('12 · avisos push: suscripciones por usuario, vencimientos de hoy e id
 
 test('pago directo: reclama obligación una sola vez y rechaza roles o proveedores incorrectos', async () => {
   const db = await nuevaBase()
-  const rec = await nuevoRecibo(db, { monto: 5 })
+  const rec = await nuevoRecibo(db, { monto: 5, tipo: 'Proveedor' })
   const proveedor = randomUUID()
   exito(await admin(db, `insert into proveedores (id,nombre,destino) values ($1,'Rios prueba','Otro')`, [proveedor]))
   exito(await admin(db, `update recibos set proveedor_id=$1 where id=$2`, [proveedor,rec]))
@@ -1096,13 +1096,14 @@ test('pago directo: reclama obligación una sola vez y rechaza roles o proveedor
   falla(await admin(db, claim, [rec, randomUUID(), '456', G]), /proveedor/)
   const first = await admin(db, claim, args); exito(first)
   assert.equal(Number(first.rows[0].monto), 5)
+  falla(await admin(db, `update recibos set tipo='Servicio' where id=$1`, [rec]), /pago_en_proceso/)
   falla(await admin(db, claim, args), /pago_en_proceso/)
   falla(await pagar(db, rec), /pago_en_proceso/)
 })
 
 test('pago directo: confirma exactamente una vez y conserva bloqueo al conciliar captura incierta', async () => {
   const db = await nuevaBase()
-  const rec = await nuevoRecibo(db, { monto: 5 })
+  const rec = await nuevoRecibo(db, { monto: 5, tipo: 'Proveedor' })
   const proveedor = randomUUID()
   await admin(db, `insert into proveedores (id,nombre,destino) values ($1,'Rios segunda','Otro')`, [proveedor])
   await admin(db, `update recibos set proveedor_id=$1 where id=$2`, [proveedor,rec])
@@ -1135,7 +1136,7 @@ test('pago directo: cancelar impide capturar y una reserva vencida conserva el b
   const proveedor = randomUUID()
   await admin(db, `insert into proveedores (id,nombre,destino) values ($1,'Rios tercero','Otro')`, [proveedor])
   async function reservar() {
-    const recibo = await nuevoRecibo(db, {monto:5})
+    const recibo = await nuevoRecibo(db, {monto:5, tipo:'Proveedor'})
     await admin(db, `update recibos set proveedor_id=$1 where id=$2`, [proveedor,recibo])
     const r=await admin(db, `select * from directo_reservar($1,$2,$3,$4)`, [recibo,proveedor,'456',G]); exito(r)
     return {recibo,t:r.rows[0]}
@@ -1153,4 +1154,53 @@ test('pago directo: cancelar impide capturar y una reserva vencida conserva el b
   assert.equal(vencida.rows[0].directo_fase,'vencida')
   falla(await admin(db, `select * from directo_iniciar($1,'captura',$2)`, [segundo.t.id,A]), /operacion_no_disponible/)
   falla(await pagar(db, segundo.recibo), /pago_en_proceso/)
+})
+
+test('pago directo: solo la categoría Proveedor permite reservar, incluso con proveedor asociado', async () => {
+  const db = await nuevaBase()
+  const proveedor = randomUUID()
+  exito(await admin(db, `insert into proveedores (id,nombre,destino) values ($1,'Categorías','Otro')`, [proveedor]))
+  for (const tipo of ['Servicio', 'Impuesto', 'Préstamo']) {
+    let rec
+    if (tipo === 'Préstamo') {
+      const prestamo = await como(db, A, `select crear_prestamo('Banco prueba categoría','Titular',1,5,'2026-12-31') as id`); exito(prestamo)
+      rec = (await admin(db, `select id from recibos where prestamo_id=$1`, [prestamo.rows[0].id])).rows[0].id
+    } else rec = await nuevoRecibo(db, {tipo, monto:5})
+    exito(await admin(db, `update recibos set proveedor_id=$1 where id=$2`, [proveedor,rec]))
+    falla(await admin(db, `select * from directo_reservar($1,$2,'456',$3)`, [rec,proveedor,G]), /categoria_no_admitida/)
+    assert.equal((await admin(db, `select count(*)::int n from transacciones_pago where recibo_id=$1`, [rec])).rows[0].n, 0)
+  }
+})
+
+test('pago directo: una autorización antigua de Servicio no se captura pero sí se cancela', async () => {
+  const db = await nuevaBase({hasta:13})
+  const proveedor = randomUUID()
+  const rec = await nuevoRecibo(db, {tipo:'Servicio', monto:5})
+  exito(await admin(db, `insert into proveedores (id,nombre,destino) values ($1,'Legado','Otro')`, [proveedor]))
+  exito(await admin(db, `update recibos set proveedor_id=$1 where id=$2`, [proveedor,rec]))
+  const reserva = await admin(db, `select * from directo_reservar($1,$2,'456',$3)`, [rec,proveedor,G]); exito(reserva)
+  const t = reserva.rows[0]
+  const evidencia = {id:'345',collector_id:'456',external_reference:t.referencia_externa,transaction_amount:5,currency_id:'PEN',live_mode:false,captured:false,status:'authorized',status_detail:'pending_capture',date_created:new Date().toISOString()}
+  exito(await admin(db, `select * from directo_aplicar($1,$2,$3::jsonb,$4)`, [t.id,t.operacion_key,JSON.stringify(evidencia),G]))
+  for (const f of migraciones.slice(13)) await db.exec(leer(f))
+  falla(await admin(db, `select * from directo_iniciar($1,'captura',$2)`, [t.id,A]), /categoria_no_admitida/)
+  const cancelacion = await admin(db, `select * from directo_iniciar($1,'cancelacion',$2)`, [t.id,G]); exito(cancelacion)
+  exito(await admin(db, `select * from directo_aplicar($1,$2,$3::jsonb,$4)`, [t.id,cancelacion.rows[0].operacion_key,JSON.stringify({...evidencia,status:'cancelled',status_detail:'by_collector'}),G]))
+})
+
+test('registro manual con voucher funciona en las cuatro categorías sin crear transacción directa', async () => {
+  const db = await nuevaBase()
+  const prestamo = await como(db, A, `select crear_prestamo('Banco manual categorías','Titular',1,5,'2026-12-01') as id`); exito(prestamo)
+  const cuota = (await admin(db, `select id from recibos where prestamo_id=$1`, [prestamo.rows[0].id])).rows[0].id
+  for (const tipo of ['Proveedor', 'Servicio', 'Impuesto', 'Préstamo']) {
+    const rec = tipo === 'Préstamo' ? cuota : await nuevoRecibo(db, {tipo, monto:5})
+    const ruta = await subir(db)
+    const hash = huella()
+    const pago = await pagar(db, rec, {ruta, hash, medio:'Visa'}); exito(pago, `registro manual ${tipo}`)
+    const datos = await admin(db, `select r.estado, p.monto::float as monto, p.medio, p.origen, p.comprobante_path, p.comprobante_hash,
+      (select count(*)::int from transacciones_pago t where t.recibo_id=r.id) as transacciones
+      from recibos r join pagos p on p.recibo_id=r.id and p.anulado_en is null where r.id=$1`, [rec])
+    exito(datos)
+    assert.deepEqual(datos.rows[0], {estado:'Pagado', monto:5, medio:'Visa', origen:'manual', comprobante_path:ruta, comprobante_hash:hash, transacciones:0}, tipo)
+  }
 })
