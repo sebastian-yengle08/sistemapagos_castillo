@@ -53,7 +53,7 @@ export function DeudasPage() {
         texto="Obligaciones impagas del mes actual y de meses anteriores."
       >
         {perfil === 'asistente' && (
-          <Link to="/recibos/nuevo" state={{ origen: `${ubicacion.pathname}${ubicacion.search}` }} className={claseBoton('primario')}>
+          <Link to="/recibos/nuevo" state={{ origen: `${ubicacion.pathname}${ubicacion.search}`, fondo: ubicacion }} className={claseBoton('primario')}>
             <Plus size={18} aria-hidden="true" /> Nueva obligación
           </Link>
         )}
