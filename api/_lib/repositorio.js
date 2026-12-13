@@ -92,6 +92,18 @@ export function crearRepositorioPush(db) {
       return filas[0]?.notificaciones === true
     },
     async avisosDelDia(fecha) { return resultado(await db.rpc('avisos_push_del_dia', { p_fecha: fecha })) ?? [] },
+    async vencimientosActivacion(suscripcionId, usuarioId, fecha) {
+      return (resultado(await db.rpc('vencimientos_activacion', { p_suscripcion: suscripcionId, p_usuario: usuarioId, p_fecha: fecha })) ?? []).map(f => f.recibo_id)
+    },
+    async reservarLote(suscripcionId, usuarioId, fecha, recibos) {
+      return uno(resultado(await db.rpc('reservar_vencimientos_activacion', { p_suscripcion: suscripcionId, p_usuario: usuarioId, p_fecha: fecha, p_recibos: recibos })))
+    },
+    async reservarCron(suscripcionId, usuarioId, fecha, recibos) {
+      return uno(resultado(await db.rpc('reservar_vencimientos_programados', { p_suscripcion: suscripcionId, p_usuario: usuarioId, p_fecha: fecha, p_recibos: recibos })))
+    },
+    async finalizarLote(grupo, usuarioId, estado, error) {
+      resultado(await db.rpc('finalizar_lote_activacion', { p_grupo: grupo, p_usuario: usuarioId, p_estado: estado, p_error: error ?? null }))
+    },
     async reservar({ suscripcionId, usuarioId, fecha, evento, reciboId }) {
       const f = uno(resultado(await db.rpc('reservar_aviso_push', { p_suscripcion: suscripcionId, p_usuario: usuarioId, p_fecha: fecha, p_evento: evento, p_recibo: reciboId })))
       if (!f) throw errorDe({ message: 'reserva_no_disponible' })

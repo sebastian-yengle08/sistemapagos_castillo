@@ -137,7 +137,7 @@ export function ConfiguracionPage() {
 
             {seccion === 'notificaciones' && <>
               <CabeceraSeccion icono={Bell} titulo="Notificaciones" texto="Avisos de vencimiento en la campana y en tus dispositivos." />
-              <p className="settings-callout"><Info size={16} aria-hidden="true" /> El día en que vence una obligación, los dispositivos activados reciben un aviso aunque la aplicación esté cerrada, siempre que el navegador siga ejecutándose en segundo plano.</p>
+              <p className="settings-callout"><Info size={16} aria-hidden="true" /> Al activar este dispositivo se envía un aviso si los avisos generales están habilitados y hay obligaciones pendientes que vencen hoy; si no hay vencimientos elegibles, se envía una confirmación de activación. Los avisos diarios no requieren mantener abierta la aplicación.</p>
               <div className="settings-rows">
                 {esGerente ? (
                   <Ajuste titulo="Avisos de vencimiento" texto="Enviar a gerente y asistentes un aviso de las obligaciones que vencen hoy.">
@@ -148,7 +148,7 @@ export function ConfiguracionPage() {
                 ) : (
                   <Ajuste titulo="Avisos de vencimiento" texto="El gerente decide si se envían. Activa este dispositivo para recibirlos." />
                 )}
-                <Ajuste icono={Clock3} titulo="Hora del aviso" texto={`Todos los días a partir de las ${HORA_AVISO_PUSH} (hora de Lima), dentro de esa hora. Es la misma para todas las cuentas.`} />
+                <Ajuste icono={Clock3} titulo="Aviso automático diario" texto={`Se programa diariamente desde las ${HORA_AVISO_PUSH} (hora de Lima). Al activar un dispositivo, la consulta es inmediata a cualquier hora.`} />
                 <AvisosDispositivo />
                 {esGerente && <>
                   <Ajuste titulo="Vista previa" texto="Muestra cómo se vería el resumen de hoy.">
@@ -157,7 +157,7 @@ export function ConfiguracionPage() {
                   <form onSubmit={e => { e.preventDefault(); guardarPreferencias({ correo_reportes: correo.trim() || null }) }}><label>Correo para reportes<input type="email" maxLength={254} className={claseInput()} value={correo} onChange={e => setCorreo(e.target.value)} /></label><Boton type="submit" disabled={guardando}>Guardar correo</Boton></form>
                 </>}
               </div>
-              <p className="settings-footnote">En la pantalla de bloqueo el aviso no muestra importes ni empresas; al tocarlo se abre la obligación (te pedirá ingresar si no hay sesión). Si cierras el navegador por completo o el sistema le impide trabajar en segundo plano, el aviso llega cuando el navegador vuelva a abrirse, solo durante ese mismo día.</p>
+              <p className="settings-footnote">Los avisos de vencimiento dependen de la preferencia general y del permiso del dispositivo. La pantalla de bloqueo no muestra importes ni empresas. La entrega depende del navegador, del sistema y de la conexión.</p>
               {mensaje && <p role="status">{mensaje}</p>}
               {vista && (
                 <div role="status" className="notification-preview">
