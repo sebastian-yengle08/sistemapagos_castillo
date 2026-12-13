@@ -92,6 +92,9 @@ export function crearRepositorioPush(db) {
       return filas[0]?.notificaciones === true
     },
     async avisosDelDia(fecha) { return resultado(await db.rpc('avisos_push_del_dia', { p_fecha: fecha })) ?? [] },
+    async reclamarEventos() { return resultado(await db.rpc('reclamar_eventos_push')) ?? [] },
+    async finalizarEvento(id, token, completo) { resultado(await db.rpc('finalizar_evento_push', { p_id: id, p_token: token, p_completo: completo })) },
+    async eventoPendiente(reciboId, fecha) { return resultado(await db.rpc('evento_push_pendiente', { p_recibo: reciboId, p_fecha: fecha })) },
     async vencimientosActivacion(suscripcionId, usuarioId, fecha) {
       return (resultado(await db.rpc('vencimientos_activacion', { p_suscripcion: suscripcionId, p_usuario: usuarioId, p_fecha: fecha })) ?? []).map(f => f.recibo_id)
     },

@@ -50,7 +50,7 @@ describe('fecha, hora y vigencia en Lima', () => {
   })
   test('el aviso caduca al terminar el día en Lima (un "vence hoy" no llega mañana)', () => {
     assert.equal(ttlHastaFinDelDia(new Date('2026-12-10T14:00:00Z')), 15 * 3600 - 1)
-    assert.equal(ttlHastaFinDelDia(new Date('2026-12-11T04:59:50Z')), 60, 'mínimo 60 s')
+    assert.equal(ttlHastaFinDelDia(new Date('2026-12-11T04:59:50Z')), 9)
   })
 })
 

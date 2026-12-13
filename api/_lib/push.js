@@ -72,7 +72,7 @@ export function horaLima(ahora = new Date()) {
 /** Segundos hasta el fin del día en Lima (UTC−5 fijo): un aviso de "vence hoy" no debe llegar mañana. */
 export function ttlHastaFinDelDia(ahora = new Date()) {
   const finUtc = Date.parse(`${fechaLima(ahora)}T23:59:59-05:00`)
-  return Math.max(60, Math.floor((finUtc - ahora.getTime()) / 1000))
+  return Math.max(0, Math.floor((finUtc - ahora.getTime()) / 1000))
 }
 
 /**
@@ -154,14 +154,14 @@ async function enLotes(items, n, fn) {
  * Envío diario. repo: { notificacionesActivas, avisosDelDia, reservar, finalizar }; emisor: { enviar }.
  * Devuelve un resumen con cantidades (sin datos personales).
  */
-export async function enviarAvisosDelDia({ repo, emisor, ahora = new Date(), log = () => {}, pausa, suscripcionId }) {
+export async function enviarAvisosDelDia({ repo, emisor, ahora = new Date(), log = () => {}, pausa, suscripcionId, reciboId }) {
   const fecha = fechaLima(ahora)
   const hora = horaLima(ahora)
-  if (!suscripcionId && hora < HORA_AVISO) return { estado: 'omitido', codigo: 'antes_de_hora', fecha }
-  if (!suscripcionId && hora >= HORA_LIMITE) return { estado: 'omitido', codigo: 'fuera_de_horario', fecha }
+  if (!suscripcionId && !reciboId && hora < HORA_AVISO) return { estado: 'omitido', codigo: 'antes_de_hora', fecha }
+  if (!suscripcionId && !reciboId && hora >= HORA_LIMITE) return { estado: 'omitido', codigo: 'fuera_de_horario', fecha }
   if (!(await repo.notificacionesActivas())) return { estado: 'omitido', codigo: 'avisos_desactivados', fecha }
 
-  const dispositivos = armarAvisos((await repo.avisosDelDia(fecha)).filter(f => !suscripcionId || f.suscripcion_id === suscripcionId), fecha)
+  const dispositivos = armarAvisos((await repo.avisosDelDia(fecha)).filter(f => (!suscripcionId || f.suscripcion_id === suscripcionId) && (!reciboId || f.recibo_id === reciboId)), fecha)
   const r = { estado: 'completado', fecha, dispositivos: dispositivos.length, avisos: 0, enviados: 0, repetidos: 0, fallidos: 0, expiradas: 0, inciertos: 0 }
   const ttl = ttlHastaFinDelDia(ahora)
 
@@ -183,6 +183,7 @@ export async function enviarAvisosDelDia({ repo, emisor, ahora = new Date(), log
         await repo.finalizarLote(reserva.grupo, suscripcion.usuarioId, res.estado, res.codigo)
       } catch (e) {
         log('finalizar', e?.codigo ?? 'error')
+        r.fallidos++
       }
       if (res.estado === 'enviado') r.enviados++
       else if (res.estado === 'expirada') { r.expiradas++; log('envio', res.codigo); return } // el dispositivo ya no existe
