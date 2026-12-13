@@ -20,6 +20,7 @@ function crearEntorno() {
   const recibos = new Map(), pagos = [], txs = new Map()
   const rol = (actor) => Object.values(USUARIOS).find((u) => u.usuarioId === actor)?.rol
   const repo = {
+    async categoria(reciboId) { return recibos.get(reciboId)?.tipo },
     async reservar(reciboId, proveedor, collector, actor) {
       if (rol(actor) !== 'gerente') throw fallo('rol_invalido')
       const r = recibos.get(reciboId)
@@ -99,7 +100,7 @@ function crearEntorno() {
     return { ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, json: async () => JSON.parse(res.cuerpo) }
   }
   const sesion = (rolSesion, opciones) => crearServicioPagoDirecto({ obtenerToken: async () => rolSesion, buscar: fetchLocal(opciones) })
-  const nuevoRecibo = (datos = {}) => { const r = { id: `REC-${randomUUID().slice(0, 8)}`, monto: 5, estado: 'Pendiente', proveedor_id: PROVEEDOR, prestamo_id: null, ...datos }; recibos.set(r.id, r); return r }
+  const nuevoRecibo = (datos = {}) => { const r = { id: `REC-${randomUUID().slice(0, 8)}`, tipo: 'Proveedor', monto: 5, estado: 'Pendiente', proveedor_id: PROVEEDOR, prestamo_id: null, ...datos }; recibos.set(r.id, r); return r }
   return { recibos, pagos, txs, mp, fallas, sesion, nuevoRecibo }
 }
 const peticion = (url, init) => ({ method: init.method, url, headers: { authorization: init.headers.Authorization }, body: init.body })

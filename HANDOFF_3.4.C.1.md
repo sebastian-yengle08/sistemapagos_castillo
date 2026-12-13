@@ -1,5 +1,14 @@
 # Handoff 3.4.C.1 — pagos directos solo a proveedores
 
+## Integración 3.4.C.1.B — resultado parcial
+
+- Base `origin/main`: `b3f8d189f99044f7d02d87513fc9f50363eab12c`. Backend integrado: `2aba0be070fd632406dc44dbd006a36d649a77f9`. Frontend contiene ese backend y la base de main.
+- CP16: el servicio consulta `recibos.tipo` antes de cualquier llamada a Mercado Pago para reservas y capturas; las RPC mantienen sus controles atómicos. La prueba focalizada detectó dos llamadas previas y pasa con cero. Cancelación y conciliación histórica siguen disponibles.
+- Supabase local `127.0.0.1:55322`: se aplicó solo `20261213000014_pago_directo_categoria.sql`; la 13 ya estaba aplicada. Respaldo íntegro legible en `.worktrees/pre_3_4_c_1_b.dump` (contiene datos locales, no versionar). Las ocho obligaciones `Prueba 3.4.B` y sus ocho transacciones conservan las mismas huellas antes y después.
+- Validación: aplicación 153/153; base PGlite 65/65; build correcto, con aviso previo de chunk >500 kB. Integración de servicio y endpoint con Mercado Pago simulado: 11/11; pruebas focalizadas de backend: 12/12. E2E de navegación en Chrome local aprobado para ambos roles; no cubre pagos.
+- CP01–CP13 cuentan con pruebas integradas en memoria o evidencia previa; CP14 con suite de base y evidencia previa; CP15 con evidencia visual previa. Estas evidencias no sustituyen la ejecución completa de CP01–CP16 sobre Supabase real con Mercado Pago simulado. CP16 está validado en el endpoint con repositorio simulado y en RPC con PGlite, pendiente de prueba integrada real. El control preliminar de categoría no mantiene un bloqueo durante la consulta externa; la RPC vuelve a comprobarla atómicamente antes de reservar o capturar.
+- Pendiente: E2E focalizado de pagos y ejecución integral CP01–CP16 con Supabase local real y Mercado Pago simulado; no declarar GO para actualizar los PR hasta completarlos. No se alteraron las transacciones históricas inciertas.
+
 ## Estado y commits locales
 
 - Backend: `feat/direct-payment-backend`, commit `42e134999592f01834249290205dbf16a4acf16b`; worktree `C:/Users/diego/OneDrive/Escritorio/Final Agile/sistemapagos_castillo/.worktrees/backend`.
