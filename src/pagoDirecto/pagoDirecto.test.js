@@ -19,7 +19,7 @@ test('fase efectiva: una reserva autorizada con límite vencido se muestra venci
 })
 
 test('acciones por rol y fase: el asistente captura, el gerente cancela, ambos concilian', () => {
-  assert.deepEqual(accionesPermitidas('autorizada', 'asistente'), { capturar: true, cancelar: false, conciliar: false, reservar: false })
+  assert.deepEqual(accionesPermitidas('autorizada', 'asistente', 'Proveedor'), { capturar: true, cancelar: false, conciliar: false, reservar: false })
   assert.deepEqual(accionesPermitidas('autorizada', 'gerente'), { capturar: false, cancelar: true, conciliar: false, reservar: false })
   for (const fase of ['incierta', 'vencida', 'autorizando', 'capturando', 'cancelando']) {
     assert.equal(accionesPermitidas(fase, 'asistente').capturar, false, fase)
@@ -31,7 +31,7 @@ test('acciones por rol y fase: el asistente captura, el gerente cancela, ambos c
     assert.equal(bloqueaPagoManual(fase), false, fase)
     assert.equal(accionesPermitidas(fase, 'asistente').conciliar, false, fase)
   }
-  assert.equal(accionesPermitidas('cancelada', 'gerente').reservar, true)
+  assert.equal(accionesPermitidas('cancelada', 'gerente', 'Proveedor').reservar, true)
   assert.equal(accionesPermitidas(undefined, 'asistente').reservar, false)
   assert.equal(accionesPermitidas('autorizada', 'otro').conciliar, false)
 })
@@ -60,9 +60,13 @@ test('configuración pública: solo Public Key TEST- y UUID de proveedor', () =>
 
 test('obligaciones elegibles: proveedor habilitado, pendientes, sin préstamo, pago ni transacción', () => {
   const P = 'p-rios'
-  const base = { estado: 'Pendiente', proveedorId: P, monto: 5, fechaLimite: '2026-12-20', prestamoId: null, pago: null, transaccion: null }
+  const base = { tipo: 'Proveedor', estado: 'Pendiente', proveedorId: P, monto: 5, fechaLimite: '2026-12-20', prestamoId: null, pago: null, transaccion: null }
   const recibos = [
     { ...base, id: 'ok' },
+    { ...base, id: 'servicio', tipo: 'Servicio' },
+    { ...base, id: 'impuesto', tipo: 'Impuesto' },
+    { ...base, id: 'prestamo-categoria', tipo: 'Préstamo' },
+    { ...base, id: 'sin-categoria', tipo: null },
     { ...base, id: 'pagado', estado: 'Pagado' },
     { ...base, id: 'prestamo', prestamoId: 'x' },
     { ...base, id: 'otro', proveedorId: 'otro' },
@@ -71,6 +75,16 @@ test('obligaciones elegibles: proveedor habilitado, pendientes, sin préstamo, p
   ]
   assert.deepEqual(obligacionesElegibles(recibos, P).map((r) => r.id), ['antes', 'ok'])
   assert.deepEqual(obligacionesElegibles(recibos, null), [])
+})
+
+test('las operaciones históricas no elegibles conservan conciliación y cancelación pero no captura', () => {
+  for (const tipo of ['Servicio', 'Impuesto', 'Préstamo', null]) {
+    assert.equal(accionesPermitidas('autorizada', 'asistente', tipo).capturar, false)
+    assert.equal(accionesPermitidas('autorizada', 'gerente', tipo).cancelar, true)
+    assert.equal(accionesPermitidas('incierta', 'asistente', tipo).conciliar, true)
+    assert.equal(accionesPermitidas('cancelada', 'gerente', tipo).reservar, false)
+  }
+  assert.equal(accionesPermitidas('autorizada', 'asistente', 'Proveedor').capturar, true)
 })
 
 test('captura: envía solo accion y transaccionId con Bearer y no confunde 200 con pago', async () => {

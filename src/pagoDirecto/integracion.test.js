@@ -120,7 +120,7 @@ test('1-4 · el gerente autoriza, el asistente ve la reserva y la captura sin ta
   const asistente = e.sesion('asistente')
   const lista = await asistente.listar()
   assert.deepEqual(lista.datos.map((t) => t.id), [reserva.transaccion.id])
-  assert.equal(accionesPermitidas(lista.datos[0].fase, 'asistente').capturar, true)
+  assert.equal(accionesPermitidas(lista.datos[0].fase, 'asistente', 'Proveedor').capturar, true)
   const captura = await ejecutarOperacion(asistente, { accion: 'capturar', transaccionId: reserva.transaccion.id })
   assert.equal(captura.tipo, 'resultado')
   assert.equal(captura.transaccion.fase, 'confirmada')
@@ -146,7 +146,7 @@ test('6 · un rechazo de Mercado Pago se informa y libera la obligación', async
   const x = await reservar(e, r)
   assert.equal(x.tipo, 'resultado')
   assert.equal(x.transaccion.fase, 'rechazada')
-  assert.equal(accionesPermitidas('rechazada', 'gerente').reservar, true)
+  assert.equal(accionesPermitidas('rechazada', 'gerente', 'Proveedor').reservar, true)
 })
 
 test('7 · una reserva vencida no se puede capturar y mantiene el bloqueo', async () => {

@@ -25,6 +25,6 @@ export function leerConfigDirecto(env = {}) {
 /** Obligaciones que el gerente puede intentar reservar. El backend vuelve a validar todo. */
 export function obligacionesElegibles(recibos, proveedorId) {
   if (!proveedorId) return []
-  return recibos.filter((r) => r.estado !== 'Pagado' && !r.prestamoId && !r.pago && !r.transaccion && r.proveedorId === proveedorId && Number(r.monto) > 0)
+  return recibos.filter((r) => r.tipo === 'Proveedor' && r.estado !== 'Pagado' && !r.prestamoId && !r.pago && !r.transaccion && r.proveedorId === proveedorId && Number(r.monto) > 0)
     .sort((a, b) => (a.fechaLimite < b.fechaLimite ? -1 : a.fechaLimite > b.fechaLimite ? 1 : 0))
 }

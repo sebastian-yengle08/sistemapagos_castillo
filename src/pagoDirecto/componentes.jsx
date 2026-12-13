@@ -46,11 +46,11 @@ export function PagoDirectoDetalle({ recibo, perfil, proveedor }) {
   // Lo registrado en Supabase manda; el último resultado solo se muestra cuando ya no hay operación abierta.
   const t = abierta ?? (resultado?.reciboId === recibo.id ? resultado : null)
   if (!t) return null
-  const acciones = accionesPermitidas(t.fase, perfil)
+  const acciones = accionesPermitidas(t.fase, perfil, recibo.tipo)
   const destinatario = proveedor?.nombre ?? recibo.empresa
 
   async function operar(accion) {
-    if (bloqueo.current) return
+    if (bloqueo.current || (accion === 'capturar' && !acciones.capturar)) return
     bloqueo.current = true; setOcupado(true); setMensaje(null); setConfirmando(false)
     try {
       const r = await ejecutarOperacion(pagoDirecto, { accion, transaccionId: t.id })
@@ -79,6 +79,7 @@ export function PagoDirectoDetalle({ recibo, perfil, proveedor }) {
     <section className="detail-section direct-section" aria-label="Pago directo con Mercado Pago" aria-busy={ocupado}>
       <h2><ShieldCheck size={18} aria-hidden="true" /> Pago directo</h2>
       <EstadoOperacion transaccion={t} />
+      {recibo.tipo !== 'Proveedor' && <p className="direct-hint">Esta operación anterior se conserva para seguimiento. Esta categoría no admite nuevos cobros directos.</p>}
       {mensaje && <p role={mensaje.tono === 'error' ? 'alert' : 'status'} className={`direct-message is-${mensaje.tono}`}>{mensaje.texto}</p>}
       {acciones.capturar && !confirmando && (
         <Boton variante="primario" disabled={ocupado} onClick={() => setConfirmando(true)}><CreditCard size={18} aria-hidden="true" /> Pagar</Boton>

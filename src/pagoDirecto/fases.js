@@ -40,13 +40,13 @@ export function transaccionDirecta(recibo, ahora = Date.now()) {
 }
 
 /** Acciones permitidas por fase y rol. El backend vuelve a comprobarlo todo. */
-export function accionesPermitidas(fase, rol) {
+export function accionesPermitidas(fase, rol, tipo) {
   return {
-    capturar: rol === 'asistente' && fase === 'autorizada',
+    capturar: tipo === 'Proveedor' && rol === 'asistente' && fase === 'autorizada',
     cancelar: rol === 'gerente' && fase === 'autorizada',
     conciliar: (rol === 'gerente' || rol === 'asistente') && FASES_CONCILIABLES.includes(fase),
     // La reserva solo se ofrece sin operación bloqueada; el backend valida la elegibilidad definitiva.
-    reservar: rol === 'gerente' && !FASES_BLOQUEADAS.includes(fase),
+    reservar: tipo === 'Proveedor' && rol === 'gerente' && !FASES_BLOQUEADAS.includes(fase),
   }
 }
 
@@ -78,6 +78,7 @@ const MENSAJES = {
   configuracion_invalida: 'El servicio de pago directo no está configurado correctamente.',
   operacion_no_disponible: 'La reserva ya no está disponible para esta acción. Actualiza para ver su estado.',
   obligacion_no_disponible: 'La obligación ya no está disponible (pagada, cancelada o con pago registrado).',
+  categoria_no_admitida: 'Solo las obligaciones de categoría Proveedor permiten pagos directos.',
   prestamo_no_admitido: 'Las cuotas de préstamos no admiten pago directo.',
   proveedor_no_habilitado: 'El proveedor de esta obligación no está habilitado para pago directo.',
   pago_en_proceso: 'Ya existe una operación en curso para esta obligación.',

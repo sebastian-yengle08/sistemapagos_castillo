@@ -58,6 +58,11 @@ export default function AutorizacionesPage() {
   // onSubmit del Brick: el token solo existe dentro de esta función y de la solicitud.
   async function reservar(datosBrick) {
     if (bloqueo.current || !seleccion) throw new Error('en_curso')
+    if (!elegibles.some((r) => r.id === seleccion.id)) {
+      setSeleccion(null)
+      setAviso({ texto: mensajeError('obligacion_no_disponible'), tono: 'error' })
+      throw new Error('obligacion_no_disponible')
+    }
     const tarjeta = construirTarjeta(datosBrick)
     if (!tarjeta) { setAviso({ texto: mensajeError('tarjeta_invalida'), tono: 'error' }); throw new Error('tarjeta_invalida') }
     bloqueo.current = true; setEnviando(true); setAviso(null)
@@ -107,7 +112,7 @@ export default function AutorizacionesPage() {
       ) : <div className="direct-grid">
         <section className="panel direct-panel" aria-labelledby="dir-elegibles">
           <h2 id="dir-elegibles">Obligaciones elegibles</h2>
-          <p className="direct-hint">Obligaciones pendientes del proveedor habilitado, en soles y sin préstamo.</p>
+          <p className="direct-hint">Obligaciones de categoría Proveedor pendientes del proveedor habilitado, en soles y sin préstamo.</p>
           {elegibles.length ? <ul className="direct-list">{elegibles.map((r) => (
             <li key={r.id} className="direct-item">
               <span className="direct-item-icon" aria-hidden="true"><Truck size={18} /></span>
@@ -126,7 +131,7 @@ export default function AutorizacionesPage() {
           {errorLista && <p role="alert" className="direct-message is-error">{errorLista}</p>}
           {vigentes === null ? <p role="status" className="direct-hint">Consultando autorizaciones…</p> : operaciones.length ? <ul className="direct-list">{operaciones.map((t) => {
             const r = reciboDe(t.reciboId)
-            const acciones = accionesPermitidas(t.fase, 'gerente')
+            const acciones = accionesPermitidas(t.fase, 'gerente', r?.tipo)
             return (
               <li key={t.id} className="direct-item is-stacked">
                 <div className="direct-item-text">
@@ -152,8 +157,8 @@ export default function AutorizacionesPage() {
         </section>}
       </div>}
 
-      <Ventana abierta={Boolean(seleccion)} onCerrar={() => !enviando && setSeleccion(null)} titulo="Autorizar reserva" ancho="max-w-xl">
-        {seleccion && <div className="direct-authorize">
+      <Ventana abierta={Boolean(seleccion && elegibles.some((r) => r.id === seleccion.id))} onCerrar={() => !enviando && setSeleccion(null)} titulo="Autorizar reserva" ancho="max-w-xl">
+        {seleccion && elegibles.some((r) => r.id === seleccion.id) && <div className="direct-authorize">
           <h2>Autorizar reserva</h2>
           <dl className="direct-facts is-summary">
             <div><dt>Proveedor</dt><dd>{nombreProveedor(seleccion.proveedorId, seleccion.empresa)}</dd></div>
