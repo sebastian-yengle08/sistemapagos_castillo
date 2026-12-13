@@ -1,0 +1,105 @@
+# HANDOFF 3.4.C.3 — Obligaciones pagadas visibles exclusivamente en PDF
+
+## Rama y base
+
+- Rama: `feat/paid-obligations-report-only` (solo local, sin push).
+- Base: `origin/main` @ `b3f8d189f99044f7d02d87513fc9f50363eab12c`.
+- No se tocaron `main`, los PR #10/#11, la pasarela de pagos, las notificaciones push ni producción.
+- El cambio local previo en `.gitignore` (`.claude`) se conserva sin commitear.
+
+## Defectos identificados
+
+| # | Lugar | Defecto |
+|---|-------|---------|
+| D1 | `DeudasPage.jsx` | Botón «Ver pagos registrados» (ambos roles) y texto vacío que remitía a él. |
+| D2 | `RutasModulos.jsx` + `PagosPage.jsx` | Ruta `/pagos` con listado individual de obligaciones pagadas, accesible por URL directa. |
+| D3 | `PrestamoDetallePage.jsx` | Filtro segmentado «Todas / Por pagar / Pagadas» y cuotas pagadas en el cronograma (tabla y lista móvil) con «Importe pagado». |
+| D4 | `ReciboDetallePage.jsx` | Detalle individual de una obligación pagada accesible por URL (`/recibos/:id`), con comprobante y «Corregir pago». |
+| D5 | `AnaliticaPages.jsx` (`/reportes`, gerente) | La pantalla de reportes listaba individualmente las obligaciones pagadas del periodo y la tabla «Pagos efectuados» con medio, referencia y comprobante. |
+
+Ya estaban bien (sin cambios): listado de Obligaciones (`deudasVisibles` excluye pagadas y futuras), búsqueda y filtros de estado (sin opción «Pagado»), Proveedores (`asociadasA` excluye pagadas), tarjetas de Préstamos (solo agregados), Dashboard (listas solo con pendientes), Panorama (lista de pendientes), avisos y centro de notificaciones, Historial (excluye acciones de pago), formulario de edición (bloquea pagadas). `DeudasDemoPages.jsx` no tiene ruta.
+
+## Correcciones
+
+- `src/data/demoRules.js`: nuevo predicado `esOperativa` (estado ≠ Pagado), que `deudasVisibles` reutiliza.
+- `src/pages/DeudasPage.jsx`: sin botón; texto vacío: «Las obligaciones pagadas se detallan en el reporte mensual PDF.»
+- `src/RutasModulos.jsx`: `/pagos` y `/pagos/*` redirigen a `/deudas`; se elimina `src/pages/PagosPage.jsx`.
+- `src/pages/PrestamoDetallePage.jsx`: sección «Cuotas por pagar», solo con cuotas impagas, sin filtro ni columna de importe pagado. Los indicadores agregados (avance, pagado en cuotas, saldo) se mantienen.
+- `src/pages/ReciboDetallePage.jsx`: si la obligación está pagada, se muestra el aviso «Obligación pagada… su detalle figura en el reporte mensual PDF» en lugar del detalle; se retira «Corregir pago» de la interfaz.
+- `src/pages/AnaliticaPages.jsx`: Reportes muestra los KPI agregados y solo las obligaciones **pendientes** del periodo; se mantienen «Descargar PDF» y «Envío por correo».
+- No se modificaron la base de datos, las RPC, las migraciones, las RLS, `api/` ni el generador PDF.
+
+## Dashboard (sección 4)
+
+- Gráfico de 12 meses y navegación al detalle mensual: sin cambios.
+- **Discrepancia documentada (no corregida):** la barra de cada mes suma todas las obligaciones con vencimiento en ese mes (pagadas e impagas), mientras que el detalle visible lista solo las pendientes. La línea «Pagos efectivos S/ X · Saldo actual S/ Y · N obligaciones» ya explica la diferencia. Lo mismo ocurre en Panorama («Total del mes» frente a «Obligaciones pendientes»).
+- **Propuesta (pendiente de decisión, sin aplicar):** (a) mantener la semántica y añadir bajo el gráfico «Incluye S/ Z ya pagados; detalle en el reporte PDF», o (b) mostrar barras apiladas pagado/pendiente. Recomiendo (a), porque no altera la semántica del gráfico.
+
+## Reporte PDF (sección 5)
+
+Sin cambios en `api/_lib/reporte.js`, `api/reporte-mensual.js` ni `src/utils/reportePdf.js`. El PDF sigue incluyendo las obligaciones pagadas del periodo. Lo cubren las suites existentes con SMTP simulado:
+
+- Periodo, totales en céntimos, pagos vigentes y confirmados (excluye anulados y pasarela no aprobada): `api/_lib/reporte.test.js`.
+- Contenido del PDF (periodo, totales, pagos), paginación y tildes: `api/_lib/reporte.test.js`, `src/utils/reportePdf.test.js`.
+- Destinatario configurado y sin destinatario: `reporte.test.js`.
+- Programación (día 1 en Lima, ventana de días 1 a 3, cambio de año): `reporte.test.js`, `reporte-mensual.test.js`.
+- Prevención de duplicados (`ya_registrado`, reserva perdida): `reporte.test.js`, `reporte-mensual.test.js`.
+- No se envió ningún correo real.
+
+## Resultados de pruebas
+
+| Caso | Resultado | Cómo |
+|------|-----------|------|
+| Deuda impaga del mes actual visible | PASA | unit `demoRules.test.js` |
+| Deuda impaga de meses anteriores visible | PASA | unit |
+| Pagada del mes actual excluida | PASA | unit |
+| Pagada de meses anteriores excluida | PASA | unit |
+| «Incluir futuras» no reincorpora pagadas | PASA | unit |
+| Cambio de mes y año (dic → ene) | PASA | unit |
+| Desaparición tras pago manual | PASA | unit (test existente) + código: el modal regresa al cerrar si queda Pagado |
+| Sin botón «Ver pagos registrados» | PASA | revisión de código + build |
+| Sin filtros de pagados | PASA | revisión (Obligaciones y Préstamo) |
+| Búsquedas sin pagadas | PASA | la búsqueda filtra sobre `deudasVisibles` |
+| `/pagos` y `/recibos/:id` pagado bloqueados | PASA (código) | redirección y aviso; **no verificado en navegador** |
+| Proveedores y préstamos | PASA (código) | `asociadasA` y `esOperativa` |
+| Zona horaria America/Lima | PASA | tests existentes de `fechas` y `reporte` |
+| Reporte PDF con pagadas | PASA | suites existentes |
+| Ambos roles, escritorio y móvil, evidencias visuales | **NO EJECUTADO** | entorno local no disponible (ver abajo) |
+
+Suites:
+
+- `npm test`: **116/116**.
+- `npm run test:db` (PGlite): **59/59**.
+- `npm run build`: OK (solo el aviso habitual de chunk > 500 kB).
+- `git diff --check`: OK.
+- `npm run test:e2e`: no ejecutado porque requiere Supabase local.
+
+## Bloqueo de validación visual
+
+No hay `.env.local` / `.env.test.local` y Docker Desktop no está en ejecución, así que no se puede levantar Supabase local (127.0.0.1:55321). Para completar:
+
+```powershell
+npm run setup:local
+```
+
+```powershell
+npm run dev
+```
+
+```powershell
+npm run test:e2e
+```
+
+Luego revisar con ambos roles, en escritorio y móvil: Obligaciones (sin botón), `/pagos` (redirige), una obligación pagada por URL (aviso), el detalle de un préstamo con cuotas pagadas, Reportes, y el registro de un pago manual (desaparece y se actualizan los KPI).
+
+## Riesgos residuales
+
+1. **«Corregir pago» ya no es accesible desde la interfaz.** La RPC sigue intacta. Si se necesita corregir pagos, hay que definir un flujo que no muestre la obligación pagada fuera del PDF (decisión de producto).
+2. **Comprobantes (vouchers)** solo eran visibles en el detalle o los reportes de pagadas; ahora no se ven en la app (siguen almacenados).
+3. **«Descargar PDF» en Reportes:** el gerente puede generar localmente el mismo PDF que llega por correo. Se considera conforme, porque el PDF es el canal permitido; confirmar con el profesor.
+4. La discrepancia gráfico/detalle del Dashboard está documentada y no corregida (ver propuesta).
+5. Validación visual y E2E pendientes.
+
+## Veredicto
+
+**NO-GO para publicar** hasta completar la validación visual y E2E en el entorno local, y decidir los riesgos 1 y 4. El código, las pruebas unitarias y de BD y el build están en verde.
