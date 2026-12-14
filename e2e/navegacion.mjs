@@ -101,7 +101,7 @@ try {
       if (i === 0) {
         await page.goto(app + '/')
         await deudas(page)
-        await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Inicio' }).click()
+        await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Resumen' }).click()
         await page.waitForURL(app + '/dashboard')
         await page.locator('.dashboard h1').waitFor()
         // Recuperación de sesión: no se permite render protegido mientras getUser está retenido.
