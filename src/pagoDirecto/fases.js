@@ -2,6 +2,14 @@
 // Una reserva autorizada NO es un pago: la obligación sigue pendiente hasta que el backend devuelve fase "confirmada".
 
 export const PASARELA_DIRECTA = 'mercadopago_directo'
+export function estadoBotonPago({ recibo, perfil, habilitado, proveedorId, fase, ocupado = false }) {
+  const mostrar = Boolean(habilitado && perfil === 'asistente' && proveedorId && recibo?.tipo === 'Proveedor' && recibo.proveedorId === proveedorId && !recibo.prestamoId && recibo.estado !== 'Pagado')
+  if (!mostrar) return { mostrar: false, habilitado: false, motivo: '' }
+  if (ocupado) return { mostrar: true, habilitado: false, motivo: 'Procesando la operación. Espera su resultado.' }
+  if (!fase && recibo.transaccion) return { mostrar: true, habilitado: false, motivo: 'Hay una operación en curso para esta obligación. Consulta su estado antes de pagar.' }
+  if (fase === 'autorizada') return { mostrar: true, habilitado: true, motivo: '' }
+  return { mostrar: true, habilitado: false, motivo: fase ? descripcionFase(fase).texto : 'Solicita al gerente que autorice una reserva antes de pagar.' }
+}
 
 // Fases que mantienen la obligación bloqueada (estado de transacción abierto en la base).
 export const FASES_BLOQUEADAS = ['autorizando', 'autorizada', 'capturando', 'cancelando', 'vencida', 'incierta']
@@ -12,7 +20,8 @@ export const FASES_DEFINITIVAS = ['confirmada', 'cancelada', 'rechazada', 'venci
 /** Fase visible. Igual que la API: una reserva autorizada cuyo límite ya pasó se muestra como vencida. */
 export function faseEfectiva(t, ahora = Date.now()) {
   const fase = t?.fase ?? t?.directo_fase ?? null
-  if (fase === 'autorizada' && t?.vence_en && Date.parse(t.vence_en) <= ahora) return 'vencida'
+  const vence = t?.vence_en ?? t?.venceEn
+  if (fase === 'autorizada' && vence && Date.parse(vence) <= ahora) return 'vencida'
   return fase
 }
 

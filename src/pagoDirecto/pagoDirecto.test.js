@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { accionesPermitidas, bloqueaPagoManual, construirTarjeta, faseEfectiva, mensajeError, transaccionDirecta } from './fases.js'
+import { accionesPermitidas, bloqueaPagoManual, construirTarjeta, faseEfectiva, mensajeError, transaccionDirecta, estadoBotonPago } from './fases.js'
 import { crearServicioPagoDirecto } from './servicio.js'
-import { ejecutarOperacion, leerConfigDirecto, obligacionesElegibles } from './operar.js'
+import { ejecutarOperacion, leerConfigDirecto, obligacionesElegibles, buscarObligaciones, reservaSinCobro } from './operar.js'
 
 const ID = '00000000-0000-4000-8000-000000000001'
 const json = (status, cuerpo) => ({ ok: status >= 200 && status < 300, status, json: async () => cuerpo })
@@ -16,6 +16,22 @@ test('fase efectiva: una reserva autorizada con límite vencido se muestra venci
   assert.equal(faseEfectiva({ directo_fase: 'autorizada', vence_en: '2026-01-01T00:00:00Z' }, Date.parse('2026-01-02T00:00:00Z')), 'vencida')
   assert.equal(faseEfectiva({ fase: 'autorizada', vence_en: '2026-01-03T00:00:00Z' }, Date.parse('2026-01-02T00:00:00Z')), 'autorizada')
   assert.equal(faseEfectiva({ fase: 'incierta' }), 'incierta')
+  assert.equal(faseEfectiva({ fase: 'autorizada', venceEn: '2026-01-01T00:00:00Z' }, Date.parse('2026-01-02T00:00:00Z')), 'vencida')
+})
+
+test('botón de pago directo solo para asistente y proveedor elegible, según reserva vigente', () => {
+  const recibo = { tipo: 'Proveedor', proveedorId: 'rios', estado: 'Pendiente' }
+  const evaluar = (cambios = {}) => estadoBotonPago({ recibo, perfil: 'asistente', habilitado: true, proveedorId: 'rios', ...cambios })
+  assert.deepEqual(evaluar(), { mostrar: true, habilitado: false, motivo: 'Solicita al gerente que autorice una reserva antes de pagar.' })
+  assert.equal(evaluar({ fase: 'autorizada' }).habilitado, true)
+  assert.equal(evaluar({ fase: 'vencida' }).habilitado, false)
+  assert.equal(evaluar({ fase: 'incierta' }).habilitado, false)
+  assert.equal(evaluar({ fase: 'autorizada', ocupado: true }).habilitado, false)
+  assert.match(evaluar({ recibo: { ...recibo, transaccion: { estado: 'Procesando' } } }).motivo, /operación en curso/)
+  assert.equal(evaluar({ habilitado: false }).mostrar, false)
+  assert.equal(evaluar({ perfil: 'gerente' }).mostrar, false)
+  assert.equal(evaluar({ recibo: { ...recibo, proveedorId: 'otro' } }).mostrar, false)
+  assert.equal(evaluar({ recibo: { ...recibo, tipo: 'Servicio' } }).mostrar, false)
 })
 
 test('acciones por rol y fase: el asistente captura, el gerente cancela, ambos concilian', () => {
@@ -87,6 +103,18 @@ test('obligaciones elegibles: proveedor habilitado, pendientes, sin préstamo, p
   ]
   assert.deepEqual(obligacionesElegibles(recibos, P).map((r) => r.id), ['antes', 'ok'])
   assert.deepEqual(obligacionesElegibles(recibos, null), [])
+})
+
+test('búsqueda de autorizaciones encuentra proveedor, código o concepto sin distinguir mayúsculas', () => {
+  const recibos = [{ id: 'a', proveedorId: '1', empresa: 'Rios', codigo: 'FAC-22', concepto: 'Materiales' }, { id: 'b', proveedorId: '2', empresa: 'Otro', codigo: 'B-1' }]
+  const nombre = (id, respaldo) => id === '1' ? 'Ríos Sandbox' : respaldo
+  for (const consulta of ['RÍOS', 'fac-22', 'materiales']) assert.deepEqual(buscarObligaciones(recibos, consulta, nombre).map((r) => r.id), ['a'])
+  assert.equal(buscarObligaciones(recibos, 'sin coincidencia', nombre).length, 0)
+})
+
+test('una reserva incierta solo se libera al verificar un desenlace sin cobro', () => {
+  for (const fase of ['cancelada', 'rechazada', 'vencida_confirmada']) assert.equal(reservaSinCobro(fase), true)
+  for (const fase of ['autorizada', 'incierta', 'confirmada', 'vencida', undefined]) assert.equal(reservaSinCobro(fase), false)
 })
 
 test('las operaciones históricas no elegibles conservan conciliación y cancelación pero no captura', () => {

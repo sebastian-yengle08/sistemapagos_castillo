@@ -156,7 +156,7 @@ try {
     await context.route('**/*',route=>{
       const u=new URL(route.request().url())
       if (!['http://127.0.0.1:5173',url].includes(u.origin)) return route.abort()
-      if (route.request().method()==='POST' && (u.pathname==='/api/pago-directo' || u.pathname.endsWith('/rpc/registrar_pago'))) mutaciones++
+      if (route.request().method()==='POST' && (u.pathname==='/api/pago-directo' || u.pathname.endsWith('/rpc/registrar_pago') || u.pathname.includes('/storage/v1/object/'))) mutaciones++
       return route.continue()
     })
     const page=await context.newPage()
@@ -170,12 +170,33 @@ try {
     await page.goto(`http://127.0.0.1:5173/recibos/${vista.id}`)
     await page.getByRole('button',{name:'Registrar pago manual'}).click()
     await page.getByText('Visa',{exact:true}).click()
-    await page.getByRole('button',{name:'Confirmar pago'}).click()
+    await page.getByRole('button',{name:'Revisar pago'}).click()
     await page.getByText('Sube el comprobante.').waitFor()
     assert.equal(mutaciones,0)
     assert.equal(await contar('transacciones_pago',vista.id),0)
     assert.equal(await contar('pagos',vista.id),0)
-    console.log('Interfaz real: seleccionar Visa y confirmar sin voucher no inicia pagos')
+    const png=await page.evaluate(() => {
+      const canvas=document.createElement('canvas'); canvas.width=8; canvas.height=8
+      const ctx=canvas.getContext('2d'); const bytes=crypto.getRandomValues(new Uint8Array(8*8*4))
+      for(let i=3;i<bytes.length;i+=4) bytes[i]=255
+      ctx.putImageData(new ImageData(new Uint8ClampedArray(bytes),8,8),0,0)
+      return canvas.toDataURL('image/png').split(',')[1]
+    })
+    await page.locator('input[type=file][accept*="application/pdf"]').setInputFiles({name:'comprobante-sintetico.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')})
+    await page.getByRole('button',{name:'Revisar pago'}).click()
+    const revision=page.getByRole('dialog',{name:'Revisar pago'})
+    await revision.getByText('Revisa que el comprobante coincida',{exact:false}).waitFor()
+    await revision.getByRole('img',{name:`Comprobante del pago a ${vista.empresa}`}).waitFor()
+    assert.equal(mutaciones,0,'revisar no debe subir ni registrar')
+    assert.equal(await contar('pagos',vista.id),0)
+    await revision.getByRole('button',{name:'Confirmar pago'}).click()
+    await page.getByRole('dialog',{name:'Pago registrado'}).waitFor()
+    const pagoVista=tomar(await admin.from('pagos').select('medio,origen,comprobante_path').eq('recibo_id',vista.id).single())
+    assert.equal(pagoVista.medio,'Visa'); assert.equal(pagoVista.origen,'manual'); assert.ok(pagoVista.comprobante_path)
+    assert.equal(await contar('pagos',vista.id),1)
+    assert.equal(await contar('transacciones_pago',vista.id),0)
+    assert.equal(tomar(await admin.from('recibos').select('estado').eq('id',vista.id).single()).estado,'Pagado')
+    console.log('Interfaz real: voucher requerido, revisión sin mutaciones y registro manual sintético confirmado')
   } finally { await browser.close() }
 } finally {
   assert.equal(await historico(),antes,'las obligaciones y transacciones históricas deben permanecer idénticas')

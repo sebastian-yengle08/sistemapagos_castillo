@@ -1,4 +1,10 @@
 import { normalizarTransaccion } from './fases.js'
+export function reservaSinCobro(fase) { return ['cancelada', 'rechazada', 'vencida_confirmada'].includes(fase) }
+
+export function buscarObligaciones(recibos, consulta, nombreProveedor) {
+  const termino = consulta.trim().toLocaleLowerCase('es-PE')
+  return recibos.filter((r) => [nombreProveedor(r.proveedorId, r.empresa), r.codigo, r.concepto].some((v) => String(v ?? '').toLocaleLowerCase('es-PE').includes(termino)))
+}
 
 /**
  * Ejecuta una acción de pago directo y, si el resultado es incierto (red, 5xx, resultado_incierto),

@@ -7,27 +7,32 @@ const server = await createServer({ configFile: false, server: { host: '127.0.0.
   name: 'pago-directo-aislado', enforce: 'pre',
   resolveId(source, importer) {
     if (source === '/entrada-directa') return '\0entrada-directa'
+    if (importer?.endsWith('/pages/AutorizacionesPage.jsx') && source === '../pagoDirecto/BrickTarjeta') return '\0brick-prueba'
     if (importer?.includes('/src/') && source.endsWith('/data/useDatos')) return '\0datos-directos'
     if (importer?.includes('/src/') && source.endsWith('/data/datosReales')) return '\0operaciones-directas'
     if (importer?.includes('/src/') && (source.endsWith('/pagoDirecto/cliente') || (importer.endsWith('/pagoDirecto/componentes.jsx') && source === './cliente'))) return '\0cliente-directo'
   },
   load(id) {
     if (id === '\0datos-directos') return `export const useDatos = () => ({ proveedores: [{id:'p1',nombre:'Proveedor de prueba'}], recibos: [
-      {id:'r1',tipo:'Proveedor',estado:'Pendiente',proveedorId:'p1',monto:25,empresa:'Proveedor de prueba',codigo:'P1',fechaLimite:'2026-12-20'},
+      {id:'r1',tipo:'Proveedor',estado:'Pendiente',proveedorId:'p1',monto:25,empresa:'Proveedor de prueba',codigo:'P1',fechaLimite:'2026-12-20',...(location.search.includes('discrepante') ? {transaccion:{id:'00000000-0000-4000-8000-000000000001',recibo_id:'r1',pasarela:'mercadopago_directo',directo_fase:'incierta',monto:25}} : {})},
       {id:'r2',tipo:'Servicio',estado:'Pendiente',proveedorId:'p1',monto:25,empresa:'Servicio de prueba',codigo:'S1',fechaLimite:'2026-12-20'} ] })`
     if (id === '\0operaciones-directas') return `export const refrescarDatos = async () => {}`
+    if (id === '\0brick-prueba') return `import React from 'react'; export default function Brick({onEnviar}) { return React.createElement('button',{onClick:()=>onEnviar({token:'test', installments:1, payment_method_id:'visa', payer:{email:'a@b.test'}})},'Enviar prueba') }`
     if (id === '\0cliente-directo') return `
       window.mutaciones = [];
       export const configDirecto = {ok: !location.search.includes('bloqueado'), proveedorId:'p1', publicKey:'TEST-sintetica'};
       export const pagoDirecto = {
-        listar:async()=>({ok:true,datos:[]}), consultar:async()=>({ok:false,codigo:'no_encontrada'}),
-        capturar:async(id)=>{window.mutaciones.push(id);return {ok:false,codigo:'pagos_directos_deshabilitados',http:503,incierto:false}},
+        listar:async()=>({ok:true,datos:location.search.includes('api-autorizada') ? [{id:'00000000-0000-4000-8000-000000000001',recibo_id:'r1',fase:'autorizada',monto:25,vence_en:'2999-01-01T00:00:00Z'}] : []}), consultar:async()=>({ok:false,codigo:'no_encontrada'}),
+        reservar:async()=>location.search.includes('reserva-incierta') ? {ok:false,codigo:'sin_respuesta',http:0,incierto:true} : {ok:false,codigo:'pagos_directos_deshabilitados',http:503,incierto:false},
+        recuperarRecibo:async()=>({ok:false,codigo:'sin_respuesta'}),
+        capturar:async(id)=>{window.mutaciones.push(id);return location.search.includes('incierto') ? {ok:false,codigo:'sin_respuesta',http:0,incierto:true} : {ok:false,codigo:'pagos_directos_deshabilitados',http:503,incierto:false}},
+        recuperarTransaccion:async()=>({ok:false,codigo:'sin_respuesta'}),
       };`
     if (id === '\0entrada-directa') return `
       import React from 'react'; import {createRoot} from 'react-dom/client'; import {MemoryRouter} from 'react-router-dom';
-      import '/src/index.css'; import AutorizacionesPage from '/src/pages/AutorizacionesPage.jsx';
+      import '/src/index.css'; import '/src/pages/operaciones.css'; import AutorizacionesPage from '/src/pages/AutorizacionesPage.jsx';
       import {PagoDirectoDetalle} from '/src/pagoDirecto/componentes.jsx';
-      const r={id:'r1',tipo:'Proveedor',empresa:'Proveedor de prueba',transaccion:{id:'00000000-0000-4000-8000-000000000001',recibo_id:'r1',pasarela:'mercadopago_directo',directo_fase:'autorizada',monto:25,vence_en:'2999-01-01T00:00:00Z'}};
+      const r={id:'r1',tipo:'Proveedor',proveedorId:'p1',estado:'Pendiente',empresa:'Proveedor de prueba',transaccion:location.search.includes('sin-reserva') ? null : {id:'00000000-0000-4000-8000-000000000001',recibo_id:'r1',pasarela:'mercadopago_directo',directo_fase:'autorizada',monto:25,vence_en:location.search.includes('vencida') ? '2020-01-01T00:00:00Z' : '2999-01-01T00:00:00Z'}};
       const contenido=location.search.includes('gerente') ? React.createElement(AutorizacionesPage) : React.createElement(PagoDirectoDetalle,{recibo:r,perfil:'asistente'});
       createRoot(document.getElementById('root')).render(React.createElement(MemoryRouter,null,contenido));`
   },
@@ -40,16 +45,53 @@ try {
   const context = await browser.newContext({serviceWorkers:'block'})
   await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
   const page = await context.newPage()
+  await page.goto(`${origin}/prueba-directa?asistente&incierto`)
+  await page.getByRole('button',{name:'Pagar',exact:true}).click()
+  await page.getByRole('button',{name:/Confirmar pago/}).click()
+  await page.getByText('No hubo respuesta del servidor.',{exact:false}).waitFor()
+  assert.equal(await page.getByRole('button',{name:'Pagar',exact:true}).isDisabled(),true)
+  assert.equal(await page.getByRole('button',{name:'Conciliar con Mercado Pago'}).count(),1)
+  await page.goto(`${origin}/prueba-directa?gerente&reserva-incierta`)
+  await page.getByRole('button',{name:'Autorizar'}).click()
+  await page.getByRole('dialog',{name:'Autorizar reserva'}).getByRole('button',{name:'Enviar prueba'}).click()
+  await page.getByText('No se encontró un estado registrado',{exact:false}).waitFor()
+  assert.equal(await page.getByRole('button',{name:'Autorizar'}).isDisabled(),true)
+  await page.goto(`${origin}/prueba-directa?gerente&api-autorizada`)
+  await page.getByText('Fondos reservados').waitFor()
+  assert.equal(await page.getByRole('button',{name:'Autorizar'}).count(),0)
+  await page.goto(`${origin}/prueba-directa?gerente&api-autorizada&discrepante`)
+  await page.getByRole('button',{name:'Conciliar',exact:true}).waitFor()
+  assert.equal(await page.getByRole('button',{name:'Cancelar reserva'}).count(),0)
   await page.goto(`${origin}/prueba-directa?gerente`)
   await page.getByText('Proveedor de prueba').first().waitFor()
   assert.equal(await page.getByRole('button',{name:'Autorizar'}).count(),1)
   assert.equal(await page.getByText('Servicio de prueba').count(),0)
+  await page.setViewportSize({width:320,height:568})
+  const autorizar = page.getByRole('button',{name:'Autorizar'})
+  assert.ok((await autorizar.boundingBox()).height >= 44)
+  await autorizar.click()
+  const dialogo = page.getByRole('dialog',{name:'Autorizar reserva'})
+  const cerrar = dialogo.getByRole('button',{name:'Cerrar'})
+  assert.ok((await cerrar.boundingBox()).height >= 44)
+  assert.ok((await cerrar.boundingBox()).width >= 44)
+  await dialogo.getByRole('button',{name:'Enviar prueba'}).click()
+  const aviso = page.getByRole('alert').filter({hasText:'Los pagos directos están deshabilitados'})
+  await aviso.waitFor()
+  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'alert')
+  assert.equal(await aviso.evaluate((e) => e === document.activeElement),true)
   await page.goto(`${origin}/prueba-directa?gerente&bloqueado`)
   await page.getByText('Pago directo no disponible').waitFor()
   assert.equal(await page.getByRole('button',{name:'Autorizar'}).count(),0)
   await page.goto(`${origin}/prueba-directa?asistente&bloqueado`)
   await page.getByText('Fondos reservados').waitFor()
   assert.equal(await page.getByRole('button',{name:'Pagar',exact:true}).count(),0)
+  await page.goto(`${origin}/prueba-directa?asistente&sin-reserva`)
+  await page.getByText('Solicita al gerente que autorice una reserva antes de pagar.').waitFor()
+  assert.equal(await page.getByRole('button',{name:'Pagar',exact:true}).isDisabled(),true)
+  await page.goto(`${origin}/prueba-directa?asistente&vencida`)
+  await page.getByText('Reserva vencida').waitFor()
+  assert.equal(await page.getByRole('button',{name:'Pagar',exact:true}).isDisabled(),true)
+  assert.equal(await page.getByRole('button',{name:'Conciliar con Mercado Pago'}).count(),1)
   await page.goto(`${origin}/prueba-directa?asistente`)
   await page.getByRole('button',{name:'Pagar',exact:true}).click()
   await page.getByRole('button',{name:/Confirmar pago/}).click()

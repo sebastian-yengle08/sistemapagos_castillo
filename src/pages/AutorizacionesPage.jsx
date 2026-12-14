@@ -5,11 +5,11 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, ChevronLeft, CreditCard, Info, Lock, RefreshCw, ShieldCheck, Truck, XCircle } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { refrescarDatos } from '../data/datosReales'
-import { Boton, EncabezadoPagina, Vacio, Ventana } from '../components/ui'
+import { Boton, EncabezadoPagina, Vacio, Ventana, claseInput } from '../components/ui'
 import { formatoFecha } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { construirTarjeta, descripcionFase, mensajeError, normalizarTransaccion, transaccionDirecta, accionesPermitidas } from '../pagoDirecto/fases'
-import { ejecutarOperacion, obligacionesElegibles } from '../pagoDirecto/operar'
+import { buscarObligaciones, ejecutarOperacion, obligacionesElegibles, reservaSinCobro } from '../pagoDirecto/operar'
 import { configDirecto, pagoDirecto } from '../pagoDirecto/cliente'
 import { EstadoOperacion } from '../pagoDirecto/componentes'
 
@@ -27,10 +27,22 @@ export default function AutorizacionesPage() {
   const [resultados, setResultados] = useState([]) // resultados definitivos o recuperados de esta sesión
   const [aviso, setAviso] = useState(null)
   const [deshabilitado, setDeshabilitado] = useState(false)
+  const [reservasInciertas, setReservasInciertas] = useState([])
+  const [busqueda, setBusqueda] = useState('')
   const bloqueo = useRef(false)
+  const avisoRef = useRef(null)
+  const enfocarAviso = useRef(false)
+
+  useEffect(() => {
+    if (seleccion || !aviso || !enfocarAviso.current) return undefined
+    enfocarAviso.current = false
+    const cuadro = requestAnimationFrame(() => avisoRef.current?.focus())
+    return () => cancelAnimationFrame(cuadro)
+  }, [seleccion, aviso])
 
   const nombreProveedor = (id, respaldo) => proveedores.find((p) => p.id === id)?.nombre ?? respaldo
-  const elegibles = obligacionesElegibles(recibos, configDirecto.proveedorId)
+  const elegibles = obligacionesElegibles(recibos, configDirecto.proveedorId).filter((r) => !(vigentes ?? []).some((t) => t.reciboId === r.id))
+  const encontradas = buscarObligaciones(elegibles, busqueda, nombreProveedor)
   const conDirecta = recibos.map((r) => ({ r, t: transaccionDirecta(r) })).filter((x) => x.t)
   const reciboDe = (id) => recibos.find((r) => r.id === id)
 
@@ -70,12 +82,14 @@ export default function AutorizacionesPage() {
     const recibo = seleccion
     try {
       const r = await ejecutarOperacion(pagoDirecto, { accion: 'reservar', reciboId: recibo.id, tarjeta })
+      if (r.tipo === 'incierto') setReservasInciertas((ids) => ids.includes(recibo.id) ? ids : [...ids, recibo.id])
       if (r.codigo === 'pagos_directos_deshabilitados') setDeshabilitado(true)
       if (r.tipo === 'resultado') anotar(r.transaccion, descripcionFase(r.transaccion.fase).texto, r.transaccion.fase === 'autorizada' ? 'ok' : r.transaccion.fase === 'rechazada' ? 'error' : 'info')
       else if (r.tipo === 'incierto') anotar(r.transaccion, `${mensajeError(r.codigo)}${r.transaccion ? ` Último estado registrado: ${descripcionFase(r.transaccion.fase).etiqueta}.` : ' No se encontró un estado registrado; concilia antes de intentarlo otra vez.'}`, 'error')
       else anotar(null, mensajeError(r.codigo), 'error')
     } finally {
       // Se cierra el formulario en cualquier caso: un token ya usado no se reenvía.
+      enfocarAviso.current = true
       setSeleccion(null); setEnviando(false); bloqueo.current = false
       await actualizarTodo()
     }
@@ -86,6 +100,7 @@ export default function AutorizacionesPage() {
     bloqueo.current = true; setOcupado(transaccion.id); setAviso(null)
     try {
       const r = await ejecutarOperacion(pagoDirecto, { accion, transaccionId: transaccion.id })
+      if (r.tipo === 'resultado' && reservaSinCobro(r.transaccion.fase)) setReservasInciertas((ids) => ids.filter((id) => id !== transaccion.reciboId))
       if (r.codigo === 'pagos_directos_deshabilitados') setDeshabilitado(true)
       if (r.tipo === 'resultado') anotar(r.transaccion, descripcionFase(r.transaccion.fase).texto, r.transaccion.fase === 'cancelada' ? 'ok' : 'info')
       else anotar(r.transaccion, mensajeError(r.codigo), 'error')
@@ -98,7 +113,11 @@ export default function AutorizacionesPage() {
   // Autorizaciones vigentes según la API + operaciones abiertas leídas bajo RLS (en curso, inciertas o vencidas).
   const porId = new Map()
   for (const { t } of conDirecta) porId.set(t.id, t)
-  for (const t of vigentes ?? []) porId.set(t.id, { ...porId.get(t.id), ...t })
+  for (const t of vigentes ?? []) {
+    const abierta = porId.get(t.id)
+    // Lecturas concurrentes pueden discrepar; no ofrecer cancelar una reserva cuyo estado es incierto.
+    porId.set(t.id, abierta && abierta.fase !== t.fase ? { ...t, ...abierta, fase: 'incierta' } : { ...abierta, ...t })
+  }
   const operaciones = [...porId.values()].sort((a, b) => (a.venceEn ?? '') < (b.venceEn ?? '') ? -1 : 1)
 
   return (
@@ -108,7 +127,7 @@ export default function AutorizacionesPage() {
         {configDirecto.ok && <Boton variante="secundario" onClick={actualizarTodo}><RefreshCw size={16} aria-hidden="true" /> Actualizar</Boton>}
       </EncabezadoPagina>
       {configDirecto.ok && <p className="settings-callout"><Info size={16} aria-hidden="true" /> Entorno de prueba: autorizar no paga la obligación. La obligación sigue pendiente hasta que se confirme la captura.</p>}
-      {aviso && <p role={aviso.tono === 'error' ? 'alert' : 'status'} className={`direct-message is-${aviso.tono}`}>{aviso.texto}</p>}
+      {aviso && !seleccion && <p ref={avisoRef} tabIndex={-1} role={aviso.tono === 'error' ? 'alert' : 'status'} className={`direct-message is-${aviso.tono}`}>{aviso.texto}</p>}
 
       {!configDirecto.ok ? (
         <Vacio icono={Lock} titulo="Pago directo no disponible" texto="El flujo de prueba requiere desarrollo local y configuración sandbox." />
@@ -116,17 +135,19 @@ export default function AutorizacionesPage() {
         <section className="panel direct-panel" aria-labelledby="dir-elegibles">
           <h2 id="dir-elegibles">Obligaciones elegibles</h2>
           <p className="direct-hint">Obligaciones de categoría Proveedor pendientes del proveedor habilitado, en soles y sin préstamo.</p>
-          {elegibles.length ? <ul className="direct-list">{elegibles.map((r) => (
+          <label className="direct-search">Buscar por proveedor, concepto o código<input className={claseInput()} type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar obligación" /></label>
+          {encontradas.length ? <ul className="direct-list">{encontradas.map((r) => (
             <li key={r.id} className="direct-item">
               <span className="direct-item-icon" aria-hidden="true"><Truck size={18} /></span>
               <div className="direct-item-text">
                 <strong>{nombreProveedor(r.proveedorId, r.empresa)}</strong>
-                <small>{r.concepto || r.codigo} · Vence {formatoFecha(r.fechaLimite)}</small>
+                <small>{r.codigo}{r.concepto ? ` · ${r.concepto}` : ''} · Vence {formatoFecha(r.fechaLimite)}</small>
               </div>
               <strong className="direct-amount">{formatoSoles(r.monto)}</strong>
-              {!deshabilitado && <Boton variante="primario" className="btn-compact" disabled={enviando || Boolean(ocupado)} onClick={() => { setAviso(null); setBrick('cargando'); setSeleccion(r) }}>Autorizar</Boton>}
+              {!deshabilitado && <Boton variante="primario" className="btn-compact" disabled={enviando || Boolean(ocupado) || reservasInciertas.includes(r.id)} onClick={() => { setAviso(null); setBrick('cargando'); setSeleccion(r) }}>Autorizar</Boton>}
+              {reservasInciertas.includes(r.id) && <p className="direct-hint">Resultado pendiente de verificación. Actualiza los datos y concilia la operación cuando aparezca.</p>}
             </li>
-          ))}</ul> : <Vacio compacto icono={ShieldCheck} titulo="Sin obligaciones elegibles" texto="No hay obligaciones pendientes del proveedor habilitado sin una operación en curso." />}
+          ))}</ul> : <Vacio compacto icono={ShieldCheck} titulo={busqueda ? 'Sin resultados' : 'Sin obligaciones elegibles'} texto={busqueda ? 'Prueba otra búsqueda.' : 'No hay obligaciones pendientes del proveedor habilitado sin una operación en curso.'} />}
         </section>
 
         <section className="panel direct-panel" aria-labelledby="dir-vigentes">
@@ -160,7 +181,7 @@ export default function AutorizacionesPage() {
         </section>}
       </div>}
 
-      <Ventana abierta={Boolean(seleccion && elegibles.some((r) => r.id === seleccion.id))} onCerrar={() => !enviando && setSeleccion(null)} titulo="Autorizar reserva" ancho="max-w-xl">
+      <Ventana abierta={Boolean(seleccion && elegibles.some((r) => r.id === seleccion.id))} onCerrar={() => !enviando && setSeleccion(null)} titulo="Autorizar reserva" ancho="max-w-xl" className="direct-authorize-window">
         {seleccion && elegibles.some((r) => r.id === seleccion.id) && <div className="direct-authorize">
           <h2>Autorizar reserva</h2>
           <dl className="direct-facts is-summary">
@@ -170,6 +191,7 @@ export default function AutorizacionesPage() {
             <div><dt>Importe a reservar</dt><dd><strong>{formatoSoles(seleccion.monto)}</strong></dd></div>
           </dl>
           <p className="settings-callout"><Info size={16} aria-hidden="true" /> Se reservará el importe completo en una sola cuota. No es un cobro todavía y la tarjeta no queda guardada.</p>
+          {aviso?.tono === 'error' && <p role="alert" className="direct-message is-error">{aviso.texto}</p>}
           {brick === 'error' && <p role="alert" className="direct-message is-error"><AlertTriangle size={16} aria-hidden="true" /> No se pudo cargar el formulario de Mercado Pago. Revisa la Public Key de prueba y la conexión; luego cierra y vuelve a intentarlo.</p>}
           {brick === 'cargando' && <p role="status" className="direct-hint">Cargando formulario seguro de Mercado Pago…</p>}
           {enviando && <p role="status" className="direct-hint">Reservando fondos… no cierres esta ventana.</p>}
