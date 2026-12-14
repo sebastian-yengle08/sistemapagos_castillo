@@ -30,3 +30,25 @@ test('diagnóstico diferencia credencial válida de collector distinto sin expon
   assert.deepEqual(identidad,{id:'789',site_id:'MPE'})
   assert.equal(await mp.cuenta('456'),false)
 })
+
+test('errores HTTP producen diagnósticos seguros sin revelar datos del proveedor', async () => {
+  for (const [status, clasificacion] of [[400,'validacion'],[401,'autenticacion'],[403,'autenticacion'],[422,'validacion'],[429,'limite'],[500,'proveedor']]) {
+    const logs=[]
+    const mp=crearMercadoPago({accessToken:'TEST-secreto', registrarDiagnostico: d=>logs.push(d), fetchFn:async()=>new Response(JSON.stringify({error:'bad_request',message:'correo@ejemplo.com TEST-secreto',cause:[{code:205,description:'token-secreto'}, {code:'token-secreto'}]}),{status,headers:{'x-request-id':'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'}})})
+    await assert.rejects(()=>mp.crear({token:'token-secreto'},'key'),/error_proveedor/)
+    assert.equal(logs.length,1)
+    assert.deepEqual(logs[0],{etapa:'respuesta_http',operacion:'reserva',clasificacion,http:status,codigo_mp:'bad_request',causas:[205],request_id:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'})
+    assert.doesNotMatch(JSON.stringify(logs),/secreto|correo@/)
+  }
+})
+
+test('timeout, comunicación y respuesta inválida se distinguen sin mensajes arbitrarios', async () => {
+  for (const [fetchFn,clasificacion] of [[async()=>{throw Object.assign(new Error('secreto'),{name:'TimeoutError'})},'timeout'],[async()=>{throw Error('secreto')},'comunicacion'],[async()=>new Response('secreto'),'respuesta_invalida']]) {
+    const logs=[]
+    const mp=crearMercadoPago({accessToken:'TEST-secreto',fetchFn,registrarDiagnostico:d=>logs.push(d)})
+    await assert.rejects(()=>mp.crear({},'key'))
+    assert.equal(logs[0].clasificacion,clasificacion)
+    assert.equal(logs[0].operacion,'reserva')
+    assert.doesNotMatch(JSON.stringify(logs),/secreto/)
+  }
+})

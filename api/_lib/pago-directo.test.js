@@ -1,9 +1,30 @@
 ﻿import test from 'node:test'
 import assert from 'node:assert/strict'
 import { crearServicioDirecto } from './pago-directo.js'
+import { crearMercadoPago } from './mercadopago-directo.js'
 
 const base = {id:'t1',recibo_id:'r1',operacion_key:'key1',referencia_externa:'ref',collector_esperado:'456',monto:'5',payment_id:null,operacion_tipo:'reserva',entorno:'sandbox',vence_en:'2099-01-01T00:00:00Z'}
 const autorizado = {id:'123',collector_id:'456',external_reference:'ref',transaction_amount:5,currency_id:'PEN',live_mode:false,status:'authorized',status_detail:'pending_capture',captured:false,date_created:'2026-12-11T00:00:00Z'}
+
+test('errores HTTP y respuestas ambiguas mantienen la reserva incierta', async () => {
+  for (const status of [400,401,403,422,429,500,200]) {
+    let marcada=0, aplicada=0, posts=0
+    const repo={categoria:async()=> 'Proveedor',reservar:async()=>({...base}),incierta:async()=>marcada++,aplicar:async()=>aplicada++}
+    const mp=crearMercadoPago({accessToken:'TEST-falso',registrarDiagnostico:()=>{},fetchFn:async (_url,init)=>{if (init.method==='GET') return new Response(JSON.stringify({id:456,site_id:'MPE'})); posts++; return new Response(status===200?'invalido':'{}',{status})}})
+    const servicio=crearServicioDirecto({repo,mp,proveedor:'p',collector:'456'})
+    await assert.rejects(()=>servicio.reservar('r1','actor',{}),/resultado_incierto/)
+    assert.equal(marcada,1); assert.equal(aplicada,0); assert.equal(posts,1)
+  }
+})
+
+test('rechazo definitivo solo se aplica después de consultar evidencia coincidente', async () => {
+  const rechazado={...autorizado,status:'rejected',status_detail:'cc_rejected_other_reason',captured:false}
+  let evidencia
+  const repo={categoria:async()=> 'Proveedor',reservar:async()=>({...base}),guardarId:async()=>{},aplicar:async(_id,_key,e)=>{evidencia=e; return {directo_fase:'rechazada'}},incierta:async()=>{throw Error('inesperado')}}
+  const mp={cuenta:async()=>true,crear:async()=>({data:rechazado}),consultar:async()=>({data:rechazado})}
+  const resultado=await crearServicioDirecto({repo,mp,proveedor:'p',collector:'456'}).reservar('r1','actor',{})
+  assert.equal(resultado.directo_fase,'rechazada'); assert.equal(evidencia.status,'rejected'); assert.equal(evidencia.captured,false)
+})
 
 test('persiste la reserva e ID antes de consultar por ID', async () => {
   const pasos=[]
