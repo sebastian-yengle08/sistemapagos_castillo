@@ -52,6 +52,16 @@ export function crearServicioPagoDirecto({ obtenerToken, buscar = (...a) => fetc
 
   return {
     listar,
+    listarSolicitudes: (reciboId) => solicitar('GET', { query: { solicitudes: '1', ...(reciboId && { reciboId }) } }),
+    solicitarAutorizacion(reciboId) {
+      if (typeof reciboId !== 'string' || !reciboId || reciboId.length > 100) return Promise.resolve({ ok: false, codigo: 'solicitud_invalida', http: 400, incierto: false })
+      return unica(`solicitar:${reciboId}`, () => solicitar('POST', { cuerpo: { accion:'solicitar', reciboId } }))
+    },
+    rechazarSolicitud: (id) => mutar('rechazar_solicitud', id),
+    pagarSolicitud(id, tarjeta) {
+      if (!UUID.test(id ?? '') || !tarjeta) return Promise.resolve({ ok: false, codigo: 'solicitud_invalida', http: 400, incierto: false })
+      return unica(`pagar:${id}`, () => solicitar('POST', { cuerpo: { accion:'pagar_solicitud', transaccionId:id, tarjeta, consentimiento:true } }))
+    },
     estado: () => solicitar('GET', { query: { estado: '1' } }),
     consultar,
     porRecibo,

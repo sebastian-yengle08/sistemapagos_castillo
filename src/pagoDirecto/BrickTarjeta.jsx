@@ -7,7 +7,7 @@ import { CardPayment, initMercadoPago } from '@mercadopago/sdk-react'
 let llaveIniciada = null
 const temaActual = () => (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'default')
 
-export default function BrickTarjeta({ publicKey, monto, onEnviar, onListo, onFalla }) {
+export default function BrickTarjeta({ publicKey, monto, onEnviar, onListo, onFalla, textoBoton = 'Reservar importe' }) {
   if (llaveIniciada !== publicKey) {
     initMercadoPago(publicKey, { locale: 'es-PE' })
     llaveIniciada = publicKey
@@ -24,8 +24,8 @@ export default function BrickTarjeta({ publicKey, monto, onEnviar, onListo, onFa
   const initialization = useMemo(() => ({ amount: Number(monto) }), [monto])
   const customization = useMemo(() => ({
     paymentMethods: { minInstallments: 1, maxInstallments: 1 },
-    visual: { style: { theme: tema }, texts: { formSubmit: 'Reservar importe' } },
-  }), [tema])
+    visual: { style: { theme: tema }, texts: { formSubmit: textoBoton } },
+  }), [tema, textoBoton])
   const onSubmit = useCallback((datos) => enviar.current(datos), [])
   const onReady = useCallback(() => listo.current?.(), [])
   // El error del SDK puede traer detalles técnicos: no se registra, solo se avisa a la vista.

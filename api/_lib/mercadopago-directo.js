@@ -58,7 +58,7 @@ export function crearMercadoPago({ accessToken, entorno = 'sandbox', fetchFn = f
       const data = await identidad()
       return data.id === String(collector) && data.site_id === 'MPE'
     },
-    crear(body, key) { return solicitar('/v1/payments', 'POST', body, key, 'reserva') },
+    crear(body, key) { return solicitar('/v1/payments', 'POST', body, key, body?.capture === true ? 'pago_inmediato' : 'reserva') },
     consultar(id) { if (!idValido(id)) throw new Error('id_invalido'); return solicitar(`/v1/payments/${id}`, 'GET', undefined, undefined, 'consulta') },
     capturar(id, monto, key) { if (!idValido(id)) throw new Error('id_invalido'); return solicitar(`/v1/payments/${id}`, 'PUT', { capture: true, transaction_amount: Number(monto) }, key, 'captura') },
     cancelar(id, key) { if (!idValido(id)) throw new Error('id_invalido'); return solicitar(`/v1/payments/${id}`, 'PUT', { status: 'cancelled' }, key, 'cancelacion') },

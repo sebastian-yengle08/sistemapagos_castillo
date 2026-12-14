@@ -52,3 +52,11 @@ test('timeout, comunicación y respuesta inválida se distinguen sin mensajes ar
     assert.doesNotMatch(JSON.stringify(logs),/secreto/)
   }
 })
+
+test('diagnóstico distingue pago inmediato sin registrar datos de tarjeta', async () => {
+  const registros=[]
+  const mp=crearMercadoPago({accessToken:'TEST-falso',registrarDiagnostico:d=>registros.push(d),fetchFn:async()=>new Response(JSON.stringify({error:'bad_request',cause:[{code:2072}]}),{status:400})})
+  await assert.rejects(()=>mp.crear({capture:true,token:'secreto'},'clave'))
+  assert.equal(registros[0].operacion,'pago_inmediato')
+  assert.ok(!JSON.stringify(registros).includes('secreto'))
+})

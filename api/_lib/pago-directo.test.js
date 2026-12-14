@@ -136,3 +136,23 @@ test('no captura si el límite interno vence durante el GET previo', async () =>
   await assert.rejects(s.mutar('t1','captura','actor'),/resultado_incierto/)
   assert.equal(capturas,0); assert.equal(inciertas,1)
 })
+
+test('aprobación inmediata consulta evidencia definitiva después del POST con captura', async () => {
+  const pasos=[]
+  const pago={...autorizado,status:'approved',status_detail:'accredited',captured:true,date_approved:'2026-12-11T01:00:00Z'}
+  const repo={aprobar:async()=>{pasos.push('iniciar');return {...base,operacion_tipo:'captura'}},guardarId:async()=>pasos.push('guardar'),aplicar:async(_id,_key,e)=>{pasos.push('aplicar');return e},incierta:async()=>pasos.push('incierta')}
+  const mp={cuenta:async()=>true,crear:async(cuerpo)=>{pasos.push('crear');assert.equal(cuerpo.capture,true);return {data:pago}},consultar:async()=>{pasos.push('consultar');return {data:pago}}}
+  const resultado=await crearServicioDirecto({repo,mp,proveedor:'p',collector:'456',limite:100}).pagarSolicitud('t1','gerente',{token:'token',installments:1,payment_method_id:'visa',payer:{email:'test@example.test'}})
+  assert.deepEqual(pasos,['iniciar','crear','guardar','consultar','aplicar'])
+  assert.equal(resultado.status,'approved')
+})
+
+test('fallo de consulta después de pago inmediato conserva incertidumbre', async () => {
+  let marcada=0, aplicada=0
+  const pago={...autorizado,status:'approved',status_detail:'accredited',captured:true}
+  const repo={aprobar:async()=>({...base,operacion_tipo:'captura'}),guardarId:async()=>{},aplicar:async()=>aplicada++,incierta:async()=>marcada++}
+  const mp={cuenta:async()=>true,crear:async()=>({data:pago}),consultar:async()=>{throw Error('timeout')}}
+  await assert.rejects(()=>crearServicioDirecto({repo,mp,proveedor:'p',collector:'456',limite:100}).pagarSolicitud('t1','gerente',{}),/resultado_incierto/)
+  assert.equal(marcada,1)
+  assert.equal(aplicada,0)
+})
