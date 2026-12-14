@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CreditCard, Loader2, RefreshCw, ShieldCheck } from 'lucide-react'
 import { Boton, Insignia } from '../components/ui'
 import { formatoSoles } from '../utils/dinero'
 import { refrescarDatos } from '../data/datosReales'
-import { accionesPermitidas, descripcionFase, mensajeError, normalizarTransaccion, transaccionDirecta, FASES_DEFINITIVAS } from './fases'
+import { accionesPermitidas, descripcionFase, estadoBotonPago, faseEfectiva, mensajeError, normalizarTransaccion, transaccionDirecta, FASES_DEFINITIVAS } from './fases'
 import { ejecutarOperacion } from './operar'
 import { configDirecto, pagoDirecto } from './cliente'
 
@@ -43,18 +43,32 @@ export function PagoDirectoDetalle({ recibo, perfil, proveedor }) {
   const [ocupado, setOcupado] = useState(false)
   const [confirmando, setConfirmando] = useState(false)
   const [deshabilitado, setDeshabilitado] = useState(false)
+  const [capturaIncierta, setCapturaIncierta] = useState(null)
+  const [, refrescarReloj] = useState(0)
   const bloqueo = useRef(false)
-  // Lo registrado en Supabase manda; el último resultado solo se muestra cuando ya no hay operación abierta.
-  const t = abierta ?? (resultado?.reciboId === recibo.id ? resultado : null)
-  if (!t) return null
-  const acciones = accionesPermitidas(t.fase, perfil, recibo.tipo)
+  // Un estado abierto más restrictivo no debe quedar oculto por una lectura local autorizada anterior.
+  const resultadoActual = resultado?.reciboId === recibo.id && (!abierta || abierta.id === resultado.id) ? resultado : null
+  const registrada = abierta && resultadoActual?.fase === 'autorizada' && abierta.fase !== 'autorizada' ? abierta : resultadoActual ?? abierta
+  useEffect(() => {
+    if (registrada?.fase !== 'autorizada' || !registrada.venceEn) return undefined
+    const demora = Date.parse(registrada.venceEn) - Date.now()
+    if (!Number.isFinite(demora) || demora <= 0) return undefined
+    const timer = window.setTimeout(() => refrescarReloj((n) => n + 1), Math.min(demora + 1, 2147483647))
+    return () => window.clearTimeout(timer)
+  }, [registrada?.fase, registrada?.venceEn])
+  const t = registrada ? { ...registrada, fase: capturaIncierta === registrada.id ? 'incierta' : faseEfectiva(registrada) } : null
+  const boton = estadoBotonPago({ recibo, perfil, habilitado: configDirecto.ok && !deshabilitado, proveedorId: configDirecto.proveedorId, fase: t?.fase, ocupado })
+  if (!t && !boton.mostrar) return null
+  const acciones = accionesPermitidas(t?.fase, perfil, recibo.tipo)
   const destinatario = proveedor?.nombre ?? recibo.empresa
 
   async function operar(accion) {
-    if (bloqueo.current || (accion === 'capturar' && !acciones.capturar)) return
+    if (bloqueo.current || (accion === 'capturar' && !accionesPermitidas(faseEfectiva(t), perfil, recibo.tipo).capturar)) { refrescarReloj((n) => n + 1); return }
     bloqueo.current = true; setOcupado(true); setMensaje(null); setConfirmando(false)
     try {
       const r = await ejecutarOperacion(pagoDirecto, { accion, transaccionId: t.id })
+      if (accion === 'capturar' && r.tipo === 'incierto') setCapturaIncierta(t.id)
+      if (accion === 'conciliar' && r.tipo === 'resultado') setCapturaIncierta(null)
       if (r.codigo === 'pagos_directos_deshabilitados') setDeshabilitado(true)
       if (r.transaccion) setResultado(r.transaccion)
       if (r.tipo === 'resultado') setMensaje({ tono: r.transaccion.fase === 'confirmada' ? 'ok' : 'info', texto: descripcionFase(r.transaccion.fase).texto })
@@ -81,13 +95,13 @@ export function PagoDirectoDetalle({ recibo, perfil, proveedor }) {
     <section className="detail-section direct-section" aria-label="Pago directo con Mercado Pago" aria-busy={ocupado}>
       <h2><ShieldCheck size={18} aria-hidden="true" /> Pago directo</h2>
       {configDirecto.ok && <p className="direct-hint">Entorno de prueba sandbox.</p>}
-      <EstadoOperacion transaccion={t} />
+      {t && <EstadoOperacion transaccion={t} />}
       {recibo.tipo !== 'Proveedor' && <p className="direct-hint">Esta operación anterior se conserva para seguimiento. Esta categoría no admite nuevos cobros directos.</p>}
       {mensaje && <p role={mensaje.tono === 'error' ? 'alert' : 'status'} className={`direct-message is-${mensaje.tono}`}>{mensaje.texto}</p>}
-      {configDirecto.ok && !deshabilitado && acciones.capturar && !confirmando && (
-        <Boton variante="primario" disabled={ocupado} onClick={() => setConfirmando(true)}><CreditCard size={18} aria-hidden="true" /> Pagar</Boton>
+      {boton.mostrar && (!confirmando || !boton.habilitado) && (
+        <><Boton variante="primario" disabled={!boton.habilitado} onClick={() => setConfirmando(true)}><CreditCard size={18} aria-hidden="true" /> Pagar</Boton>{boton.motivo && <p className="direct-hint">{boton.motivo}</p>}</>
       )}
-      {configDirecto.ok && !deshabilitado && acciones.capturar && confirmando && (
+      {boton.habilitado && confirmando && (
         <div className="direct-confirm" role="group" aria-label="Confirmar pago">
           <p>Se cobrará <strong>{formatoSoles(t.monto)}</strong> a favor de <strong>{destinatario}</strong> usando los fondos ya reservados{t.ultimos4 ? ` en la tarjeta •••• ${t.ultimos4}` : ''}. No se pedirán datos de tarjeta.</p>
           <div className="detail-action-row">

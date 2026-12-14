@@ -1,0 +1,12 @@
+# Contingencias para la exposición
+
+Diego coordina decisiones y comunicación; Sebastián lidera diagnóstico técnico; Ríos confirma cuenta y condiciones comerciales. Los responsables son propuestos y el equipo puede reasignarlos. Ninguna contingencia autoriza pagos reales, cambios remotos o despliegues por sí sola.
+
+| Escenario | Acción y responsables | GO / NO-GO y recuperación |
+| --- | --- | --- |
+| A. Mercado Pago confirma reserva y captura | Ríos obtiene confirmación escrita de cuenta, collector, API, plazos, tarjetas, comisiones, consentimiento y activación; Sebastián prepara diseño y pruebas; Diego coordina revisión. | **NO-GO pagos reales** hasta implementación posterior revisada, certificación, pruebas, autorización específica y controles de [preparación financiera](PREPARACION_FINANCIERA.md). Recuperar con interruptor apagado y conciliación. |
+| B. Permite pagos reales con otra modalidad | Ríos obtiene requisitos escritos; Diego decide alcance con el equipo; Sebastián evalúa cambio de arquitectura y permisos. | **NO-GO** para adaptar en caliente o fingir equivalencia. GO solo después de aprobación arquitectónica y financiera, desarrollo y validación independientes. Mientras tanto mostrar Sandbox o registro manual. |
+| C. No responde | Diego presenta Sandbox identificado y registro manual; Ríos hace seguimiento comercial. | **NO-GO pagos reales**. Recuperación: respuesta escrita y evaluación del escenario A o B. |
+| D. Operación incierta | Asistente deja de reintentar y avisa al gerente; Sebastián conserva identificadores no sensibles, bloquea operaciones alternativas y consulta estado autoritativo. | **NO-GO** a nueva captura o pago manual mientras no se resuelva. Recuperación solo tras conciliación verificable y ajuste auditado según procedimiento autorizado. |
+| E. Regresión tras despliegue | Diego detiene presentación de la función afectada; Sebastián identifica versión y estado de base, prepara rollback del despliegue y evalúa compatibilidad. | **NO-GO** a rollback ciego o migraciones improvisadas; requieren autorización y revisión. Recuperación: versión compatible validada y pruebas focalizadas; una reversión de aplicación no revierte base de datos. |
+| F. Fallan avisos o reportes | Sebastián revisa conectividad y estado del servicio sin exponer secretos; Diego presenta evidencia previa fechada o PDF local y explica limitación. | **NO-GO** a afirmar envío o recepción no comprobados. Recuperación: prueba individual autorizada y confirmación física o recepción del correo según corresponda. |

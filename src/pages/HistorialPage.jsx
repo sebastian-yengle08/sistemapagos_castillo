@@ -1,7 +1,7 @@
 // HU-12: historial de acciones (gerente). Solo lectura: sin filtros, buscador ni botones.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FilePlus2, Pencil, Trash2, Wallet, Landmark, History } from 'lucide-react'
-import { useDatos } from '../data/useDatos'
+import { cliente } from '../auth/cliente'
 import { Tarjeta, Vacio } from '../components/ui'
 import { fechaLarga, fechaLimaDeInstante, horaLima, hoyISO, nombreDia, sumarDias } from '../utils/fechas'
 
@@ -22,13 +22,25 @@ function tituloDia(fecha, hoy) {
 }
 
 export default function HistorialPage() {
-  const { historial } = useDatos()
+  const [historial, setHistorial] = useState(null)
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    let activo = true
+    async function cargar() {
+      const { data, error: fallo } = await cliente.from('historial').select('id,perfil,accion,texto,ts').order('ts', { ascending: false }).limit(200)
+      if (!activo) return
+      if (fallo) setError(true)
+      else setHistorial(data)
+    }
+    cargar().catch(() => { if (activo) setError(true) })
+    return () => { activo = false }
+  }, [])
   const hoy = hoyISO()
   const [perfil, setPerfil] = useState('Todos')
 
   // Agrupa por día (hora de Lima), de lo más reciente a lo más antiguo
   const grupos = useMemo(() => {
-    const orden = historial.filter((e) => e.accion !== 'pago' && e.accion !== 'corregir-pago' && (perfil === 'Todos' || e.perfil === perfil)).sort((a, b) => (a.ts < b.ts ? 1 : -1))
+    const orden = (historial ?? []).filter((e) => perfil === 'Todos' || e.perfil === perfil).sort((a, b) => (a.ts < b.ts ? 1 : -1))
     const mapa = new Map()
     for (const e of orden) {
       const f = fechaLimaDeInstante(e.ts)
@@ -41,12 +53,12 @@ export default function HistorialPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-2xl font-bold sm:text-3xl">Historial</h1>
-      <p className="mt-1 text-suave">Actividad de registro y edición, de lo más reciente a lo más antiguo.</p>
+      <p className="mt-1 text-suave">Hasta 200 movimientos recientes, de lo más reciente a lo más antiguo.</p>
       <div className="queue-filters" aria-label="Filtrar por perfil">
         {['Todos', 'Gerente', 'Asistente'].map(valor => <button key={valor} type="button" aria-pressed={perfil === valor} onClick={() => setPerfil(valor)}>{valor}</button>)}
       </div>
 
-      {grupos.length === 0 ? (
+      {error ? <p role="alert" className="mt-6">No se pudo cargar el historial. Vuelve a abrir la página para intentar de nuevo.</p> : historial === null ? <p role="status" className="mt-6">Cargando historial…</p> : grupos.length === 0 ? (
         <div className="mt-6">
           <Vacio icono={History} titulo="Aún no hay movimientos" texto="Cuando se use el sistema, las acciones aparecerán aquí." />
         </div>

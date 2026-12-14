@@ -303,6 +303,10 @@ html[data-theme=dark] .operations-eyebrow, html[data-theme=dark] .settings-back,
 .direct-panel h2 { font-family: var(--font-display); font-size: 1.1rem; font-weight: 750; color: var(--pc-text); }
 .direct-hint { margin: 4px 0 12px; color: var(--pc-muted); font-size: var(--pc-fs-sm); }
 .direct-list { display: grid; gap: 10px; margin-top: 12px; }
+.direct-search { display: grid; gap: 6px; margin-top: 14px; color: var(--pc-muted); font-size: var(--pc-fs-sm); }
+.direct-authorize-window { max-height: 92dvh; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+.direct-page .direct-item > .btn { min-height: 44px; }
+.direct-authorize-window > button[aria-label="Cerrar"] { min-width: 44px; min-height: 44px; }
 .direct-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 12px; padding: 12px 14px; border: 1px solid var(--pc-line); border-radius: var(--pc-radius-md); background: var(--pc-panel); }
 .direct-item > .btn { grid-column: 1 / -1; justify-self: end; }
 @media (min-width: 640px) { .direct-item { grid-template-columns: auto minmax(0, 1fr) auto auto; } .direct-item > .btn { grid-column: auto; } }

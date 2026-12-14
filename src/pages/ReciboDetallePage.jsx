@@ -11,8 +11,9 @@ import { iconoDeTipo } from '../components/ReciboFila'
 import { estadoVisible } from '../utils/estado'
 import { diasEntre, fechaLimaDeInstante, formatoFecha, hoyISO } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
-import { transaccionDirecta } from '../pagoDirecto/fases'
+import { estadoBotonPago, transaccionDirecta } from '../pagoDirecto/fases'
 import { PagoDirectoDetalle } from '../pagoDirecto/componentes'
+import { configDirecto } from '../pagoDirecto/cliente'
 const PAGOS_LISTOS = true
 
 export default function ReciboDetallePage() {
@@ -38,6 +39,7 @@ export default function ReciboDetallePage() {
   // Cualquier transacción abierta (incluido el pago directo) bloquea el pago manual, la edición y la eliminación.
   const procesando = r?.transaccion?.estado === 'Procesando'
   const directa = r ? transaccionDirecta(r) : null
+  const pagoDirectoVisible = estadoBotonPago({ recibo: r, perfil, habilitado: configDirecto.ok, proveedorId: configDirecto.proveedorId, fase: directa?.fase }).mostrar
   const cuotaPrevia = r?.prestamoId && !pagado ? recibos.filter(x => x.prestamoId === r.prestamoId && x.cuota < r.cuota && x.estado !== 'Pagado').sort((a,b) => a.cuota - b.cuota)[0]?.cuota : null
   const proveedor = r?.proveedorId ? proveedores.find(p => p.id === r.proveedorId) : null
   const nota = dias < 0 ? `${-dias} ${dias === -1 ? 'día de atraso' : 'días de atraso'}` : dias === 0 ? 'Vence hoy' : `Faltan ${dias} ${dias === 1 ? 'día' : 'días'}`
@@ -51,7 +53,7 @@ export default function ReciboDetallePage() {
   return <>
     <Ventana abierta={!enDialogo} onCerrar={volver} titulo="Detalle de obligación" lateral ancho="max-w-xl" className={`obligation-detail ${expandido ? 'is-expanded' : ''}`}>
       {!r ? <div className="detail-missing"><h2>Obligación no encontrada</h2><p>Es posible que ya no esté disponible.</p><Boton onClick={volver}>Volver</Boton></div>
-      : pagado ? <div className="detail-missing"><h2>Obligación pagada</h2><p>Las obligaciones pagadas no se consultan individualmente en la aplicación: su detalle figura en el reporte mensual PDF enviado por correo.</p><Boton onClick={volver}>Volver</Boton></div> : <>
+      : pagado ? <div className="detail-missing"><h2>Obligación pagada</h2>{r.pago?.origen === 'pasarela' ? <p>Pago con Mercado Pago registrado: {formatoSoles(r.pago.monto)}{r.pago.fecha ? ` · ${formatoFecha(r.pago.fecha)}` : ''}. Su detalle también figura en el reporte mensual PDF enviado por correo.</p> : <p>Las obligaciones pagadas no se consultan individualmente en la aplicación: su detalle figura en el reporte mensual PDF enviado por correo.</p>}<Boton onClick={volver}>Volver</Boton></div> : <>
         <button type="button" className="detail-expand" aria-expanded={expandido} onClick={() => setExpandido(!expandido)}>{expandido ? 'Reducir panel' : 'Expandir panel'}</button>
         <header className="detail-heading"><span className="detail-icon"><Icono size={24} aria-hidden="true" /></span><div><p>{r.tipo} · {r.codigo}</p><h1>{r.empresa}</h1><Insignia estado={estado} tamano="sm" /></div></header>
         <section className="detail-finance" aria-label="Resumen financiero"><p>Importe pendiente</p><strong>{formatoSoles(pagado ? 0 : r.monto)}</strong><div><span><CalendarClock size={16} aria-hidden="true" /> Vence {formatoFecha(r.fechaLimite)}</span>{!pagado && <span className={estado === 'Vencido' ? 'text-venc-tx' : estado === 'Vence pronto' ? 'text-pend-tx' : ''}>{nota}</span>}</div></section>
@@ -62,7 +64,7 @@ export default function ReciboDetallePage() {
         {perfil === 'asistente' && <section className="detail-actions" aria-label="Acciones de la obligación">
           {procesando && !directa && <p role="status" className="detail-empty">Hay una transacción en curso o pendiente de conciliación.</p>}
           {cuotaPrevia && <p className="detail-warning"><Banknote size={18} aria-hidden="true" /> Primero hay que pagar la cuota {cuotaPrevia} de este préstamo.</p>}
-          {PAGOS_LISTOS && !pagado && !cuotaPrevia && !procesando && <Boton variante="primario" onClick={() => setPagando(true)}><Wallet size={18} aria-hidden="true" /> Registrar pago manual</Boton>}
+          {PAGOS_LISTOS && !pagado && !cuotaPrevia && !procesando && <Boton variante={pagoDirectoVisible ? 'secundario' : 'primario'} onClick={() => setPagando(true)}><Wallet size={18} aria-hidden="true" /> Registrar pago manual</Boton>}
           {!pagado && !r.prestamoId && !procesando && <div className="detail-action-row"><Boton onClick={() => navegar(`/recibos/${r.id}/editar`, { state: { origen } })}><Pencil size={16} aria-hidden="true" /> Editar</Boton><Boton variante="destructive" onClick={() => setEliminando(true)}><Trash2 size={16} aria-hidden="true" /> Eliminar</Boton></div>}
         </section>}
       </>}
