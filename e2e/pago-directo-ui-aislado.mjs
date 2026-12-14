@@ -1,0 +1,60 @@
+// Navegador aislado: datos sintéticos y backend simulado, sin acceso a servicios externos.
+import assert from 'node:assert/strict'
+import { createServer } from 'vite'
+import { chromium } from 'playwright'
+
+const server = await createServer({ configFile: false, server: { host: '127.0.0.1', port: 0 }, plugins: [{
+  name: 'pago-directo-aislado', enforce: 'pre',
+  resolveId(source, importer) {
+    if (source === '/entrada-directa') return '\0entrada-directa'
+    if (importer?.includes('/src/') && source.endsWith('/data/useDatos')) return '\0datos-directos'
+    if (importer?.includes('/src/') && source.endsWith('/data/datosReales')) return '\0operaciones-directas'
+    if (importer?.includes('/src/') && (source.endsWith('/pagoDirecto/cliente') || (importer.endsWith('/pagoDirecto/componentes.jsx') && source === './cliente'))) return '\0cliente-directo'
+  },
+  load(id) {
+    if (id === '\0datos-directos') return `export const useDatos = () => ({ proveedores: [{id:'p1',nombre:'Proveedor de prueba'}], recibos: [
+      {id:'r1',tipo:'Proveedor',estado:'Pendiente',proveedorId:'p1',monto:25,empresa:'Proveedor de prueba',codigo:'P1',fechaLimite:'2026-12-20'},
+      {id:'r2',tipo:'Servicio',estado:'Pendiente',proveedorId:'p1',monto:25,empresa:'Servicio de prueba',codigo:'S1',fechaLimite:'2026-12-20'} ] })`
+    if (id === '\0operaciones-directas') return `export const refrescarDatos = async () => {}`
+    if (id === '\0cliente-directo') return `
+      window.mutaciones = [];
+      export const configDirecto = {ok: !location.search.includes('bloqueado'), proveedorId:'p1', publicKey:'TEST-sintetica'};
+      export const pagoDirecto = {
+        listar:async()=>({ok:true,datos:[]}), consultar:async()=>({ok:false,codigo:'no_encontrada'}),
+        capturar:async(id)=>{window.mutaciones.push(id);return {ok:false,codigo:'pagos_directos_deshabilitados',http:503,incierto:false}},
+      };`
+    if (id === '\0entrada-directa') return `
+      import React from 'react'; import {createRoot} from 'react-dom/client'; import {MemoryRouter} from 'react-router-dom';
+      import '/src/index.css'; import AutorizacionesPage from '/src/pages/AutorizacionesPage.jsx';
+      import {PagoDirectoDetalle} from '/src/pagoDirecto/componentes.jsx';
+      const r={id:'r1',tipo:'Proveedor',empresa:'Proveedor de prueba',transaccion:{id:'00000000-0000-4000-8000-000000000001',recibo_id:'r1',pasarela:'mercadopago_directo',directo_fase:'autorizada',monto:25,vence_en:'2999-01-01T00:00:00Z'}};
+      const contenido=location.search.includes('gerente') ? React.createElement(AutorizacionesPage) : React.createElement(PagoDirectoDetalle,{recibo:r,perfil:'asistente'});
+      createRoot(document.getElementById('root')).render(React.createElement(MemoryRouter,null,contenido));`
+  },
+  configureServer(s) { s.middlewares.use((req,res,next) => { if (req.url?.startsWith('/prueba-directa')) { res.setHeader('Content-Type','text/html'); res.end('<div id="root"></div><script type="module" src="/entrada-directa"></script>'); return } next() }) },
+}] })
+await server.listen()
+const origin = `http://127.0.0.1:${server.httpServer.address().port}`
+const browser = await chromium.launch({headless:true, executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE})
+try {
+  const context = await browser.newContext({serviceWorkers:'block'})
+  await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
+  const page = await context.newPage()
+  await page.goto(`${origin}/prueba-directa?gerente`)
+  await page.getByText('Proveedor de prueba').first().waitFor()
+  assert.equal(await page.getByRole('button',{name:'Autorizar'}).count(),1)
+  assert.equal(await page.getByText('Servicio de prueba').count(),0)
+  await page.goto(`${origin}/prueba-directa?gerente&bloqueado`)
+  await page.getByText('Pago directo no disponible').waitFor()
+  assert.equal(await page.getByRole('button',{name:'Autorizar'}).count(),0)
+  await page.goto(`${origin}/prueba-directa?asistente&bloqueado`)
+  await page.getByText('Fondos reservados').waitFor()
+  assert.equal(await page.getByRole('button',{name:'Pagar',exact:true}).count(),0)
+  await page.goto(`${origin}/prueba-directa?asistente`)
+  await page.getByRole('button',{name:'Pagar',exact:true}).click()
+  await page.getByRole('button',{name:/Confirmar pago/}).click()
+  await page.getByText('Los pagos directos están deshabilitados. No se realizó ninguna operación.').waitFor()
+  assert.equal((await page.evaluate(()=>window.mutaciones)).length,1)
+  assert.equal(await page.getByRole('button',{name:'Pagar',exact:true}).count(),0)
+  console.log('Pago directo aislado: elegibilidad, roles, acciones deshabilitadas y rechazo del backend OK')
+} finally { await browser.close(); await server.close() }
