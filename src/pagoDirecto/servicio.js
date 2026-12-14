@@ -28,7 +28,8 @@ export function crearServicioPagoDirecto({ obtenerToken, buscar = (...a) => fetc
     try { datos = await respuesta.json() } catch { datos = null }
     if (respuesta.ok && datos?.ok === true) return { ok: true, datos: datos.datos, http: respuesta.status }
     const codigo = typeof datos?.codigo === 'string' ? datos.codigo : respuesta.status >= 500 ? 'sin_respuesta' : 'error_interno'
-    const incierto = metodo === 'POST' && (codigo === 'resultado_incierto' || codigo === 'sin_respuesta' || respuesta.status >= 500 || datos === null)
+    const bloqueado = respuesta.status === 503 && codigo === 'pagos_directos_deshabilitados'
+    const incierto = !bloqueado && metodo === 'POST' && (codigo === 'resultado_incierto' || codigo === 'sin_respuesta' || respuesta.status >= 500 || datos === null)
     return { ok: false, codigo, http: respuesta.status, incierto }
   }
 

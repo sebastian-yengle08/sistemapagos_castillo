@@ -76,6 +76,7 @@ const MENSAJES = {
   metodo_invalido: 'Operación no admitida.',
   collector_no_verificado: 'No se pudo verificar la cuenta receptora de Mercado Pago. No se realizó ninguna operación.',
   configuracion_invalida: 'El servicio de pago directo no está configurado correctamente.',
+  pagos_directos_deshabilitados: 'Los pagos directos están deshabilitados. No se realizó ninguna operación.',
   operacion_no_disponible: 'La reserva ya no está disponible para esta acción. Actualiza para ver su estado.',
   obligacion_no_disponible: 'La obligación ya no está disponible (pagada, cancelada o con pago registrado).',
   categoria_no_admitida: 'Solo las obligaciones de categoría Proveedor permiten pagos directos.',

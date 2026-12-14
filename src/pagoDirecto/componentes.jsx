@@ -6,7 +6,7 @@ import { formatoSoles } from '../utils/dinero'
 import { refrescarDatos } from '../data/datosReales'
 import { accionesPermitidas, descripcionFase, mensajeError, normalizarTransaccion, transaccionDirecta, FASES_DEFINITIVAS } from './fases'
 import { ejecutarOperacion } from './operar'
-import { pagoDirecto } from './cliente'
+import { configDirecto, pagoDirecto } from './cliente'
 
 const formatoInstante = (iso) => iso ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date(iso)) : '—'
 export { formatoInstante }
@@ -42,6 +42,7 @@ export function PagoDirectoDetalle({ recibo, perfil, proveedor }) {
   const [mensaje, setMensaje] = useState(null)
   const [ocupado, setOcupado] = useState(false)
   const [confirmando, setConfirmando] = useState(false)
+  const [deshabilitado, setDeshabilitado] = useState(false)
   const bloqueo = useRef(false)
   // Lo registrado en Supabase manda; el último resultado solo se muestra cuando ya no hay operación abierta.
   const t = abierta ?? (resultado?.reciboId === recibo.id ? resultado : null)
@@ -54,6 +55,7 @@ export function PagoDirectoDetalle({ recibo, perfil, proveedor }) {
     bloqueo.current = true; setOcupado(true); setMensaje(null); setConfirmando(false)
     try {
       const r = await ejecutarOperacion(pagoDirecto, { accion, transaccionId: t.id })
+      if (r.codigo === 'pagos_directos_deshabilitados') setDeshabilitado(true)
       if (r.transaccion) setResultado(r.transaccion)
       if (r.tipo === 'resultado') setMensaje({ tono: r.transaccion.fase === 'confirmada' ? 'ok' : 'info', texto: descripcionFase(r.transaccion.fase).texto })
       else setMensaje({ tono: 'error', texto: mensajeError(r.codigo) + (r.transaccion ? ` Estado registrado: ${descripcionFase(r.transaccion.fase).etiqueta}.` : '') })
@@ -78,13 +80,14 @@ export function PagoDirectoDetalle({ recibo, perfil, proveedor }) {
   return (
     <section className="detail-section direct-section" aria-label="Pago directo con Mercado Pago" aria-busy={ocupado}>
       <h2><ShieldCheck size={18} aria-hidden="true" /> Pago directo</h2>
+      {configDirecto.ok && <p className="direct-hint">Entorno de prueba sandbox.</p>}
       <EstadoOperacion transaccion={t} />
       {recibo.tipo !== 'Proveedor' && <p className="direct-hint">Esta operación anterior se conserva para seguimiento. Esta categoría no admite nuevos cobros directos.</p>}
       {mensaje && <p role={mensaje.tono === 'error' ? 'alert' : 'status'} className={`direct-message is-${mensaje.tono}`}>{mensaje.texto}</p>}
-      {acciones.capturar && !confirmando && (
+      {configDirecto.ok && !deshabilitado && acciones.capturar && !confirmando && (
         <Boton variante="primario" disabled={ocupado} onClick={() => setConfirmando(true)}><CreditCard size={18} aria-hidden="true" /> Pagar</Boton>
       )}
-      {acciones.capturar && confirmando && (
+      {configDirecto.ok && !deshabilitado && acciones.capturar && confirmando && (
         <div className="direct-confirm" role="group" aria-label="Confirmar pago">
           <p>Se cobrará <strong>{formatoSoles(t.monto)}</strong> a favor de <strong>{destinatario}</strong> usando los fondos ya reservados{t.ultimos4 ? ` en la tarjeta •••• ${t.ultimos4}` : ''}. No se pedirán datos de tarjeta.</p>
           <div className="detail-action-row">
@@ -97,7 +100,7 @@ export function PagoDirectoDetalle({ recibo, perfil, proveedor }) {
         {acciones.conciliar && <Boton disabled={ocupado} onClick={() => operar('conciliar')}><RefreshCw size={16} aria-hidden="true" /> Conciliar con Mercado Pago</Boton>}
         {abierta && <Boton variante="fantasma" className="btn-compact" disabled={ocupado} onClick={actualizar}>Actualizar estado</Boton>}
       </div>
-      {perfil === 'gerente' && abierta && <Link className="text-link" to="/metodos/autorizaciones">Gestionar autorizaciones →</Link>}
+      {configDirecto.ok && perfil === 'gerente' && abierta && <Link className="text-link" to="/metodos/autorizaciones">Gestionar autorizaciones de prueba →</Link>}
     </section>
   )
 }

@@ -14,12 +14,13 @@ export async function ejecutarOperacion(servicio, { accion, transaccionId, recib
 }
 
 /** Valida la configuración pública. Solo se admite una Public Key de prueba (Sandbox). */
-export function leerConfigDirecto(env = {}) {
+export function leerConfigDirecto(env = {}, hostname = '') {
   const publicKey = typeof env.VITE_MP_RIOS_SANDBOX_PUBLIC_KEY === 'string' ? env.VITE_MP_RIOS_SANDBOX_PUBLIC_KEY.trim() : ''
   const proveedorId = typeof env.VITE_MP_RIOS_PROVEEDOR_ID === 'string' ? env.VITE_MP_RIOS_PROVEEDOR_ID.trim() : ''
   const llaveOk = /^TEST-[A-Za-z0-9_-]+$/.test(publicKey)
   const proveedorOk = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(proveedorId)
-  return { ok: llaveOk && proveedorOk, publicKey: llaveOk ? publicKey : null, proveedorId: proveedorOk ? proveedorId : null }
+  const local = env.DEV === true && ['localhost', '127.0.0.1'].includes(hostname)
+  return { ok: local && llaveOk && proveedorOk, publicKey: llaveOk ? publicKey : null, proveedorId: proveedorOk ? proveedorId : null }
 }
 
 /** Obligaciones que el gerente puede intentar reservar. El backend vuelve a validar todo. */

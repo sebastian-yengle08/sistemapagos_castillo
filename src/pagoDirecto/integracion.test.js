@@ -11,12 +11,12 @@ import { accionesPermitidas, construirTarjeta } from './fases.js'
 
 const PROVEEDOR = '11111111-1111-4111-8111-111111111111'
 const COLLECTOR = '456'
-const ENV = { SUPABASE_URL: 'http://127.0.0.1:55321', VITE_SUPABASE_ANON_KEY: 'publica-local', SUPABASE_SERVICE_ROLE_KEY: 'servicio-local', MP_RIOS_SANDBOX_ACCESS_TOKEN: 'TEST-simulado', MP_RIOS_PROVEEDOR_ID: PROVEEDOR, MP_RIOS_SANDBOX_COLLECTOR_ID: COLLECTOR }
+const ENV = { DIRECT_PAYMENTS_ENABLED: 'true', SUPABASE_URL: 'http://127.0.0.1:55321', VITE_SUPABASE_ANON_KEY: 'publica-local', SUPABASE_SERVICE_ROLE_KEY: 'servicio-local', MP_RIOS_SANDBOX_ACCESS_TOKEN: 'TEST-simulado', MP_RIOS_PROVEEDOR_ID: PROVEEDOR, MP_RIOS_SANDBOX_COLLECTOR_ID: COLLECTOR }
 const USUARIOS = { gerente: { ok: true, rol: 'gerente', usuarioId: 'u-gerente' }, asistente: { ok: true, rol: 'asistente', usuarioId: 'u-asistente' } }
 const ABIERTOS = ['creada', 'procesando', 'incierta']
 const fallo = (codigo) => Object.assign(new Error(codigo), { codigo })
 
-function crearEntorno() {
+function crearEntorno({ habilitado = true } = {}) {
   const recibos = new Map(), pagos = [], txs = new Map()
   const rol = (actor) => Object.values(USUARIOS).find((u) => u.usuarioId === actor)?.rol
   const repo = {
@@ -91,7 +91,7 @@ function crearEntorno() {
     async buscar(ref) { const r = [...pagosMp.values()].filter((p) => p.external_reference === ref); return r.length === 1 ? String(r[0].id) : null },
   }
 
-  const manejador = crearManejador({ env: ENV, dependencias: { verificar: async (token) => USUARIOS[token] ?? { ok: false, codigo: 'sin_sesion' }, repo, mp } })
+  const manejador = crearManejador({ env: { ...ENV, DIRECT_PAYMENTS_ENABLED: habilitado ? 'true' : 'false' }, dependencias: { verificar: async (token) => USUARIOS[token] ?? { ok: false, codigo: 'sin_sesion' }, repo, mp } })
   // fetch del navegador → manejador Node, con la misma forma de respuesta (status, json()).
   const fetchLocal = (opciones = {}) => async (url, init) => {
     if (opciones.cortar?.()) { await manejador(peticion(url, init), respuestaVacia()); throw new TypeError('Failed to fetch') }
@@ -110,6 +110,17 @@ const TARJETA = construirTarjeta({ token: 'tokenSimulado01', installments: 1, pa
 async function reservar(e, recibo) {
   return ejecutarOperacion(e.sesion('gerente'), { accion: 'reservar', reciboId: recibo.id, tarjeta: TARJETA })
 }
+
+test('backend deshabilitado rechaza la reserva sin proveedor ni transacción y el frontend informa bloqueo', async () => {
+  const e = crearEntorno({ habilitado: false }), r = e.nuevoRecibo()
+  let cuentas = 0
+  e.mp.cuenta = async () => { cuentas++; return true }
+  const resultado = await reservar(e, r)
+  assert.deepEqual(resultado, { tipo: 'error', codigo: 'pagos_directos_deshabilitados' })
+  assert.equal(cuentas, 0)
+  assert.equal(e.mp.llamadas.length, 0)
+  assert.equal(e.txs.size, 0)
+})
 
 test('1-4 · el gerente autoriza, el asistente ve la reserva y la captura sin tarjeta; el recibo queda pagado', async () => {
   const e = crearEntorno(), r = e.nuevoRecibo()

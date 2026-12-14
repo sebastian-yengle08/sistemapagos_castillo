@@ -52,10 +52,22 @@ test('la tarjeta enviada contiene solo los campos permitidos por el contrato', (
   assert.equal(construirTarjeta(null), null)
 })
 
-test('configuración pública: solo Public Key TEST- y UUID de proveedor', () => {
+test('configuración pública: solo desarrollo local con Public Key TEST- y UUID de proveedor', () => {
   assert.equal(leerConfigDirecto({}).ok, false)
-  assert.equal(leerConfigDirecto({ VITE_MP_RIOS_SANDBOX_PUBLIC_KEY: 'APP_USR-123', VITE_MP_RIOS_PROVEEDOR_ID: '11111111-1111-4111-8111-111111111111' }).ok, false)
-  assert.equal(leerConfigDirecto({ VITE_MP_RIOS_SANDBOX_PUBLIC_KEY: 'TEST-abc', VITE_MP_RIOS_PROVEEDOR_ID: '11111111-1111-4111-8111-111111111111' }).ok, true)
+  const env = { DEV: true, VITE_MP_RIOS_SANDBOX_PUBLIC_KEY: 'TEST-abc', VITE_MP_RIOS_PROVEEDOR_ID: '11111111-1111-4111-8111-111111111111' }
+  assert.equal(leerConfigDirecto(env, 'localhost').ok, true)
+  assert.equal(leerConfigDirecto(env, '127.0.0.1').ok, true)
+  assert.equal(leerConfigDirecto(env, 'produccion.example').ok, false)
+  assert.equal(leerConfigDirecto({ ...env, DEV: false }, 'localhost').ok, false)
+  assert.equal(leerConfigDirecto({ ...env, VITE_MP_RIOS_SANDBOX_PUBLIC_KEY: 'APP_USR-123' }, 'localhost').ok, false)
+})
+
+test('bloqueo explícito del backend no se confunde con resultado incierto', async () => {
+  const { servicio, llamadas } = servicioCon([json(503, { ok: false, codigo: 'pagos_directos_deshabilitados' })])
+  const r = await ejecutarOperacion(servicio, { accion: 'capturar', transaccionId: ID })
+  assert.deepEqual(r, { tipo: 'error', codigo: 'pagos_directos_deshabilitados' })
+  assert.equal(llamadas.length, 1)
+  assert.match(mensajeError(r.codigo), /deshabilitados/)
 })
 
 test('obligaciones elegibles: proveedor habilitado, pendientes, sin préstamo, pago ni transacción', () => {

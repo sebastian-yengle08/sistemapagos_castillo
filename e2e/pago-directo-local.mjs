@@ -59,7 +59,7 @@ const mp = {
   async cancelar(id) { llamadas.push('cancelar'); const p=pagosMp.get(String(id)); Object.assign(p,{status:'cancelled',status_detail:'by_collector'}); return {data:{...p}} },
   async buscar(ref) { llamadas.push('buscar'); return [...pagosMp.values()].find(p=>p.external_reference===ref)?.id ?? null },
 }
-const env={SUPABASE_URL:url,VITE_SUPABASE_ANON_KEY:anon,SUPABASE_SERVICE_ROLE_KEY:service,MP_RIOS_SANDBOX_ACCESS_TOKEN:'TEST-local',MP_RIOS_PROVEEDOR_ID:proveedor,MP_RIOS_SANDBOX_COLLECTOR_ID:'456'}
+const env={DIRECT_PAYMENTS_ENABLED:'true',SUPABASE_URL:url,VITE_SUPABASE_ANON_KEY:anon,SUPABASE_SERVICE_ROLE_KEY:service,MP_RIOS_SANDBOX_ACCESS_TOKEN:'TEST-local',MP_RIOS_PROVEEDOR_ID:proveedor,MP_RIOS_SANDBOX_COLLECTOR_ID:'456'}
 const handler=crearManejador({env,dependencias:{mp}})
 const buscar = async (path,init) => {
   const res={headers:{},setHeader(k,v){this.headers[k]=v},end(v){this.body=JSON.parse(v)}}

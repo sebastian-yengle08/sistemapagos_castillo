@@ -26,6 +26,7 @@ export default function AutorizacionesPage() {
   const [ocupado, setOcupado] = useState(null) // id de la transacción con una acción en curso
   const [resultados, setResultados] = useState([]) // resultados definitivos o recuperados de esta sesión
   const [aviso, setAviso] = useState(null)
+  const [deshabilitado, setDeshabilitado] = useState(false)
   const bloqueo = useRef(false)
 
   const nombreProveedor = (id, respaldo) => proveedores.find((p) => p.id === id)?.nombre ?? respaldo
@@ -69,6 +70,7 @@ export default function AutorizacionesPage() {
     const recibo = seleccion
     try {
       const r = await ejecutarOperacion(pagoDirecto, { accion: 'reservar', reciboId: recibo.id, tarjeta })
+      if (r.codigo === 'pagos_directos_deshabilitados') setDeshabilitado(true)
       if (r.tipo === 'resultado') anotar(r.transaccion, descripcionFase(r.transaccion.fase).texto, r.transaccion.fase === 'autorizada' ? 'ok' : r.transaccion.fase === 'rechazada' ? 'error' : 'info')
       else if (r.tipo === 'incierto') anotar(r.transaccion, `${mensajeError(r.codigo)}${r.transaccion ? ` Último estado registrado: ${descripcionFase(r.transaccion.fase).etiqueta}.` : ' No se encontró un estado registrado; concilia antes de intentarlo otra vez.'}`, 'error')
       else anotar(null, mensajeError(r.codigo), 'error')
@@ -84,6 +86,7 @@ export default function AutorizacionesPage() {
     bloqueo.current = true; setOcupado(transaccion.id); setAviso(null)
     try {
       const r = await ejecutarOperacion(pagoDirecto, { accion, transaccionId: transaccion.id })
+      if (r.codigo === 'pagos_directos_deshabilitados') setDeshabilitado(true)
       if (r.tipo === 'resultado') anotar(r.transaccion, descripcionFase(r.transaccion.fase).texto, r.transaccion.fase === 'cancelada' ? 'ok' : 'info')
       else anotar(r.transaccion, mensajeError(r.codigo), 'error')
     } finally {
@@ -101,14 +104,14 @@ export default function AutorizacionesPage() {
   return (
     <div className="operations-page direct-page">
       <Link to="/metodos" className="back-link"><ChevronLeft size={18} aria-hidden="true" /> Medios de pago</Link>
-      <EncabezadoPagina titulo="Gestionar autorizaciones" texto="Reserva fondos en una tarjeta para que el asistente complete el pago desde Obligaciones.">
-        <Boton variante="secundario" onClick={actualizarTodo}><RefreshCw size={16} aria-hidden="true" /> Actualizar</Boton>
+      <EncabezadoPagina titulo="Gestionar autorizaciones de prueba" texto="Flujo de prueba disponible exclusivamente en desarrollo local.">
+        {configDirecto.ok && <Boton variante="secundario" onClick={actualizarTodo}><RefreshCw size={16} aria-hidden="true" /> Actualizar</Boton>}
       </EncabezadoPagina>
-      <p className="settings-callout"><Info size={16} aria-hidden="true" /> Autorizar no paga la obligación: Mercado Pago reserva el importe completo en la tarjeta. La obligación sigue pendiente hasta que el asistente capture la reserva. Si no se captura, puedes cancelarla; vence a los 5 días.</p>
+      {configDirecto.ok && <p className="settings-callout"><Info size={16} aria-hidden="true" /> Entorno de prueba: autorizar no paga la obligación. La obligación sigue pendiente hasta que se confirme la captura.</p>}
       {aviso && <p role={aviso.tono === 'error' ? 'alert' : 'status'} className={`direct-message is-${aviso.tono}`}>{aviso.texto}</p>}
 
       {!configDirecto.ok ? (
-        <Vacio icono={Lock} titulo="Pago directo no configurado" texto="Falta la Public Key de prueba o el proveedor habilitado en la configuración pública local." />
+        <Vacio icono={Lock} titulo="Pago directo no disponible" texto="El flujo de prueba requiere desarrollo local y configuración sandbox." />
       ) : <div className="direct-grid">
         <section className="panel direct-panel" aria-labelledby="dir-elegibles">
           <h2 id="dir-elegibles">Obligaciones elegibles</h2>
@@ -121,7 +124,7 @@ export default function AutorizacionesPage() {
                 <small>{r.concepto || r.codigo} · Vence {formatoFecha(r.fechaLimite)}</small>
               </div>
               <strong className="direct-amount">{formatoSoles(r.monto)}</strong>
-              <Boton variante="primario" className="btn-compact" disabled={enviando || Boolean(ocupado)} onClick={() => { setAviso(null); setBrick('cargando'); setSeleccion(r) }}>Autorizar</Boton>
+              {!deshabilitado && <Boton variante="primario" className="btn-compact" disabled={enviando || Boolean(ocupado)} onClick={() => { setAviso(null); setBrick('cargando'); setSeleccion(r) }}>Autorizar</Boton>}
             </li>
           ))}</ul> : <Vacio compacto icono={ShieldCheck} titulo="Sin obligaciones elegibles" texto="No hay obligaciones pendientes del proveedor habilitado sin una operación en curso." />}
         </section>
@@ -140,7 +143,7 @@ export default function AutorizacionesPage() {
                 </div>
                 <EstadoOperacion transaccion={t} compacto />
                 <div className="detail-action-row">
-                  {acciones.cancelar && <Boton variante="destructive" className="btn-compact" disabled={Boolean(ocupado)} onClick={() => setPorCancelar(t)}><XCircle size={16} aria-hidden="true" /> Cancelar reserva</Boton>}
+                  {!deshabilitado && acciones.cancelar && <Boton variante="destructive" className="btn-compact" disabled={Boolean(ocupado)} onClick={() => setPorCancelar(t)}><XCircle size={16} aria-hidden="true" /> Cancelar reserva</Boton>}
                   {acciones.conciliar && <Boton className="btn-compact" disabled={Boolean(ocupado)} onClick={() => operar('conciliar', t)}><RefreshCw size={16} aria-hidden="true" /> {ocupado === t.id ? 'Conciliando…' : 'Conciliar'}</Boton>}
                 </div>
               </li>
