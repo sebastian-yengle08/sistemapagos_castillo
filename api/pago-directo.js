@@ -7,6 +7,7 @@ const CLAVES = ['SUPABASE_SERVICE_ROLE_KEY','VITE_SUPABASE_ANON_KEY','MP_RIOS_PR
 const token = req => /^Bearer\s+(.+)$/i.exec(String(req.headers?.authorization ?? ''))?.[1]
 const solo = (obj, keys) => obj && typeof obj === 'object' && !Array.isArray(obj) && Object.keys(obj).every(k => keys.includes(k))
 const mostrar = t => ({id:t.id,recibo_id:t.recibo_id,estado:t.estado,fase:t.directo_fase==='autorizada' && t.vence_en && Date.parse(t.vence_en)<=Date.now() ? 'vencida' : t.directo_fase,monto:t.monto,moneda:t.moneda,payment_id:t.payment_id,proveedor_estado:t.proveedor_estado,proveedor_detalle:t.proveedor_detalle,captured:t.captured,vence_en:t.vence_en,verificada_en:t.verificada_en,ultimos4:t.tarjeta_ultimos4})
+const mostrarSolicitud = s => ({id:s.id,recibo_id:s.recibo_id,monto:s.monto,estado:s.estado,transaccion_id:s.transaccion_id,creada_en:s.creada_en})
 function enviar(res, status, body) { res.statusCode=status; res.setHeader('Content-Type','application/json; charset=utf-8'); res.setHeader('Cache-Control','no-store'); res.end(JSON.stringify(body)) }
 async function cuerpo(req) {
   if (req.body !== undefined) return typeof req.body === 'string' ? JSON.parse(req.body) : req.body
@@ -47,6 +48,9 @@ function crearRepositorio(db) {
   return {
     async categoria(recibo) { return resultado(await db.from('recibos').select('tipo').eq('id',recibo).maybeSingle())?.tipo },
     reservar:(recibo,proveedor,collector,actor,entorno,limite,minutos)=>entorno==='produccion' ? rpc('directo_reservar_configurado',{p_recibo:recibo,p_proveedor:proveedor,p_collector:collector,p_actor:actor,p_entorno:entorno,p_limite:limite,p_minutos:minutos}) : rpc('directo_reservar',{p_recibo:recibo,p_proveedor:proveedor,p_collector:collector,p_actor:actor}),
+    solicitar:(recibo,proveedor,collector,actor,entorno,limite)=>rpc('directo_solicitar',{p_recibo:recibo,p_proveedor:proveedor,p_collector:collector,p_actor:actor,p_entorno:entorno,p_limite:limite}),
+    aprobar:(id,proveedor,collector,actor,entorno,limite)=>rpc('directo_aprobar_solicitud',{p_id:id,p_proveedor:proveedor,p_collector:collector,p_actor:actor,p_entorno:entorno,p_limite:limite}),
+    rechazarSolicitud:(id,actor,proveedor,collector,entorno)=>rpc('directo_rechazar_solicitud',{p_id:id,p_actor:actor,p_proveedor:proveedor,p_collector:collector,p_entorno:entorno}),
     iniciar:(id,tipo,actor)=>rpc('directo_iniciar',{p_id:id,p_tipo:tipo,p_actor:actor}),
     incierta:(id,key,error,request,actor)=>rpc('directo_incierta',{p_id:id,p_key:key,p_error:error,p_request:request ?? null,p_actor:actor}),
     observar:(id,key,request,collector,actor)=>rpc('directo_observar',{p_id:id,p_key:key,p_request:request,p_collector:collector,p_actor:actor}),
@@ -55,6 +59,17 @@ function crearRepositorio(db) {
     async leer(id) { return resultado(await db.from('transacciones_pago').select('*').eq('id',id).eq('pasarela','mercadopago_directo').maybeSingle()) },
     async porRecibo(recibo) { return resultado(await db.from('transacciones_pago').select('*').eq('pasarela','mercadopago_directo').eq('recibo_id',recibo).order('iniciada_en',{ascending:false}).limit(20)) },
     async listar(proveedor,collector,entorno) { return resultado(await db.from('transacciones_pago').select('*').eq('pasarela','mercadopago_directo').eq('proveedor_id',proveedor).eq('collector_esperado',collector).eq('entorno',entorno).eq('directo_fase','autorizada').gt('vence_en',new Date().toISOString()).order('iniciada_en',{ascending:false}).limit(100)) },
+    async solicitudes(proveedor,collector,entorno,recibo,actor) {
+      const consulta=()=>{ let q=db.from('solicitudes_pago').select('*').eq('proveedor_id',proveedor).eq('collector_esperado',collector).eq('entorno',entorno); if (recibo) q=q.eq('recibo_id',recibo); if (actor) q=q.eq('solicitada_por',actor); return q }
+      const abiertas=[]
+      for (let inicio=0;;inicio+=100) {
+        const pagina=resultado(await consulta().in('estado',['pendiente','procesando','incierta']).order('creada_en',{ascending:true}).order('id',{ascending:true}).range(inicio,inicio+99))
+        abiertas.push(...pagina)
+        if (pagina.length<100) break
+      }
+      const historial=resultado(await consulta().in('estado',['confirmada','rechazada','rechazada_pago','cancelada']).order('creada_en',{ascending:false}).limit(100))
+      return [...abiertas,...historial]
+    },
     async proveedor(id) { return resultado(await db.from('proveedores').select('id,nombre,activo').eq('id',id).maybeSingle()) },
   }
 }
@@ -71,7 +86,14 @@ export function crearManejador({env=process.env,dependencias}={}) {
         const u=new URL(req.url ?? '/', 'http://localhost')
         if (u.searchParams.get('estado')==='1') {
           const activo=env.DIRECT_PAYMENTS_ENABLED==='true' && (!config.produccion || (env.DIRECT_PAYMENTS_PRODUCTION_CONFIRMED==='true' && config.limitesValidos))
-          return enviar(res,200,{ok:true,datos:{entorno:config.entorno,reservas_habilitadas:activo,capturas_habilitadas:activo && (!config.produccion || env.DIRECT_PAYMENTS_CAPTURE_ENABLED==='true')}})
+          const inmediato=env.IMMEDIATE_PAYMENTS_ENABLED==='true' && Number.isFinite(config.limite) && config.limite>0 && (!config.produccion || (env.DIRECT_PAYMENTS_PRODUCTION_CONFIRMED==='true' && config.limitesValidos))
+          const modalidad=env.IMMEDIATE_PAYMENTS_MODE==='true' || env.IMMEDIATE_PAYMENTS_ENABLED==='true'
+          return enviar(res,200,{ok:true,datos:{entorno:config.entorno,reservas_habilitadas:activo && !modalidad,capturas_habilitadas:activo && !modalidad && (!config.produccion || env.DIRECT_PAYMENTS_CAPTURE_ENABLED==='true'),...(modalidad && {solicitudes_habilitadas:inmediato,modalidad_inmediata:true})}})
+        }
+        if (u.searchParams.get('solicitudes')==='1') {
+          const recibo=u.searchParams.get('reciboId')
+          if (v.rol!=='gerente' && (!recibo || recibo.length>100)) return enviar(res,403,{ok:false,codigo:'rol_invalido'})
+          return enviar(res,200,{ok:true,datos:(await repo.solicitudes(env.MP_RIOS_PROVEEDOR_ID,config.collector,config.entorno,recibo,v.rol==='asistente' ? v.usuarioId : null)).map(mostrarSolicitud)})
         }
         if (u.searchParams.get('diagnostico')==='1') {
           if (v.rol!=='gerente') return enviar(res,403,{ok:false,codigo:'rol_invalido'})
@@ -90,12 +112,23 @@ export function crearManejador({env=process.env,dependencias}={}) {
       if (req.method!=='POST') return enviar(res,405,{ok:false,codigo:'metodo_invalido'})
       let b
       try { b=await cuerpo(req) } catch { return enviar(res,400,{ok:false,codigo:'solicitud_invalida'}) }
-      if (!solo(b,['accion','reciboId','transaccionId','tarjeta']) || !['reservar','capturar','cancelar','conciliar'].includes(b.accion)) return enviar(res,400,{ok:false,codigo:'solicitud_invalida'})
+      if (!solo(b,['accion','reciboId','transaccionId','tarjeta','consentimiento']) || !['reservar','capturar','cancelar','conciliar','solicitar','pagar_solicitud','rechazar_solicitud'].includes(b.accion)) return enviar(res,400,{ok:false,codigo:'solicitud_invalida'})
+      if ((b.accion==='solicitar' && v.rol!=='asistente') || (['pagar_solicitud','rechazar_solicitud'].includes(b.accion) && v.rol!=='gerente')) return enviar(res,403,{ok:false,codigo:'rol_invalido'})
+      if (['solicitar','pagar_solicitud','rechazar_solicitud'].includes(b.accion)) {
+        if (b.accion==='solicitar' && (typeof b.reciboId!=='string' || !b.reciboId || b.reciboId.length>100 || Object.keys(b).length!==2)) return enviar(res,400,{ok:false,codigo:'solicitud_invalida'})
+        if (b.accion==='rechazar_solicitud' && (!UUID.test(b.transaccionId ?? '') || Object.keys(b).length!==2)) return enviar(res,400,{ok:false,codigo:'solicitud_invalida'})
+        if (b.accion==='pagar_solicitud' && (!UUID.test(b.transaccionId ?? '') || !tarjetaValida(b.tarjeta) || b.consentimiento!==true || Object.keys(b).length!==4)) return enviar(res,400,{ok:false,codigo:'solicitud_invalida'})
+        if (b.accion!=='rechazar_solicitud' && (env.IMMEDIATE_PAYMENTS_ENABLED!=='true' || !Number.isFinite(config.limite) || config.limite<=0 || (config.produccion && (env.DIRECT_PAYMENTS_PRODUCTION_CONFIRMED!=='true' || !config.limitesValidos)))) return enviar(res,503,{ok:false,codigo:'pagos_directos_deshabilitados'})
+        if (b.accion==='solicitar') return enviar(res,200,{ok:true,datos:mostrarSolicitud(await repo.solicitar(b.reciboId,env.MP_RIOS_PROVEEDOR_ID,config.collector,v.usuarioId,config.entorno,config.limite))})
+        if (b.accion==='rechazar_solicitud') return enviar(res,200,{ok:true,datos:mostrarSolicitud(await repo.rechazarSolicitud(b.transaccionId,v.usuarioId,env.MP_RIOS_PROVEEDOR_ID,config.collector,config.entorno))})
+        const servicio=dependencias?.servicio ? dependencias.servicio(repo) : crearServicioDirecto({repo,mp:dependencias?.mp ?? crearMercadoPago({accessToken:config.accessToken,entorno:config.entorno}),proveedor:env.MP_RIOS_PROVEEDOR_ID,collector:config.collector,entorno:config.entorno,limite:config.limite})
+        return enviar(res,200,{ok:true,datos:mostrar(await servicio.pagarSolicitud(b.transaccionId,v.usuarioId,b.tarjeta))})
+      }
       if ((b.accion==='reservar' && v.rol!=='gerente') || (b.accion==='capturar' && v.rol!=='asistente') || (b.accion==='cancelar' && v.rol!=='gerente')) return enviar(res,403,{ok:false,codigo:'rol_invalido'})
       if ((b.accion==='reservar' && (typeof b.reciboId!=='string' || b.reciboId.length>100 || !tarjetaValida(b.tarjeta) || b.transaccionId!==undefined)) ||
         (b.accion!=='reservar' && (!UUID.test(b.transaccionId ?? '') || b.reciboId!==undefined || b.tarjeta!==undefined)) ||
         (b.accion==='reservar' && !b.reciboId)) return enviar(res,400,{ok:false,codigo:'solicitud_invalida'})
-      if (['reservar','capturar'].includes(b.accion) && (env.DIRECT_PAYMENTS_ENABLED!=='true' || (config.produccion && (env.DIRECT_PAYMENTS_PRODUCTION_CONFIRMED!=='true' || (b.accion==='capturar' && env.DIRECT_PAYMENTS_CAPTURE_ENABLED!=='true'))))) return enviar(res,503,{ok:false,codigo:'pagos_directos_deshabilitados'})
+      if (['reservar','capturar'].includes(b.accion) && (env.IMMEDIATE_PAYMENTS_MODE==='true' || env.IMMEDIATE_PAYMENTS_ENABLED==='true' || env.DIRECT_PAYMENTS_ENABLED!=='true' || (config.produccion && (env.DIRECT_PAYMENTS_PRODUCTION_CONFIRMED!=='true' || (b.accion==='capturar' && env.DIRECT_PAYMENTS_CAPTURE_ENABLED!=='true'))))) return enviar(res,503,{ok:false,codigo:'pagos_directos_deshabilitados'})
       if (config.produccion && ['reservar','capturar'].includes(b.accion) && !config.limitesValidos) return enviar(res,503,{ok:false,codigo:'configuracion_invalida'})
       const servicio=dependencias?.servicio ? dependencias.servicio(repo) : crearServicioDirecto({repo,mp:dependencias?.mp ?? crearMercadoPago({accessToken:config.accessToken,entorno:config.entorno}),proveedor:env.MP_RIOS_PROVEEDOR_ID,collector:config.collector,entorno:config.entorno,limite:config.limite,minutos:config.minutos})
       const datos=b.accion==='reservar' ? await servicio.reservar(b.reciboId,v.usuarioId,b.tarjeta) : b.accion==='conciliar' ? await servicio.conciliar(b.transaccionId,v.usuarioId) : await servicio.mutar(b.transaccionId,b.accion==='capturar' ? 'captura' : 'cancelacion',v.usuarioId)

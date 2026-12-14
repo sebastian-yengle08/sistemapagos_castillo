@@ -100,3 +100,25 @@ test('las mutaciones conservan permisos por rol aunque el interruptor esté habi
     assert.equal(res.statusCode,403); assert.equal(servicio,0)
   }
 })
+
+test('solicitud y pago inmediato exigen rol, consentimiento e interruptor independiente', async () => {
+  const base={SUPABASE_URL:'http://127.0.0.1:55321',VITE_SUPABASE_ANON_KEY:'publica',SUPABASE_SERVICE_ROLE_KEY:'servicio',MP_RIOS_SANDBOX_ACCESS_TOKEN:'TEST-a',MP_RIOS_PROVEEDOR_ID:'11111111-1111-4111-8111-111111111111',MP_RIOS_SANDBOX_COLLECTOR_ID:'456',DIRECT_PAYMENTS_MAX_AMOUNT_PEN:'20'}
+  const id='22222222-2222-4222-8222-222222222222'
+  const tarjeta={token:'test',installments:1,payment_method_id:'visa',payer:{email:'x@y.test'}}
+  let pagos=0, solicitudes=0
+  const repo={solicitar:async()=>{solicitudes++;return {id}},rechazarSolicitud:async()=>({id})}
+  const servicio=()=>({pagarSolicitud:async()=>{pagos++;return {id}}})
+  async function ejecutar(env,rol,body) {
+    const res=respuesta()
+    await crearManejador({env,dependencias:{repo,servicio,verificar:async()=>({ok:true,rol,usuarioId:'u'})}})({method:'POST',headers:{},body},res)
+    return res
+  }
+  const env={...base,IMMEDIATE_PAYMENTS_ENABLED:'true'}
+  assert.equal((await ejecutar(base,'gerente',{accion:'pagar_solicitud',transaccionId:id,tarjeta,consentimiento:true})).statusCode,503)
+  assert.equal((await ejecutar(env,'asistente',{accion:'pagar_solicitud',transaccionId:id,tarjeta,consentimiento:true})).statusCode,403)
+  assert.equal((await ejecutar(env,'gerente',{accion:'pagar_solicitud',transaccionId:id,tarjeta})).statusCode,400)
+  assert.equal((await ejecutar(env,'gerente',{accion:'solicitar',reciboId:'r1'})).statusCode,403)
+  assert.equal((await ejecutar(env,'asistente',{accion:'solicitar',reciboId:'r1'})).statusCode,200)
+  assert.equal((await ejecutar(env,'gerente',{accion:'pagar_solicitud',transaccionId:id,tarjeta,consentimiento:true})).statusCode,200)
+  assert.equal(solicitudes,1); assert.equal(pagos,1)
+})

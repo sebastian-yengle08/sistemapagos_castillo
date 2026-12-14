@@ -195,3 +195,12 @@ test('identificadores inválidos no llegan al servidor', async () => {
   assert.equal((await servicio.reservar('', {})).codigo, 'solicitud_invalida')
   assert.equal(llamadas.length, 0)
 })
+
+test('el asistente solicita sin tarjeta y el gerente confirma expresamente el cobro', async () => {
+  const { servicio, llamadas } = servicioCon([json(200,{ok:true}),json(200,{ok:true})])
+  await servicio.solicitarAutorizacion('R1')
+  await servicio.pagarSolicitud(ID, {token:'token'})
+  const cuerpos=llamadas.map((x)=>x.cuerpo)
+  assert.deepEqual(cuerpos[0],{accion:'solicitar',reciboId:'R1'})
+  assert.deepEqual(cuerpos[1],{accion:'pagar_solicitud',transaccionId:ID,tarjeta:{token:'token'},consentimiento:true})
+})

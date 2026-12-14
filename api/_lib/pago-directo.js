@@ -27,21 +27,29 @@ export function crearServicioDirecto({ repo, mp, proveedor, collector, entorno =
   async function marcar(t, error, actor) {
     try { await repo.incierta(t.id, t.operacion_key, error?.message === 'evidencia_invalida' ? 'evidencia_invalida' : 'respuesta_incierta', error?.requestId, actor) } catch { /* La reserva previa conserva el bloqueo aunque falle la base. */ }
   }
+  async function crearPago(t, actor, tarjeta, capture) {
+    try {
+      const cuerpo = { transaction_amount:Number(t.monto), token:tarjeta.token, description:'Pago de obligación', installments:tarjeta.installments,
+        payment_method_id:tarjeta.payment_method_id, payer:tarjeta.payer, capture, external_reference:t.referencia_externa }
+      if (tarjeta.issuer_id) cuerpo.issuer_id = tarjeta.issuer_id
+      const respuesta = await mp.crear(cuerpo, t.operacion_key)
+      await observar(t, respuesta, actor)
+      if (!identidadValida(t, respuesta.data)) throw new Error('evidencia_invalida')
+      await repo.guardarId(t.id, t.operacion_key, String(respuesta.data.id), actor)
+      return await aplicar({...t,payment_id:String(respuesta.data.id)}, String(respuesta.data.id), actor)
+    } catch (error) { await marcar(t, error, actor); throw new Error('resultado_incierto') }
+  }
   return {
+    async pagarSolicitud(id, actor, tarjeta) {
+      if (!await mp.cuenta(collector)) throw new Error('collector_no_verificado')
+      const t = await repo.aprobar(id, proveedor, collector, actor, entorno, limite)
+      return crearPago(t, actor, tarjeta, true)
+    },
     async reservar(reciboId, actor, tarjeta) {
       if (await repo.categoria(reciboId) !== 'Proveedor') throw new Error('categoria_no_admitida')
       if (!await mp.cuenta(collector)) throw new Error('collector_no_verificado')
       const t = await repo.reservar(reciboId, proveedor, collector, actor, entorno, limite, minutos)
-      try {
-        const cuerpo = { transaction_amount:Number(t.monto), token:tarjeta.token, description:'Pago de obligación', installments:tarjeta.installments,
-          payment_method_id:tarjeta.payment_method_id, payer:tarjeta.payer, capture:false, external_reference:t.referencia_externa }
-        if (tarjeta.issuer_id) cuerpo.issuer_id = tarjeta.issuer_id
-        const respuesta = await mp.crear(cuerpo, t.operacion_key)
-        await observar(t, respuesta, actor)
-        if (!identidadValida(t, respuesta.data)) throw new Error('evidencia_invalida')
-        await repo.guardarId(t.id, t.operacion_key, String(respuesta.data.id), actor)
-        return await aplicar({...t,payment_id:String(respuesta.data.id)}, String(respuesta.data.id), actor)
-      } catch (error) { await marcar(t, error, actor); throw new Error('resultado_incierto') }
+      return crearPago(t, actor, tarjeta, false)
     },
     async mutar(id, tipo, actor) {
       const anterior = await repo.leer(id)
