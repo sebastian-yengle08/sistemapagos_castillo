@@ -17,6 +17,22 @@ test('errores HTTP y respuestas ambiguas mantienen la reserva incierta', async (
   }
 })
 
+test('error 2072 en cobro inmediato mantiene el bloqueo y no reintenta el POST', async () => {
+  let marcada=0, aplicada=0, posts=0, enviada
+  const repo={aprobar:async()=>({...base}),incierta:async()=>marcada++,aplicar:async()=>aplicada++}
+  const mp=crearMercadoPago({accessToken:'TEST-falso',registrarDiagnostico:()=>{throw Error('fallo de registro')},fetchFn:async (_url,init)=>{
+    if (init.method==='GET') return new Response(JSON.stringify({id:456,site_id:'MPE'}))
+    posts++
+    enviada=init
+    return new Response(JSON.stringify({error:'bad_request',cause:[{code:2072}]}),{status:400})
+  }})
+  const servicio=crearServicioDirecto({repo,mp,proveedor:'p',collector:'456'})
+  await assert.rejects(()=>servicio.pagarSolicitud('s1','actor',{}),/resultado_incierto/)
+  assert.equal(marcada,1); assert.equal(aplicada,0); assert.equal(posts,1)
+  assert.equal(enviada.headers['X-Idempotency-Key'],'key1')
+  assert.equal(JSON.parse(enviada.body).capture,true)
+})
+
 test('rechazo definitivo solo se aplica después de consultar evidencia coincidente', async () => {
   const rechazado={...autorizado,status:'rejected',status_detail:'cc_rejected_other_reason',captured:false}
   let evidencia

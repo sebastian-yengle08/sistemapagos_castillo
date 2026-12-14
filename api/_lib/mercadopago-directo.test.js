@@ -37,7 +37,9 @@ test('errores HTTP producen diagnósticos seguros sin revelar datos del proveedo
     const mp=crearMercadoPago({accessToken:'TEST-secreto', registrarDiagnostico: d=>logs.push(d), fetchFn:async()=>new Response(JSON.stringify({error:'bad_request',message:'correo@ejemplo.com TEST-secreto',cause:[{code:205,description:'token-secreto'}, {code:'token-secreto'}]}),{status,headers:{'x-request-id':'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'}})})
     await assert.rejects(()=>mp.crear({token:'token-secreto'},'key'),/error_proveedor/)
     assert.equal(logs.length,1)
-    assert.deepEqual(logs[0],{etapa:'respuesta_http',operacion:'reserva',clasificacion,http:status,codigo_mp:'bad_request',causas:[205],request_id:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'})
+    const {solicitud,...diagnostico}=logs[0]
+    assert.deepEqual(diagnostico,{etapa:'respuesta_http',operacion:'reserva',clasificacion,http:status,codigo_mp:'bad_request',causas:[205],request_id:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'})
+    assert.equal(solicitud.transaction_amount, null)
     assert.doesNotMatch(JSON.stringify(logs),/secreto|correo@/)
   }
 })
@@ -59,4 +61,28 @@ test('diagnóstico distingue pago inmediato sin registrar datos de tarjeta', asy
   await assert.rejects(()=>mp.crear({capture:true,token:'secreto'},'clave'))
   assert.equal(registros[0].operacion,'pago_inmediato')
   assert.ok(!JSON.stringify(registros).includes('secreto'))
+})
+
+test('diagnóstico describe únicamente valores seguros del JSON efectivamente enviado', async () => {
+  const logs=[]
+  let enviado
+  const mp=crearMercadoPago({accessToken:'TEST-falso',entorno:'sandbox',registrarDiagnostico:d=>logs.push(d),fetchFn:async(_url,opciones)=>{
+    enviado=JSON.parse(opciones.body)
+    return new Response(JSON.stringify({error:'bad_request',cause:[{code:2072}]}),{status:400,headers:{'x-request-id':'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'}})
+  }})
+  const body={toJSON:()=>({transaction_amount:1,payment_method_id:'visa',installments:1,issuer_id:'123',capture:true,token:'token-secreto',payer:{email:'correo@ejemplo.com'}})}
+  await assert.rejects(()=>mp.crear(body,'clave'),/error_proveedor/)
+  assert.deepEqual(logs[0].solicitud,{transaction_amount:enviado.transaction_amount,transaction_amount_tipo:'number',payment_method_id:'visa',installments:1,issuer_id:'123',capture:true,moneda_esperada:'PEN',entorno:'sandbox'})
+  assert.equal(logs[0].http,400)
+  assert.equal(logs[0].codigo_mp,'bad_request')
+  assert.deepEqual(logs[0].causas,[2072])
+  assert.doesNotMatch(JSON.stringify(logs),/token-secreto|correo@/)
+})
+
+test('diagnóstico rechaza valores hostiles sin registrar datos personales ni texto arbitrario', async () => {
+  const logs=[]
+  const mp=crearMercadoPago({accessToken:'TEST-secreto',registrarDiagnostico:d=>logs.push(d),fetchFn:async()=>new Response(JSON.stringify({error:'correo@ejemplo.com',cause:[{code:'token-secreto',description:'4111111111111111'}]}),{status:400,headers:{'x-request-id':'correo@ejemplo.com'}})})
+  await assert.rejects(()=>mp.crear({transaction_amount:'4111111111111111',payment_method_id:'token_secreto',installments:'12345678',issuer_id:'12345678',capture:'correo@ejemplo.com',token:'token-secreto',payer:{identification:{number:'12345678'}}},'key'))
+  assert.deepEqual(logs[0].solicitud,{transaction_amount:null,transaction_amount_tipo:'string',payment_method_id:null,installments:null,issuer_id:null,capture:null,moneda_esperada:'PEN',entorno:'sandbox'})
+  assert.doesNotMatch(JSON.stringify(logs),/secreto|correo@|4111111111111111|12345678/)
 })
