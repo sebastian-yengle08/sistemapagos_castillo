@@ -6,7 +6,7 @@ import { formatoSoles } from '../utils/dinero'
 import { refrescarDatos } from '../data/datosReales'
 import { accionesPermitidas, descripcionFase, estadoBotonPago, faseEfectiva, mensajeError, normalizarTransaccion, transaccionDirecta, FASES_DEFINITIVAS } from './fases'
 import { ejecutarOperacion } from './operar'
-import { configDirecto, pagoDirecto } from './cliente'
+import { configDirecto, pagoDirecto, useEstadoDirecto } from './cliente'
 
 const formatoInstante = (iso) => iso ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date(iso)) : '—'
 export { formatoInstante }
@@ -24,7 +24,7 @@ export function EstadoOperacion({ transaccion, compacto = false }) {
       <dl className="direct-facts">
         <div><dt>Importe</dt><dd>{formatoSoles(transaccion.monto)}</dd></div>
         {transaccion.ultimos4 && <div><dt>Tarjeta</dt><dd>•••• {transaccion.ultimos4}</dd></div>}
-        {transaccion.venceEn && !FASES_DEFINITIVAS.includes(transaccion.fase) && <div><dt>Reserva vence</dt><dd>{formatoInstante(transaccion.venceEn)}</dd></div>}
+        {transaccion.venceEn && !FASES_DEFINITIVAS.includes(transaccion.fase) && <div><dt>Límite interno de captura</dt><dd>{formatoInstante(transaccion.venceEn)}</dd></div>}
         {transaccion.verificadaEn && <div><dt>Verificado</dt><dd>{formatoInstante(transaccion.verificadaEn)}</dd></div>}
       </dl>
     </div>
@@ -37,6 +37,7 @@ export function EstadoOperacion({ transaccion, compacto = false }) {
  * Gerente: consulta el estado; reserva y cancela desde Configuración → Medios de pago.
  */
 export function PagoDirectoDetalle({ recibo, perfil, proveedor }) {
+  const estadoServidor = useEstadoDirecto()
   const abierta = transaccionDirecta(recibo)
   const [resultado, setResultado] = useState(null)
   const [mensaje, setMensaje] = useState(null)
@@ -57,7 +58,7 @@ export function PagoDirectoDetalle({ recibo, perfil, proveedor }) {
     return () => window.clearTimeout(timer)
   }, [registrada?.fase, registrada?.venceEn])
   const t = registrada ? { ...registrada, fase: capturaIncierta === registrada.id ? 'incierta' : faseEfectiva(registrada) } : null
-  const boton = estadoBotonPago({ recibo, perfil, habilitado: configDirecto.ok && !deshabilitado, proveedorId: configDirecto.proveedorId, fase: t?.fase, ocupado })
+  const boton = estadoBotonPago({ recibo, perfil, habilitado: configDirecto.ok && Boolean(estadoServidor?.capturas_habilitadas) && !deshabilitado, proveedorId: configDirecto.proveedorId, fase: t?.fase, ocupado })
   if (!t && !boton.mostrar) return null
   const acciones = accionesPermitidas(t?.fase, perfil, recibo.tipo)
   const destinatario = proveedor?.nombre ?? recibo.empresa
@@ -94,7 +95,7 @@ export function PagoDirectoDetalle({ recibo, perfil, proveedor }) {
   return (
     <section className="detail-section direct-section" aria-label="Pago directo con Mercado Pago" aria-busy={ocupado}>
       <h2><ShieldCheck size={18} aria-hidden="true" /> Pago directo</h2>
-      {configDirecto.ok && <p className="direct-hint">Entorno de prueba sandbox.</p>}
+      {configDirecto.ok && <p className="direct-hint">{!estadoServidor ? 'Configuración del servidor pendiente de verificar.' : estadoServidor.entorno === 'produccion' ? 'Entorno productivo.' : 'Entorno de prueba Sandbox: no hay cobro real.'}</p>}
       {t && <EstadoOperacion transaccion={t} />}
       {recibo.tipo !== 'Proveedor' && <p className="direct-hint">Esta operación anterior se conserva para seguimiento. Esta categoría no admite nuevos cobros directos.</p>}
       {mensaje && <p role={mensaje.tono === 'error' ? 'alert' : 'status'} className={`direct-message is-${mensaje.tono}`}>{mensaje.texto}</p>}
@@ -114,7 +115,7 @@ export function PagoDirectoDetalle({ recibo, perfil, proveedor }) {
         {acciones.conciliar && <Boton disabled={ocupado} onClick={() => operar('conciliar')}><RefreshCw size={16} aria-hidden="true" /> Conciliar con Mercado Pago</Boton>}
         {abierta && <Boton variante="fantasma" className="btn-compact" disabled={ocupado} onClick={actualizar}>Actualizar estado</Boton>}
       </div>
-      {configDirecto.ok && perfil === 'gerente' && abierta && <Link className="text-link" to="/metodos/autorizaciones">Gestionar autorizaciones de prueba →</Link>}
+      {configDirecto.ok && perfil === 'gerente' && abierta && <Link className="text-link" to="/metodos/autorizaciones">Gestionar autorizaciones →</Link>}
     </section>
   )
 }

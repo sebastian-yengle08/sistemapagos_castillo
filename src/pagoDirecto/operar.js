@@ -19,14 +19,18 @@ export async function ejecutarOperacion(servicio, { accion, transaccionId, recib
   return { tipo: 'incierto', codigo: r.codigo, transaccion: recuperado.ok ? normalizarTransaccion(recuperado.datos) : null }
 }
 
-/** Valida la configuración pública. Solo se admite una Public Key de prueba (Sandbox). */
-export function leerConfigDirecto(env = {}, hostname = '') {
-  const publicKey = typeof env.VITE_MP_RIOS_SANDBOX_PUBLIC_KEY === 'string' ? env.VITE_MP_RIOS_SANDBOX_PUBLIC_KEY.trim() : ''
+/** La configuración pública solo habilita la presentación; el servidor decide las operaciones. */
+export function leerConfigDirecto(env = {}, hostname = '', protocol = '') {
+  const modo=env.VITE_DIRECT_PAYMENTS_MODE || 'sandbox'
+  const produccion=modo==='produccion'
+  const valor=produccion ? env.VITE_MP_RIOS_PRODUCTION_PUBLIC_KEY : env.VITE_MP_RIOS_SANDBOX_PUBLIC_KEY
+  const publicKey = typeof valor === 'string' ? valor.trim() : ''
   const proveedorId = typeof env.VITE_MP_RIOS_PROVEEDOR_ID === 'string' ? env.VITE_MP_RIOS_PROVEEDOR_ID.trim() : ''
-  const llaveOk = /^TEST-[A-Za-z0-9_-]+$/.test(publicKey)
+  const llaveOk = (produccion ? /^APP_USR-[A-Za-z0-9_-]+$/ : /^TEST-[A-Za-z0-9_-]+$/).test(publicKey)
   const proveedorOk = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(proveedorId)
   const local = env.DEV === true && ['localhost', '127.0.0.1'].includes(hostname)
-  return { ok: local && llaveOk && proveedorOk, publicKey: llaveOk ? publicKey : null, proveedorId: proveedorOk ? proveedorId : null }
+  const origenOk=produccion ? protocol==='https:' && hostname==='sistemapagos-castillo.vercel.app' : modo==='sandbox' && local
+  return { ok: origenOk && llaveOk && proveedorOk, modo, publicKey: llaveOk ? publicKey : null, proveedorId: proveedorOk ? proveedorId : null }
 }
 
 /** Obligaciones que el gerente puede intentar reservar. El backend vuelve a validar todo. */

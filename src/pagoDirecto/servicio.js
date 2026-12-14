@@ -52,6 +52,7 @@ export function crearServicioPagoDirecto({ obtenerToken, buscar = (...a) => fetc
 
   return {
     listar,
+    estado: () => solicitar('GET', { query: { estado: '1' } }),
     consultar,
     porRecibo,
     /** tarjeta: objeto ya filtrado por construirTarjeta. El token vive solo en esta llamada. */

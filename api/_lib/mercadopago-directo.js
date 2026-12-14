@@ -3,15 +3,17 @@
 export function identidadValida(t, p) {
   return idValido(p?.id) && idValido(p?.collector_id) && (!t.payment_id || String(p.id) === String(t.payment_id)) &&
     String(p.collector_id) === String(t.collector_esperado) && p.transaction_amount === Number(t.monto) &&
-    p.currency_id === 'PEN' && p.external_reference === t.referencia_externa && p.live_mode === false
+    p.currency_id === 'PEN' && p.external_reference === t.referencia_externa &&
+    (t.entorno === 'produccion' ? p.live_mode === true : t.entorno === 'sandbox' && p.live_mode === false)
 }
 
 export function validarPago(t, p) {
   return identidadValida(t, p) && p.status === 'approved' && p.status_detail === 'accredited' && p.captured === true
 }
 
-export function crearMercadoPago({ accessToken, fetchFn = fetch }) {
-  if (!/^TEST-[A-Za-z0-9_-]+$/.test(accessToken ?? '')) throw new Error('credencial_sandbox_invalida')
+export function crearMercadoPago({ accessToken, entorno = 'sandbox', fetchFn = fetch }) {
+  const patron = entorno === 'sandbox' ? /^TEST-[A-Za-z0-9_-]+$/ : entorno === 'produccion' ? /^APP_USR-[A-Za-z0-9_-]+$/ : /$a/
+  if (!patron.test(accessToken ?? '')) throw new Error('credencial_invalida')
   async function solicitar(path, method = 'GET', body, key) {
     const res = await fetchFn(`https://api.mercadopago.com${path}`, {
       method, redirect: 'error', signal: AbortSignal.timeout(10000),
@@ -25,10 +27,16 @@ export function crearMercadoPago({ accessToken, fetchFn = fetch }) {
     if (!res.ok || !data || typeof data !== 'object') throw Object.assign(new Error('error_proveedor'), { requestId, http: res.status })
     return { data, requestId }
   }
+  async function identidad() {
+    const { data } = await solicitar('/users/me')
+    if (!idValido(data.id) || typeof data.site_id !== 'string') throw new Error('respuesta_invalida')
+    return {id:String(data.id),site_id:data.site_id}
+  }
   return {
+    identidad,
     async cuenta(collector) {
-      const { data } = await solicitar('/users/me')
-      return String(data.id) === String(collector) && data.site_id === 'MPE'
+      const data = await identidad()
+      return data.id === String(collector) && data.site_id === 'MPE'
     },
     crear(body, key) { return solicitar('/v1/payments', 'POST', body, key) },
     consultar(id) { if (!idValido(id)) throw new Error('id_invalido'); return solicitar(`/v1/payments/${id}`) },

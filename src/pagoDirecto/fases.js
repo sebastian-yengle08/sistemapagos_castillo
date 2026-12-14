@@ -52,7 +52,7 @@ export function transaccionDirecta(recibo, ahora = Date.now()) {
 export function accionesPermitidas(fase, rol, tipo) {
   return {
     capturar: tipo === 'Proveedor' && rol === 'asistente' && fase === 'autorizada',
-    cancelar: rol === 'gerente' && fase === 'autorizada',
+    cancelar: rol === 'gerente' && ['autorizada','vencida'].includes(fase),
     conciliar: (rol === 'gerente' || rol === 'asistente') && FASES_CONCILIABLES.includes(fase),
     // La reserva solo se ofrece sin operación bloqueada; el backend valida la elegibilidad definitiva.
     reservar: tipo === 'Proveedor' && rol === 'gerente' && !FASES_BLOQUEADAS.includes(fase),
@@ -85,6 +85,8 @@ const MENSAJES = {
   metodo_invalido: 'Operación no admitida.',
   collector_no_verificado: 'No se pudo verificar la cuenta receptora de Mercado Pago. No se realizó ninguna operación.',
   configuracion_invalida: 'El servicio de pago directo no está configurado correctamente.',
+  limite_excedido: 'El importe supera el límite permitido para pagos directos.',
+  origen_no_autorizado: 'Este origen no está autorizado para pagos directos.',
   pagos_directos_deshabilitados: 'Los pagos directos están deshabilitados. No se realizó ninguna operación.',
   operacion_no_disponible: 'La reserva ya no está disponible para esta acción. Actualiza para ver su estado.',
   obligacion_no_disponible: 'La obligación ya no está disponible (pagada, cancelada o con pago registrado).',

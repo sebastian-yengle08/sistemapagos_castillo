@@ -10,13 +10,14 @@ import { formatoFecha } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { construirTarjeta, descripcionFase, mensajeError, normalizarTransaccion, transaccionDirecta, accionesPermitidas } from '../pagoDirecto/fases'
 import { buscarObligaciones, ejecutarOperacion, obligacionesElegibles, reservaSinCobro } from '../pagoDirecto/operar'
-import { configDirecto, pagoDirecto } from '../pagoDirecto/cliente'
+import { configDirecto, pagoDirecto, useEstadoDirecto } from '../pagoDirecto/cliente'
 import { EstadoOperacion } from '../pagoDirecto/componentes'
 
 const BrickTarjeta = lazy(() => import('../pagoDirecto/BrickTarjeta'))
 
 export default function AutorizacionesPage() {
   const { recibos, proveedores = [] } = useDatos()
+  const estadoServidor = useEstadoDirecto()
   const [vigentes, setVigentes] = useState(null) // reservas autorizadas vigentes según GET /api/pago-directo
   const [errorLista, setErrorLista] = useState('')
   const [seleccion, setSeleccion] = useState(null) // recibo que se va a autorizar
@@ -123,14 +124,15 @@ export default function AutorizacionesPage() {
   return (
     <div className="operations-page direct-page">
       <Link to="/metodos" className="back-link"><ChevronLeft size={18} aria-hidden="true" /> Medios de pago</Link>
-      <EncabezadoPagina titulo="Gestionar autorizaciones de prueba" texto="Flujo de prueba disponible exclusivamente en desarrollo local.">
+      <EncabezadoPagina titulo="Gestionar autorizaciones" texto={!estadoServidor ? 'Verificando configuración del servidor.' : estadoServidor.entorno === 'produccion' ? 'Entorno productivo.' : 'Entorno de prueba Sandbox: no hay cobro real.'}>
         {configDirecto.ok && <Boton variante="secundario" onClick={actualizarTodo}><RefreshCw size={16} aria-hidden="true" /> Actualizar</Boton>}
       </EncabezadoPagina>
-      {configDirecto.ok && <p className="settings-callout"><Info size={16} aria-hidden="true" /> Entorno de prueba: autorizar no paga la obligación. La obligación sigue pendiente hasta que se confirme la captura.</p>}
+      {configDirecto.ok && <p className="settings-callout"><Info size={16} aria-hidden="true" /> Autorizar no paga la obligación. La obligación sigue pendiente hasta que se confirme la captura.</p>}
+      {configDirecto.ok && !estadoServidor?.reservas_habilitadas && <p className="direct-hint" role="status">Nuevas reservas deshabilitadas o configuración pendiente de verificar. Las operaciones abiertas se conservan para consulta y resolución.</p>}
       {aviso && !seleccion && <p ref={avisoRef} tabIndex={-1} role={aviso.tono === 'error' ? 'alert' : 'status'} className={`direct-message is-${aviso.tono}`}>{aviso.texto}</p>}
 
       {!configDirecto.ok ? (
-        <Vacio icono={Lock} titulo="Pago directo no disponible" texto="El flujo de prueba requiere desarrollo local y configuración sandbox." />
+        <Vacio icono={Lock} titulo="Pago directo no disponible" texto="La configuración del entorno no está disponible o no es válida." />
       ) : <div className="direct-grid">
         <section className="panel direct-panel" aria-labelledby="dir-elegibles">
           <h2 id="dir-elegibles">Obligaciones elegibles</h2>
@@ -144,7 +146,7 @@ export default function AutorizacionesPage() {
                 <small>{r.codigo}{r.concepto ? ` · ${r.concepto}` : ''} · Vence {formatoFecha(r.fechaLimite)}</small>
               </div>
               <strong className="direct-amount">{formatoSoles(r.monto)}</strong>
-              {!deshabilitado && <Boton variante="primario" className="btn-compact" disabled={enviando || Boolean(ocupado) || reservasInciertas.includes(r.id)} onClick={() => { setAviso(null); setBrick('cargando'); setSeleccion(r) }}>Autorizar</Boton>}
+              {!deshabilitado && <Boton variante="primario" className="btn-compact" disabled={!estadoServidor?.reservas_habilitadas || enviando || Boolean(ocupado) || reservasInciertas.includes(r.id)} onClick={() => { setAviso(null); setBrick('cargando'); setSeleccion(r) }}>Autorizar</Boton>}
               {reservasInciertas.includes(r.id) && <p className="direct-hint">Resultado pendiente de verificación. Actualiza los datos y concilia la operación cuando aparezca.</p>}
             </li>
           ))}</ul> : <Vacio compacto icono={ShieldCheck} titulo={busqueda ? 'Sin resultados' : 'Sin obligaciones elegibles'} texto={busqueda ? 'Prueba otra búsqueda.' : 'No hay obligaciones pendientes del proveedor habilitado sin una operación en curso.'} />}
@@ -164,7 +166,7 @@ export default function AutorizacionesPage() {
                 </div>
                 <EstadoOperacion transaccion={t} compacto />
                 <div className="detail-action-row">
-                  {!deshabilitado && acciones.cancelar && <Boton variante="destructive" className="btn-compact" disabled={Boolean(ocupado)} onClick={() => setPorCancelar(t)}><XCircle size={16} aria-hidden="true" /> Cancelar reserva</Boton>}
+                  {acciones.cancelar && <Boton variante="destructive" className="btn-compact" disabled={Boolean(ocupado)} onClick={() => setPorCancelar(t)}><XCircle size={16} aria-hidden="true" /> Cancelar reserva</Boton>}
                   {acciones.conciliar && <Boton className="btn-compact" disabled={Boolean(ocupado)} onClick={() => operar('conciliar', t)}><RefreshCw size={16} aria-hidden="true" /> {ocupado === t.id ? 'Conciliando…' : 'Conciliar'}</Boton>}
                 </div>
               </li>
@@ -192,7 +194,7 @@ export default function AutorizacionesPage() {
           </dl>
           <p className="settings-callout"><Info size={16} aria-hidden="true" /> Se reservará el importe completo en una sola cuota. No es un cobro todavía y la tarjeta no queda guardada.</p>
           {aviso?.tono === 'error' && <p role="alert" className="direct-message is-error">{aviso.texto}</p>}
-          {brick === 'error' && <p role="alert" className="direct-message is-error"><AlertTriangle size={16} aria-hidden="true" /> No se pudo cargar el formulario de Mercado Pago. Revisa la Public Key de prueba y la conexión; luego cierra y vuelve a intentarlo.</p>}
+          {brick === 'error' && <p role="alert" className="direct-message is-error"><AlertTriangle size={16} aria-hidden="true" /> No se pudo cargar el formulario de Mercado Pago. Revisa la configuración y la conexión; luego cierra y vuelve a intentarlo.</p>}
           {brick === 'cargando' && <p role="status" className="direct-hint">Cargando formulario seguro de Mercado Pago…</p>}
           {enviando && <p role="status" className="direct-hint">Reservando fondos… no cierres esta ventana.</p>}
           <Suspense fallback={null}>
