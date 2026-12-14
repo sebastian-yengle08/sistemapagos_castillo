@@ -1833,3 +1833,16 @@ html[data-theme=dark] .bar-chart-stacked button[aria-pressed=true] .bar-stack { 
 .month-breakdown .is-pag dt::before, .month-breakdown .is-pend dt::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--seg-color); }
 .month-breakdown dd { margin: 2px 0 0; color: var(--pc-text); font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-width: 480px) { .month-breakdown dd { font-size: 13px; } .month-breakdown > div { padding: 6px 8px; } }
+
+/* Resumen: tarjetas de altura natural y gráfico independiente. */
+.hero-column { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.hero-column .hero-panel { min-height: 0; }
+.agenda-panel { padding: 0; overflow: hidden; }
+.agenda-panel .hero-feature { min-height: 150px; border-radius: 23px; }
+.dashboard-assistant .hero-column { grid-column: 2; grid-row: 2; }
+.dashboard-grid { align-items: start; }
+.dashboard-grid.lower { align-items: start; }
+@media (max-width: 900px) {
+  .dashboard-assistant .hero-column { grid-column: 1; grid-row: 3; }
+}
+.dashboard-assistant .hero-column .hero-panel { grid-column: auto; grid-row: auto; }

@@ -24,3 +24,15 @@ export function composicionMes(recibos, mes) {
   const pendienteC = centimos(delMes.filter(r => r.estado !== 'Pagado'))
   return { mes, total: (pagadoC + pendienteC) / 100, pagado: pagadoC / 100, pendiente: pendienteC / 100, totalCentimos: pagadoC + pendienteC, pagadoCentimos: pagadoC, pendienteCentimos: pendienteC }
 }
+
+export function detalleMensual(recibos, mes) {
+  const obligaciones = recibos.filter(r => r.fechaLimite?.slice(0, 7) === mes)
+  const pendientes = obligaciones.filter(r => r.estado !== 'Pagado')
+  const total = sumarMontos(obligaciones)
+  const tipos = [...new Set(['Servicio', 'Proveedor', 'Impuesto', 'Préstamo', ...obligaciones.map(r => r.tipo || 'Sin categoría')])]
+  const categorias = tipos.map(tipo => {
+    const importe = sumarMontos(obligaciones.filter(r => (r.tipo || 'Sin categoría') === tipo))
+    return { tipo, total: importe, porcentaje: total ? importe / total * 100 : 0 }
+  })
+  return { obligaciones, pendientes, total, categorias, estado: !obligaciones.length ? 'vacio' : pendientes.length ? 'pendiente' : 'pagado' }
+}

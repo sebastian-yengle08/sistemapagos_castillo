@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Download, FileText, Mail, RotateCcw } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { operaciones } from '../data/datosReales'
@@ -65,9 +65,12 @@ function TablaReporte({ titulo, descripcion, filas, hoy }) {
 export function ReportesPage() {
   const { recibos, preferencias } = useDatos()
   const hoy = hoyISO(), actual = hoy.slice(0, 7)
-  const [mes, setMes] = useState(actual)
+  const [parametros] = useSearchParams()
+  const mesSolicitado = parametros.get('mes')
+  const inicial = /^\d{4}-(0[1-9]|1[0-2])$/.test(mesSolicitado || '') && mesSolicitado <= actual ? mesSolicitado : actual
+  const [mes, setMes] = useState(inicial)
   const fechas = recibos.flatMap(r => [r.fechaLimite, r.pago?.fecha]).filter(f => /^\d{4}-\d{2}-\d{2}$/.test(f || '') && f.slice(0, 7) <= actual)
-  const minimo = fechas.length ? fechas.sort()[0].slice(0, 7) : actual
+  const minimo = [inicial, ...(fechas.length ? [fechas.sort()[0].slice(0, 7)] : [])].sort()[0]
   const datos = datosPeriodo(recibos, mes)
   const pdf = () => {
     const archivo = generarReportePdf({ ...datos, mes, hoy })

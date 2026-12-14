@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom'
-import { Home, Wallet, Landmark, Users, BarChart3, FileText, CreditCard, Settings, History, LogOut, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Home, Wallet, Landmark, Users, FileText, CreditCard, Settings, History, LogOut, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useTema } from './useTema'
 import ControlTema from './ControlTema'
@@ -11,18 +11,18 @@ import { useDatos } from '../data/useDatos'
 
 // Avisos no tiene acceso propio: se consulta desde la campana del encabezado.
 const shared = [
-  ['/dashboard', 'Inicio', Home],
   ['/deudas', 'Obligaciones', Wallet],
+  ['/dashboard', 'Resumen', Home],
   ['/prestamos', 'Préstamos', Landmark],
 ]
 // Accesos fijos de la barra inferior móvil (el resto va en «Más»).
 const accesosMoviles = {
-  asistente: ['/dashboard', '/deudas', '/prestamos'],
-  gerente: ['/dashboard', '/deudas', '/estadisticas'],
+  asistente: ['/deudas', '/dashboard', '/prestamos'],
+  gerente: ['/deudas', '/dashboard', '/prestamos'],
 }
 const menus = {
   asistente: [...shared, ['/proveedores', 'Proveedores', Users], ['/metodos', 'Medios de pago', CreditCard], ['/configuracion', 'Configuración', Settings]],
-  gerente: [...shared, ['/estadisticas', 'Panorama', BarChart3], ['/reportes', 'Reportes', FileText], ['/metodos', 'Medios de pago', CreditCard], ['/proveedores', 'Proveedores', Users], ['/configuracion', 'Configuración', Settings], ['/historial', 'Historial', History]],
+  gerente: [...shared, ['/reportes', 'Reportes', FileText], ['/metodos', 'Medios de pago', CreditCard], ['/proveedores', 'Proveedores', Users], ['/configuracion', 'Configuración', Settings], ['/historial', 'Historial', History]],
 }
 
 export function Marca() {

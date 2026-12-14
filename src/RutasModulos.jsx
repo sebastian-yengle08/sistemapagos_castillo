@@ -12,7 +12,7 @@ import PrestamosPage from './pages/PrestamosPage'
 import PrestamoFormPage from './pages/PrestamoFormPage'
 import PrestamoDetallePage from './pages/PrestamoDetallePage'
 import DashboardPage from './pages/DashboardPage'
-import { EstadisticasPage, ReportesPage } from './pages/AnaliticaPages'
+import { ReportesPage } from './pages/AnaliticaPages'
 import { ConfiguracionPage } from './pages/ConfiguracionDemoPage'
 import MediosPage from './pages/MediosPage'
 import AutorizacionesPage from './pages/AutorizacionesPage'
@@ -49,7 +49,7 @@ export default function RutasModulos() {
         <Route path="configuracion" element={datos.estado === 'listo' ? <ConfiguracionPage /> : <EstadoDatos datos={datos} />} />
         <Route path="metodos" element={datos.estado === 'listo' ? <MediosPage /> : <EstadoDatos datos={datos} />} />
         <Route path="metodos/autorizaciones" element={<SoloGerente>{datos.estado === 'listo' ? <AutorizacionesPage /> : <EstadoDatos datos={datos} />}</SoloGerente>} />
-        <Route path="estadisticas" element={<SoloGerente>{datos.estado === 'listo' ? <EstadisticasPage /> : <EstadoDatos datos={datos} />}</SoloGerente>} />
+        <Route path="estadisticas" element={<SoloGerente><Navigate to="/dashboard" replace /></SoloGerente>} />
         <Route path="reportes" element={<SoloGerente>{datos.estado === 'listo' ? <ReportesPage /> : <EstadoDatos datos={datos} />}</SoloGerente>} />
         <Route path="historial" element={<SoloGerente><HistorialPage /></SoloGerente>} />
         <Route path="recibos/nuevo" element={<SoloAsistente>{datos.estado === 'listo' ? <ReciboFormPage /> : <EstadoDatos datos={datos} />}</SoloAsistente>} />
