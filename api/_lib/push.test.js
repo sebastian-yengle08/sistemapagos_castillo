@@ -50,7 +50,7 @@ describe('fecha, hora y vigencia en Lima', () => {
   })
   test('el aviso caduca al terminar el día en Lima (un "vence hoy" no llega mañana)', () => {
     assert.equal(ttlHastaFinDelDia(new Date('2026-12-10T14:00:00Z')), 15 * 3600 - 1)
-    assert.equal(ttlHastaFinDelDia(new Date('2026-12-11T04:59:50Z')), 60, 'mínimo 60 s')
+    assert.equal(ttlHastaFinDelDia(new Date('2026-12-11T04:59:50Z')), 9)
   })
 })
 
@@ -62,12 +62,12 @@ describe('contenido de las notificaciones', () => {
     assert.deepEqual([b.url, b.texto], ['/deudas', '5 obligaciones vencen hoy. Toca para revisarlas.'])
     for (const c of [a, b]) assert.doesNotMatch(JSON.stringify(c), /S\/ ?\d|\d+\.\d{2}|[Mm]onto|[Ee]mpresa/)
   })
-  test('hasta 3 obligaciones, un aviso por cada una; con más, un resumen por dispositivo', () => {
+  test('conserva cada obligación por dispositivo para reservarla antes de agrupar', () => {
     const fila = (s, r) => ({ suscripcion_id: s, usuario_id: `u_${s}`, endpoint: `https://fcm.googleapis.com/${s}`, p256dh: P256, auth: AUTH, recibo_id: r })
     const d = armarAvisos([fila('s1', 'r1'), fila('s1', 'r2'), fila('s2', 'r1'), fila('s2', 'r2'), fila('s2', 'r3'), fila('s2', 'r4')], '2026-12-10')
     assert.equal(d.length, 2)
     assert.deepEqual(d[0].avisos.map((x) => [x.evento, x.reciboId]), [['vence_hoy', 'r1'], ['vence_hoy', 'r2']])
-    assert.deepEqual(d[1].avisos.map((x) => [x.evento, x.reciboId]), [['vence_hoy_resumen', null]])
+    assert.deepEqual(d[1].avisos.map((x) => [x.evento, x.reciboId]), ['r1', 'r2', 'r3', 'r4'].map(id => ['vence_hoy', id]))
     assert.deepEqual(d[0].suscripcion.keys, { p256dh: P256, auth: AUTH })
   })
 })
@@ -102,12 +102,13 @@ describe('envío diario', () => {
       llamadas,
       async notificacionesActivas() { return activas },
       async avisosDelDia(fecha) { llamadas.fecha = fecha; return filas },
-      async reservar(p) {
-        llamadas.reservas.push(p)
-        const clave = `${p.suscripcionId}:${p.reciboId}`
-        return reservas[clave] ?? { id: `e_${llamadas.reservas.length}`, intento: 1, reservado: true }
+      async reservarCron(suscripcionId, usuarioId, fecha, recibos) {
+        const reciboId = recibos[0]
+        llamadas.reservas.push({ suscripcionId, usuarioId, fecha, reciboId })
+        const resultado = reservas[`${suscripcionId}:${reciboId}`]
+        return resultado?.reservado === false ? { grupo: null, reservados: [] } : { grupo: `e_${llamadas.reservas.length}`, reservados: recibos }
       },
-      async finalizar(id, estado, codigo) { llamadas.finales.push([id, estado, codigo]) },
+      async finalizarLote(id, usuario, estado, codigo) { llamadas.finales.push([id, estado, codigo]) },
     }
   }
   const fila = (s, r) => ({ suscripcion_id: s, usuario_id: 'u1', endpoint: `https://fcm.googleapis.com/${s}`, p256dh: P256, auth: AUTH, recibo_id: r })

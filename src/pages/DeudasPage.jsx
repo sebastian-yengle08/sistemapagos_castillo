@@ -52,9 +52,8 @@ export function DeudasPage() {
         titulo="Obligaciones"
         texto="Obligaciones impagas del mes actual y de meses anteriores."
       >
-        <Link to="/pagos" className={claseBoton('secundario')}>Ver pagos registrados</Link>
         {perfil === 'asistente' && (
-          <Link to="/recibos/nuevo" state={{ origen: `${ubicacion.pathname}${ubicacion.search}` }} className={claseBoton('primario')}>
+          <Link to="/recibos/nuevo" state={{ origen: `${ubicacion.pathname}${ubicacion.search}`, fondo: ubicacion }} className={claseBoton('primario')}>
             <Plus size={18} aria-hidden="true" /> Nueva obligación
           </Link>
         )}
@@ -127,7 +126,7 @@ export function DeudasPage() {
             compacto
             icono={hayFiltros ? SearchX : CheckCircle2}
             titulo={hayFiltros ? 'Sin resultados para estos filtros' : 'No hay obligaciones pendientes'}
-            texto={hayFiltros ? 'Prueba con otra búsqueda o limpia los filtros.' : 'Las obligaciones pagadas se consultan en pagos registrados.'}
+            texto={hayFiltros ? 'Prueba con otra búsqueda o limpia los filtros.' : 'Las obligaciones pagadas se detallan en el reporte mensual PDF.'}
           >
             {hayFiltros && <Boton variante="secundario" onClick={limpiarFiltros}>Limpiar filtros</Boton>}
           </Vacio>

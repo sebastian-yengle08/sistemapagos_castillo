@@ -13,6 +13,45 @@ Supabase local y Checkout API Payments Sandbox de Ríos. El gerente reserva el i
 
 La etapa 3.4.A.5 confirmó una captura y una cancelación en Sandbox de Ríos. Sus IDs quedan como evidencia en el handoff de la PoC. La búsqueda por referencia omitió incluso un pago conocido y confirmado por GET. La etapa 3.4.B mantiene el bloqueo ante una búsqueda vacía o ambigua. La demostración de producción tiene veredicto NO-GO.
 
+## Reconciliación de migraciones 00013 y 00014
+
+Ensayo con Supabase CLI 3.5.0 en una instancia local aislada: se aplicaron y registraron 00001–00012 y 00015–00018; después se añadieron los archivos 00013 y 00014 al directorio local de migraciones. El dry-run de `db push --include-all --skip-vault` identificó exclusivamente esos dos archivos. La ejecución los aplicó y registró; `migration list` mostró las 18 versiones coincidentes y un segundo dry-run informó `upToDate: true` y lista vacía. Las filas sintéticas completas de proveedores, recibos, pagos, suscripciones y eventos fueron idénticas antes y después. Se verificaron permisos y triggers, edición de proveedor, pago manual, evento push y reserva push idempotente. El ensayo no inspeccionó producción ni prueba la compatibilidad con modificaciones no conocidas de su esquema.
+
+### Procedimiento para producción — pendiente de autorización
+
+Usar PowerShell desde la raíz de este worktree, con los 18 archivos revisados y Supabase CLI 3.5.0. El operador debe obtener el identificador exacto del proyecto productivo por un canal confiable y asignarlo a `$projectRef`; no utilizar un enlace implícito ni una URL con credenciales en la línea de comandos. Confirmar que el interruptor de pagos directos esté desactivado. Preparar y verificar un respaldo recuperable y acordar una ventana y responsable de recuperación antes de cualquier aplicación.
+
+1. Consultar el historial sin modificarlo:
+
+   ```powershell
+   $projectRef = '<REFERENCIA_PRODUCTIVA_VERIFICADA>'
+   npx.cmd --yes supabase@3.5.0 migration list --remote=$projectRef
+   ```
+
+2. Comparar el resultado con los archivos locales y el esquema real. Proceder solo si están registradas exactamente las versiones esperadas, faltan 20261211000013 y 20261213000014, y se ha confirmado que sus cambios SQL nunca se aplicaron manualmente. Si hay discrepancias, migraciones adicionales no revisadas o evidencia de aplicación parcial, detenerse y diagnosticar; no marcar versiones como aplicadas para ocultar diferencias.
+3. Ejecutar el dry-run y comprobar que el destino es el proyecto identificado y que la lista contiene **solo** los dos archivos esperados:
+
+   ```powershell
+   npx.cmd --yes supabase@3.5.0 db push --remote=$projectRef --include-all --skip-vault --dry-run
+   ```
+
+4. Tras la autorización explícita de producción y únicamente si el dry-run coincide, aplicar con los mismos parámetros:
+
+   ```powershell
+   npx.cmd --yes supabase@3.5.0 db push --remote=$projectRef --include-all --skip-vault --yes
+   ```
+
+5. Verificar las 18 versiones, ausencia de pendientes y funcionamiento de proveedores, pagos manuales y push mediante comprobaciones acordadas sin iniciar cobros:
+
+   ```powershell
+   npx.cmd --yes supabase@3.5.0 migration list --remote=$projectRef
+   npx.cmd --yes supabase@3.5.0 db push --remote=$projectRef --include-all --skip-vault --dry-run
+   ```
+
+   El historial debe mostrar las 18 versiones locales coincidentes y el dry-run ninguna migración pendiente. Conservar la salida, contrastar permisos, funciones y triggers y comparar los datos y métricas de control con el estado anterior.
+
+6. Ante errores, interrupción, cambios inesperados o discrepancias, detener la operación y mantener desactivados los pagos directos. Inspeccionar historial y esquema antes de reintentar: una ejecución pudo completar alguna migración aunque se haya perdido la respuesta. Si es necesaria una restauración, seguir el procedimiento probado de recuperación desde el respaldo con el responsable; no ejecutar `db reset` ni `migration repair` en producción como solución automática. Usar `migration repair` solo tras verificar por separado el estado real del esquema y aprobar una reconciliación específica.
+
 Las cuotas de préstamos se excluyen de esta modalidad. Su registro manual aplica reglas adicionales de orden, mora y fechas. Para la demo, crear una obligación sintética ordinaria, pendiente, en PEN, asociada al UUID del proveedor Ríos en Supabase local.
 
 ## Preparación local
@@ -23,6 +62,7 @@ Las cuotas de préstamos se excluyen de esta modalidad. Su registro manual aplic
 
 | Variable del servidor | Valor local |
 | --- | --- |
+| `DIRECT_PAYMENTS_ENABLED` | `true` habilita reserva, captura y cancelación únicamente en el entorno sandbox local; cualquier otro valor o ausencia las bloquea. Las consultas y la conciliación permanecen disponibles. |
 | `SUPABASE_URL` (o `VITE_SUPABASE_URL`) | `http://127.0.0.1:55321` |
 | `VITE_SUPABASE_ANON_KEY` | Clave pública de la instancia local |
 | `SUPABASE_SERVICE_ROLE_KEY` | Clave de servicio de la instancia local |

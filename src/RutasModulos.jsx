@@ -7,7 +7,6 @@ import Layout from './components/Layout'
 import { DeudasPage } from './pages/DeudasPage'
 import ReciboFormPage from './pages/ReciboFormPage'
 import ReciboDetallePage from './pages/ReciboDetallePage'
-import PagosPage from './pages/PagosPage'
 import { ProveedoresPage } from './pages/AdministracionDemoPages'
 import PrestamosPage from './pages/PrestamosPage'
 import PrestamoFormPage from './pages/PrestamoFormPage'
@@ -37,7 +36,9 @@ export default function RutasModulos() {
         <Route path="dashboard" element={datos.estado === 'listo' ? <DashboardPage /> : <EstadoDatos datos={datos} />} />
         <Route path="*" element={<ModulosPendientesPage />} />
         <Route path="deudas" element={datos.estado === 'listo' ? <DeudasPage /> : <EstadoDatos datos={datos} />} />
-        <Route path="pagos" element={datos.estado === 'listo' ? <PagosPage /> : <EstadoDatos datos={datos} />} />
+        {/* Las obligaciones pagadas solo se consultan en el reporte mensual PDF: la antigua ruta redirige. */}
+        <Route path="pagos" element={<Navigate to="/deudas" replace />} />
+        <Route path="pagos/*" element={<Navigate to="/deudas" replace />} />
         <Route path="proveedores" element={datos.estado === 'listo' ? <ProveedoresPage /> : <EstadoDatos datos={datos} />} />
         <Route path="prestamos" element={datos.estado === 'listo' ? <PrestamosPage /> : <EstadoDatos datos={datos} />} />
         <Route path="prestamos/nuevo" element={<SoloAsistente>{datos.estado === 'listo' ? <PrestamoFormPage /> : <EstadoDatos datos={datos} />}</SoloAsistente>} />
@@ -54,7 +55,12 @@ export default function RutasModulos() {
         <Route path="recibos/:id" element={datos.estado === 'listo' ? <ReciboDetallePage /> : <EstadoDatos datos={datos} />} />
       </Route>
     </Routes>
-    {fondo && datos.estado === 'listo' && <Routes><Route path="recibos/:id" element={<ReciboDetallePage />} /></Routes>}
+    {fondo && datos.estado === 'listo' && <Routes>
+      <Route path="recibos/nuevo" element={<SoloAsistente><ReciboFormPage /></SoloAsistente>} />
+      <Route path="prestamos/nuevo" element={<SoloAsistente><PrestamoFormPage /></SoloAsistente>} />
+      <Route path="recibos/:id" element={<ReciboDetallePage />} />
+      <Route path="*" element={null} />
+    </Routes>}
   </>
 }
 function EstadoDatos({ datos }) {

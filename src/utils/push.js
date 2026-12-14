@@ -1,6 +1,6 @@
 // Avisos en el dispositivo (Web Push), lado del navegador. Basado en la rama feat/avisos-push, adaptado:
 // la activación la pide el usuario con un botón, y el dispositivo solo cuenta como activo cuando el servidor
-// confirmó la suscripción entregando un aviso de prueba (api/avisos-push.js).
+// confirmó la suscripción tras la aceptación del aviso por el servicio push (api/avisos-push.js).
 import { cliente } from '../auth/cliente'
 import { bytesDeBase64url, derivarEstado, mismaClave, motivoIncompatible } from './pushEstado'
 
@@ -88,8 +88,8 @@ export async function activarAvisos({ reemplazar = false } = {}) {
   try {
     await pedir({ accion: 'suscribir', suscripcion: sub.toJSON() })
   } catch (e) {
-    // Sin confirmación del servidor no queda nada activo a medias en el navegador (salvo que sea de otra cuenta)
-    if (e.codigo !== 'suscripcion_ajena') await sub.unsubscribe().catch(() => {})
+    // No anular cuando otro envío está en curso o su resultado es incierto.
+    if (!['suscripcion_ajena', 'aviso_pendiente'].includes(e.codigo)) await sub.unsubscribe().catch(() => {})
     throw e
   }
 }

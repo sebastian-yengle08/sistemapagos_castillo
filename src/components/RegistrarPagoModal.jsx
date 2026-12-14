@@ -1,15 +1,31 @@
 // HU-03: ventana para registrar el pago, con los datos ya llenados y la FOTO DEL VOUCHER.
 // Con modo="corregir" sirve para corregir un pago ya registrado (recibo Pagado).
+// Tiene dos pasos en la MISMA ventana: el formulario y la verificación del comprobante contra los datos.
+// Nada se sube ni se registra hasta pulsar Confirmar en la verificación.
 import { useEffect, useRef, useState } from 'react'
-import { Camera, CheckCircle2, ImagePlus, Loader2 } from 'lucide-react'
+import { ArrowLeft, Camera, CheckCircle2, ImagePlus, Loader2 } from 'lucide-react'
 import { Boton, Campo, Chip, Ventana, claseInput } from './ui'
+import VistaComprobante, { useComprobanteGuardado } from './VistaComprobante'
 import { MEDIOS } from '../config/constantes'
 import { operaciones, refrescarDatos } from '../data/datosReales'
+import { useDatos } from '../data/useDatos'
 import { comprimirImagen, hashBlob } from '../utils/imagen'
-import { formatoFecha, hoyISO, FECHA_MINIMA, fechaEnRango } from '../utils/fechas'
+import { formatoFecha, hoyISO } from '../utils/fechas'
 import { formatoSoles, leerMonto } from '../utils/dinero'
 import { soloMontoCuota } from '../utils/validacion'
 import { interesDePago } from '../utils/prestamos'
+import { textoCuota, validarPago } from '../utils/pago'
+
+const NOMBRE_POR_TIPO = { Servicio: 'Servicio', Proveedor: 'Proveedor', Impuesto: 'Impuesto' }
+
+function Dato({ etiqueta, children, destacado = false }) {
+  return (
+    <div className={`flex items-baseline justify-between gap-4 border-b border-borde py-2.5 ${destacado ? 'border-b-0 pt-3' : ''}`}>
+      <dt className={destacado ? 'font-semibold text-tinta' : 'text-sm text-suave'}>{etiqueta}</dt>
+      <dd className={`min-w-0 break-words text-right font-semibold text-tinta ${destacado ? 'text-xl text-brand' : ''}`}>{children}</dd>
+    </div>
+  )
+}
 
 export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerrar }) {
   const corrigiendo = modo === 'corregir'
@@ -77,6 +93,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
     setProcesando(false)
   }
   const vista = fotoNueva?.vista ?? null
+  const [imagenFallida, setImagenFallida] = useState(false)
 
   function mantenerFotoActual() {
     setFotoNueva(null)
@@ -84,20 +101,51 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
     setErrores((x) => ({ ...x, foto: undefined }))
   }
 
-  async function confirmar() {
-    if (enviando.current || incierto || fotoRechazada) return
-    const e = {}
-    if (!(totalPagado > 0)) e.monto = 'El monto pagado debe ser mayor a cero.'
-    else if (!corrigiendo && totalPagado < montoBase) e.monto = `El monto pagado no puede ser menor al monto ${esCuota ? 'de la cuota' : 'del recibo'} (${formatoSoles(montoBase)}).`
-    if (agregarInteres && interesTexto !== '' && !Number.isFinite(interesNum)) e.interes = 'Escribe un monto válido para la mora o interés.'
-    else if (agregarInteres && interesNum < 0) e.interes = 'La mora o interés no puede ser negativo.'
-    else if (agregarInteres && interesNum > montoBase) e.interes = 'La mora o interés no puede ser mayor al monto de la cuota. Revisa que no tenga un dígito de más.'
-    if (!fecha) e.fecha = 'Elige la fecha de pago.'
-    else if (fecha > hoy) e.fecha = 'La fecha de pago no puede ser posterior a hoy.'
-    if (!medio) e.medio = 'Elige cómo se pagó.'
-    if (!fotoNueva && !fotoGuardada) e.foto = 'Sube el comprobante.'
+  // Paso actual: 'formulario' o 'verificacion'. Al cambiar de paso, el foco va al título del paso.
+  const [paso, setPaso] = useState('formulario')
+  const tituloPaso = useRef(null)
+  const primerPaso = useRef(true)
+  useEffect(() => {
+    if (primerPaso.current) { primerPaso.current = false; return }
+    tituloPaso.current?.focus()
+  }, [paso])
+
+  const { prestamos = [], proveedores = [] } = useDatos() ?? {}
+  // Al corregir sin foto nueva, la verificación muestra la foto ya guardada.
+  const guardado = useComprobanteGuardado(paso === 'verificacion' && !fotoNueva && fotoGuardada ? fotoGuardada.path : undefined)
+
+  const validar = () => validarPago({ totalPagado, montoBase, corrigiendo, esCuota, agregarInteres, interesTexto, interesNum, fecha, hoy, medio, tieneFoto: !!(fotoNueva || fotoGuardada) })
+
+  // "Revisar pago": solo pasa a la verificación si los datos son válidos. No sube ni registra nada.
+  function revisar() {
+    if (enviando.current || incierto || fotoRechazada || procesando) return
+    const e = validar()
     setErrores(e)
     if (Object.keys(e).length) return
+    setImagenFallida(false)
+    setPaso('verificacion')
+  }
+
+  function volverAlFormulario() {
+    if (enviando.current) return
+    setPaso('formulario')
+  }
+
+  function cambiarComprobante() {
+    if (enviando.current) return
+    setPaso('formulario')
+    galeria.current?.click()
+  }
+
+  async function confirmar() {
+    if (paso !== 'verificacion' || enviando.current || incierto || fotoRechazada) return
+    const e = validar()
+    if (Object.keys(e).length) {
+      setErrores(e)
+      setPaso('formulario')
+      return
+    }
+    setErrores({})
 
     enviando.current = true
     setGuardando(true)
@@ -149,9 +197,14 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
     )
   }
 
-  return (
-    <Ventana abierta onCerrar={guardando ? undefined : onCerrar} titulo={corrigiendo ? 'Corregir pago' : 'Registrar pago'}>
-      <h2 className="text-2xl font-bold">{corrigiendo ? 'Corregir pago' : 'Registrar pago'}</h2>
+  const botonActualizar = incierto && <Boton onClick={async () => { await refrescarDatos({ silencioso: true }); onCerrar() }}>Actualizar estado</Boton>
+  const enVerificacion = paso === 'verificacion'
+  const tituloFormulario = corrigiendo ? 'Corregir pago' : 'Registrar pago'
+  const tituloVerificacion = corrigiendo ? 'Revisar corrección' : 'Revisar pago'
+
+  const formulario = (
+    <>
+      <h2 ref={tituloPaso} tabIndex={-1} className="text-2xl font-bold text-tinta outline-none">{tituloFormulario}</h2>
 
       <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-brand/10 p-4">
         <div className="min-w-0">
@@ -264,8 +317,6 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
           <p className="mb-1.5 text-base font-semibold" id="lbl-foto">
             Comprobante (PDF o imagen)
           </p>
-          <input ref={camara} type="file" accept="image/*" capture="environment" className="hidden" onChange={elegirFoto} aria-labelledby="lbl-foto" />
-          <input ref={galeria} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={elegirFoto} aria-labelledby="lbl-foto" />
           {vista || fotoGuardada ? (
             <div className="flex items-center gap-3 rounded-2xl border border-borde bg-slate-900/[.03] p-3">
               {vista && fotoNueva.blob.type !== 'application/pdf' ? <img src={vista} alt="Comprobante" className="h-24 w-24 shrink-0 rounded-xl border border-borde object-cover" /> : <span>Comprobante {vista ? 'seleccionado' : 'actual'}</span>}
@@ -301,7 +352,74 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
           </p>
         )}
 
-        {incierto && <Boton onClick={async () => { await refrescarDatos({ silencioso: true }); onCerrar() }}>Actualizar estado</Boton>}
+        {botonActualizar}
+        <Boton variante="primario" grande onClick={revisar} disabled={guardando || procesando || fotoRechazada || incierto}>
+          {corrigiendo ? 'Revisar corrección' : 'Revisar pago'}
+        </Boton>
+      </div>
+    </>
+  )
+
+  // Datos a cotejar con el comprobante
+  const prestamo = esCuota ? prestamos.find((p) => p.id === recibo.prestamoId) : null
+  const proveedor = recibo.tipo === 'Proveedor' ? proveedores.find((p) => p.id === recibo.proveedorId) : null
+  const cuotaTexto = textoCuota(recibo, prestamos)
+  const mora = corrigiendo ? interesGuardado : interesValido ? interesNum : 0
+  const archivoNuevo = fotoNueva
+    ? { url: fotoNueva.vista, pdf: fotoNueva.blob.type === 'application/pdf', extension: fotoNueva.blob.type === 'application/pdf' ? 'pdf' : 'jpg' }
+    : null
+  const archivo = archivoNuevo ?? (guardado.situacion === 'listo' ? guardado.archivo : null)
+  const altComprobante = `Comprobante del pago a ${recibo.empresa}`
+
+  const verificacion = (
+    <div className="voucher-check">
+      <h2 ref={tituloPaso} tabIndex={-1} className="text-2xl font-bold text-tinta outline-none">{tituloVerificacion}</h2>
+      <p className="mt-1 text-suave">Revisa que el comprobante coincida con estos datos antes de confirmar.</p>
+
+      <div className="mt-4 grid gap-5 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section aria-label="Comprobante" className="min-w-0">
+          {archivo && !imagenFallida ? (
+            <VistaComprobante archivo={archivo} alt={altComprobante} onError={() => (archivoNuevo ? setImagenFallida(true) : guardado.marcarNoDisponible())} className="[&_.voucher-actions]:mt-0" />
+          ) : !archivoNuevo && guardado.situacion === 'cargando' && !imagenFallida ? (
+            <p role="status" className="voucher-message mt-0">Cargando comprobante…</p>
+          ) : (
+            <p role="alert" className="voucher-message mt-0">No se pudo mostrar el comprobante. Vuelve y elige el archivo otra vez antes de confirmar.</p>
+          )}
+        </section>
+
+        <section aria-label="Datos del pago" className="min-w-0">
+          <dl className="rounded-2xl border border-borde bg-sup px-4 py-1">
+            <Dato etiqueta="Tipo de obligación">{recibo.tipo || (esCuota ? 'Préstamo' : '—')}</Dato>
+            <Dato etiqueta={esCuota ? 'Entidad del préstamo' : (NOMBRE_POR_TIPO[recibo.tipo] ?? 'Empresa')}>{recibo.empresa || prestamo?.entidad}</Dato>
+            {recibo.codigo && <Dato etiqueta={esCuota ? 'Código de la cuota' : recibo.tipo === 'Servicio' ? 'Código o número de suministro' : 'Código'}>{recibo.codigo}</Dato>}
+            {cuotaTexto && <Dato etiqueta="Cuota">{cuotaTexto}</Dato>}
+            {recibo.titular && <Dato etiqueta="Titular">{recibo.titular}</Dato>}
+            {recibo.concepto && <Dato etiqueta="Concepto">{recibo.concepto}</Dato>}
+            {proveedor?.documento && <Dato etiqueta="RUC o documento">{proveedor.documento}</Dato>}
+            <Dato etiqueta="Fecha de vencimiento">{formatoFecha(recibo.fechaLimite)}</Dato>
+            <Dato etiqueta={esCuota ? 'Monto de la cuota' : 'Monto del recibo'}>{formatoSoles(montoBase)}</Dato>
+            {mora > 0 && <Dato etiqueta="Mora o interés">{formatoSoles(mora)}</Dato>}
+            <Dato etiqueta="Fecha de pago">{formatoFecha(fecha)}</Dato>
+            <Dato etiqueta="Medio de pago">{medio}</Dato>
+            <Dato etiqueta="Total a registrar" destacado>{formatoSoles(totalPagado)}</Dato>
+          </dl>
+        </section>
+      </div>
+
+      {(errores.foto || errores.general) && (
+        <p role="alert" className="mt-4 rounded-xl border border-venc-bd bg-venc-bg px-4 py-3 font-semibold text-venc-tx">
+          {errores.general || errores.foto}
+        </p>
+      )}
+
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-5 flex flex-col gap-2 border-t border-borde bg-sup2 px-5 py-4 sm:-mx-6 sm:-mb-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-6">
+        {botonActualizar}
+        <Boton onClick={volverAlFormulario} disabled={guardando}>
+          <ArrowLeft size={18} aria-hidden="true" /> Volver y corregir
+        </Boton>
+        <Boton variante="fantasma" onClick={cambiarComprobante} disabled={guardando}>
+          <ImagePlus size={18} aria-hidden="true" /> Cambiar comprobante
+        </Boton>
         <Boton variante="primario" grande onClick={confirmar} disabled={guardando || procesando || fotoRechazada || incierto}>
           {guardando ? (
             <>
@@ -314,6 +432,21 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
           )}
         </Boton>
       </div>
+    </div>
+  )
+
+  return (
+    <Ventana
+      abierta
+      onCerrar={guardando ? undefined : enVerificacion ? volverAlFormulario : onCerrar}
+      titulo={enVerificacion ? tituloVerificacion : tituloFormulario}
+      ancho={enVerificacion ? 'max-w-5xl' : 'max-w-lg'}
+    >
+      {/* Los selectores de archivo viven fuera de los pasos para que "Cambiar comprobante" pueda abrirlos. */}
+      <input ref={camara} type="file" accept="image/*" capture="environment" className="hidden" onChange={elegirFoto} aria-labelledby="lbl-foto" />
+      <input ref={galeria} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={elegirFoto} aria-labelledby="lbl-foto" />
+      <p role="status" className="sr-only">{guardando ? 'Guardando…' : ''}</p>
+      {enVerificacion ? verificacion : formulario}
     </Ventana>
   )
 }

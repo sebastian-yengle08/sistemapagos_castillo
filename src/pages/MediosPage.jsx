@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { useDatos } from '../data/useDatos'
 import { operaciones, refrescarDatos } from '../data/datosReales'
 import { Boton, EncabezadoPagina, Tarjeta, Ventana, claseBoton, claseInput } from '../components/ui'
+import { configDirecto } from '../pagoDirecto/cliente'
 
 const vacio = { alias: '', tipo: 'tarjeta', marca: 'Visa', ultimos4: '' }
 export default function MediosPage() {
@@ -31,14 +32,14 @@ export default function MediosPage() {
     finally { bloqueo.current = false; setOcupado(false) }
   }
   return <div className="operations-page">
-    <EncabezadoPagina titulo="Medios de pago" texto={gerente ? 'Metadatos informativos de las tarjetas. Las reservas para pago directo se gestionan en autorizaciones.' : 'Metadatos informativos de las tarjetas.'}>
-      {gerente && <Link to="/metodos/autorizaciones" className={claseBoton('secundario')}><ShieldCheck size={18} aria-hidden="true" /> Gestionar autorizaciones</Link>}
+    <EncabezadoPagina titulo="Medios de pago" texto="Registro administrativo informativo. Activo no significa vinculado ni autorizado para pagos.">
+      {gerente && configDirecto.ok && <Link to="/metodos/autorizaciones" className={claseBoton('secundario')}><ShieldCheck size={18} aria-hidden="true" /> Gestionar autorizaciones de prueba</Link>}
     </EncabezadoPagina>
     <div className="wallet-layout"><section className="wallet-stage">
       {actual ? <><div className={`wallet-stack ${direccion < 0 ? 'is-previous' : 'is-next'}`} key={actual.id} onTouchStart={e => { tactil.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }} onTouchEnd={e => { if (!tactil.current) return; const dx = e.changedTouches[0].clientX - tactil.current.x, dy = e.changedTouches[0].clientY - tactil.current.y; tactil.current = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) mover(dx < 0 ? 1 : -1) }}>
         {siguiente && <div className="wallet-back"><span>{siguiente.marca || siguiente.tipo}</span></div>}
         <div className={`wallet-card ${actual.tipo === 'tarjeta' ? '' : 'wallet-digital'}`}><div className="wallet-card-head"><span>Pagos Castillo</span><strong>{actual.marca || actual.tipo}</strong></div>{actual.tipo === 'tarjeta' ? <div className="wallet-chip" /> : <div className="wallet-symbol">◇</div>}<div className="wallet-number">{actual.ultimos4 ? `••••  ••••  ••••  ${actual.ultimos4}` : '••••'}</div><div className="wallet-card-head"><span>{actual.alias}</span><span>{actual.estado === 'activo' ? 'Activo' : 'Inactivo'}</span></div></div>
-      </div><div className="wallet-selection"><div><h2>{actual.alias}</h2><p>Solo informativo · sin vinculación</p>{actual.predeterminado && <span className="wallet-default"><Star size={13} /> Predeterminado</span>}</div></div>
+      </div><div className="wallet-selection"><div><h2>{actual.alias}</h2><p>Registro administrativo · sin vinculación ni autorización financiera</p>{actual.predeterminado && <span className="wallet-default"><Star size={13} /> Predeterminado</span>}</div></div>
       {activos.length > 1 && <div className="wallet-navigation"><button type="button" aria-label="Medio anterior" onClick={() => mover(-1)}><ChevronLeft /></button><span>{indice + 1} / {activos.length}</span><button type="button" aria-label="Medio siguiente" onClick={() => mover(1)}><ChevronRight /></button></div>}</> : <div className="wallet-empty"><h2>Sin medios activos</h2></div>}
       {gerente && <Boton variante="primario" onClick={() => { setError(''); setAbierto(true) }}>Agregar medio</Boton>}
     </section><Tarjeta className="wallet-list"><h2 className="p-5 text-xl font-bold">Medios registrados</h2>{medios.map(m => <div key={m.id} className="wallet-method-row border-t border-borde p-4">

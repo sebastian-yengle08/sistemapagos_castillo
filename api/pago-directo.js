@@ -69,6 +69,7 @@ export function crearManejador({env=process.env,dependencias}={}) {
       if ((b.accion==='reservar' && (typeof b.reciboId!=='string' || b.reciboId.length>100 || !tarjetaValida(b.tarjeta) || b.transaccionId!==undefined)) ||
         (b.accion!=='reservar' && (!UUID.test(b.transaccionId ?? '') || b.reciboId!==undefined || b.tarjeta!==undefined)) ||
         (b.accion==='reservar' && !b.reciboId)) return enviar(res,400,{ok:false,codigo:'solicitud_invalida'})
+      if (b.accion!=='conciliar' && env.DIRECT_PAYMENTS_ENABLED!=='true') return enviar(res,503,{ok:false,codigo:'pagos_directos_deshabilitados'})
       const servicio=dependencias?.servicio ? dependencias.servicio(repo) : crearServicioDirecto({repo,mp:dependencias?.mp ?? crearMercadoPago({accessToken:env.MP_RIOS_SANDBOX_ACCESS_TOKEN}),proveedor:env.MP_RIOS_PROVEEDOR_ID,collector:env.MP_RIOS_SANDBOX_COLLECTOR_ID})
       const datos=b.accion==='reservar' ? await servicio.reservar(b.reciboId,v.usuarioId,b.tarjeta) : b.accion==='conciliar' ? await servicio.conciliar(b.transaccionId,v.usuarioId) : await servicio.mutar(b.transaccionId,b.accion==='capturar' ? 'captura' : 'cancelacion',v.usuarioId)
       return enviar(res,200,{ok:true,datos:mostrar(datos)})
