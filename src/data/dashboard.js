@@ -8,9 +8,19 @@ export function sumarMontos(recibos) {
 export function resumenDashboard(recibos, hoy) {
   const pendientes = deudasVisibles(recibos, hoy)
   const total = sumarMontos(pendientes)
-  const meses = Array.from({ length: 12 }, (_, i) => {
-    const mes = sumarMeses(hoy, i - 11).slice(0, 7)
-    return { mes, total: sumarMontos(recibos.filter(r => r.fechaLimite.startsWith(mes))) }
-  })
+  const meses = Array.from({ length: 12 }, (_, i) => composicionMes(recibos, sumarMeses(hoy, i - 11).slice(0, 7)))
   return { pendientes, total, meses }
+}
+
+/**
+ * Composición de un mes por VENCIMIENTO: el mismo conjunto de obligaciones se divide en pagadas y pendientes,
+ * con su importe original (no el monto del pago efectivo ni la fecha de pago). total === pagado + pendiente,
+ * calculado en céntimos para que la suma sea exacta.
+ */
+export function composicionMes(recibos, mes) {
+  const delMes = recibos.filter(r => r.fechaLimite?.startsWith(mes))
+  const centimos = lista => lista.reduce((s, r) => s + Math.round(Number(r.monto || 0) * 100), 0)
+  const pagadoC = centimos(delMes.filter(r => r.estado === 'Pagado'))
+  const pendienteC = centimos(delMes.filter(r => r.estado !== 'Pagado'))
+  return { mes, total: (pagadoC + pendienteC) / 100, pagado: pagadoC / 100, pendiente: pendienteC / 100, totalCentimos: pagadoC + pendienteC, pagadoCentimos: pagadoC, pendienteCentimos: pendienteC }
 }

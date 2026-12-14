@@ -3,14 +3,15 @@
 //    Consulta los vencimientos reales, envía por Web Push y registra cada resultado en push_envios (idempotente).
 //  · Dispositivo: POST con la sesión de Supabase (Authorization: Bearer <token>), gerente o asistente:
 //      { accion: 'estado', endpoint }      → 'confirmada' | 'pendiente' | 'ajena' | 'inexistente'
-//      { accion: 'suscribir', suscripcion } → registra, envía un aviso de prueba y solo entonces la confirma
+//      { accion: 'suscribir', suscripcion } → envía vencimiento o confirmación y solo entonces la confirma
 //      { accion: 'quitar', endpoint }       → elimina la suscripción del dispositivo (solo si es del usuario)
 // Variables del servidor: VAPID_PUBLIC_KEY (o VITE_VAPID_PUBLIC_KEY), VAPID_PRIVATE_KEY, VAPID_SUBJECT, CRON_SECRET,
 // SUPABASE_SERVICE_ROLE_KEY, VITE_SUPABASE_URL (o SUPABASE_URL) y VITE_SUPABASE_ANON_KEY. Ver docs/backend/avisos-push.md.
 import { leerCuerpo, mismoSecreto, responder, tokenBearer } from './_lib/http.js'
-import { CARGA_PRUEBA, endpointValido, enviarAvisosDelDia, enviarConReintento, validarSuscripcion } from './_lib/push.js'
+import { CARGA_PRUEBA, cargaAviso, endpointValido, enviarAvisosDelDia, enviarConReintento, fechaLima, ttlHastaFinDelDia, validarSuscripcion } from './_lib/push.js'
 import { crearEmisor, leerVapid } from './_lib/emisorPush.js'
 import { clienteServicio, crearRepositorioPush, urlSupabase, verificarSesion } from './_lib/repositorio.js'
+import { procesarEventos } from './_lib/eventosPush.js'
 
 // Solo códigos cortos: nunca endpoints, claves, tokens ni datos de obligaciones
 const registrar = (origen) => (etapa, codigo) => console.error(`[avisos-push] ${origen} ${etapa}: ${codigo}`)
@@ -23,9 +24,10 @@ const MENSAJES = {
   servicio_no_admitido: 'Este navegador usa un servicio de avisos no admitido.',
   suscripcion_ajena: 'Este dispositivo tiene los avisos activados con otra cuenta.',
   limite_dispositivos: 'Tu cuenta ya tiene 10 dispositivos con avisos. Desactiva alguno antes de agregar otro.',
-  prueba_fallida: 'No se pudo entregar el aviso de prueba a este dispositivo. Los avisos no se activaron.',
+  prueba_fallida: 'El servicio de avisos no aceptó el envío a este dispositivo. Vuelve a intentarlo.',
   vapid_rechazada: 'El servicio de avisos rechazó la configuración del servidor. Los avisos no se activaron.',
   solicitud_invalida: 'Solicitud inválida.',
+  aviso_pendiente: 'No se pudo confirmar el aviso de vencimiento. Vuelve a intentarlo más tarde.',
 }
 const error = (res, http, codigo) => responder(res, http, { ok: false, codigo, error: MENSAJES[codigo] ?? 'No se pudo completar la operación.' })
 
@@ -45,7 +47,9 @@ export function crearManejador({ env = process.env, ahora = () => new Date(), de
         if (!recibido || !mismoSecreto(recibido, env.CRON_SECRET)) return responder(res, 401, { ok: false, codigo: 'no_autorizado' })
         const vapid = leerVapid(env)
         if (!baseLista() || !vapid.ok) { registrar('programado')('configuracion', 'incompleta'); return responder(res, 503, { ok: false, codigo: 'configuracion_incompleta' }) }
-        const r = await enviarAvisosDelDia({ repo: deps.repo(), emisor: deps.emisor(vapid.vapid), ahora: ahora(), log: registrar('programado') })
+        const repo = deps.repo(), emisor = deps.emisor(vapid.vapid), instante = ahora()
+        if (repo.reclamarEventos) await procesarEventos({ repo, emisor, ahora: instante, log: registrar('recuperacion') })
+        const r = await enviarAvisosDelDia({ repo, emisor, ahora: instante, log: registrar('programado') })
         // 200 aunque haya fallos: quedan registrados en push_envios y Vercel no reintenta por su cuenta
         return responder(res, 200, { ok: true, ...r })
       }
@@ -82,8 +86,23 @@ export function crearManejador({ env = process.env, ahora = () => new Date(), de
             if (codigo === 'suscripcion_invalida') return error(res, 400, codigo)
             throw e
           }
-          // El aviso de prueba recorre el mismo camino que el real: solo si el servicio push lo acepta, se confirma
-          const envio = await enviarConReintento(deps.emisor(vapid.vapid), { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          const instante = ahora()
+          const fecha = fechaLima(instante)
+          const emisor = deps.emisor(vapid.vapid)
+          const destino = { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }
+          const pendientes = await repo.vencimientosActivacion(id, v.usuarioId, fecha)
+          if (pendientes.length) {
+            const lote = await repo.reservarLote(id, v.usuarioId, fecha, pendientes)
+            if (!lote?.reservados?.length) return error(res, 409, 'aviso_pendiente')
+            const ids = lote.reservados
+            const carga = cargaAviso(ids.length === 1 ? { evento: 'vence_hoy', reciboId: ids[0], fecha } : { evento: 'vence_hoy_resumen', cantidad: ids.length, fecha })
+            const envio = await enviarConReintento(emisor, destino, carga, { TTL: ttlHastaFinDelDia(instante), urgency: 'high' })
+            try { await repo.finalizarLote(lote.grupo, v.usuarioId, envio.estado, envio.codigo) }
+            catch { registrar('dispositivo')('finalizar', 'reserva_incierta'); return error(res, 503, 'aviso_pendiente') }
+            if (envio.estado !== 'enviado') return error(res, 502, envio.estado === 'incierto' ? 'aviso_pendiente' : envio.codigo === 'vapid_rechazada' ? 'vapid_rechazada' : 'prueba_fallida')
+            return responder(res, 200, { ok: true, estado: 'confirmada' })
+          }
+          const envio = await enviarConReintento(emisor, destino,
             CARGA_PRUEBA, { TTL: 600, urgency: 'high' })
           if (envio.estado !== 'enviado') {
             registrar('dispositivo')('prueba', envio.codigo)

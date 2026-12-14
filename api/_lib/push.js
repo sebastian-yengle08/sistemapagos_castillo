@@ -72,7 +72,7 @@ export function horaLima(ahora = new Date()) {
 /** Segundos hasta el fin del día en Lima (UTC−5 fijo): un aviso de "vence hoy" no debe llegar mañana. */
 export function ttlHastaFinDelDia(ahora = new Date()) {
   const finUtc = Date.parse(`${fechaLima(ahora)}T23:59:59-05:00`)
-  return Math.max(60, Math.floor((finUtc - ahora.getTime()) / 1000))
+  return Math.max(0, Math.floor((finUtc - ahora.getTime()) / 1000))
 }
 
 /**
@@ -103,9 +103,7 @@ export function armarAvisos(filas, fecha) {
   }
   return [...porDispositivo.values()].map(({ suscripcion, recibos }) => ({
     suscripcion,
-    avisos: recibos.length <= MAX_INDIVIDUALES
-      ? recibos.map((reciboId) => ({ evento: 'vence_hoy', reciboId, carga: cargaAviso({ evento: 'vence_hoy', reciboId, fecha }) }))
-      : [{ evento: 'vence_hoy_resumen', reciboId: null, carga: cargaAviso({ evento: 'vence_hoy_resumen', cantidad: recibos.length, fecha }) }],
+    avisos: recibos.map((reciboId) => ({ evento: 'vence_hoy', reciboId, carga: cargaAviso({ evento: 'vence_hoy', reciboId, fecha }) })),
   }))
 }
 
@@ -156,32 +154,36 @@ async function enLotes(items, n, fn) {
  * Envío diario. repo: { notificacionesActivas, avisosDelDia, reservar, finalizar }; emisor: { enviar }.
  * Devuelve un resumen con cantidades (sin datos personales).
  */
-export async function enviarAvisosDelDia({ repo, emisor, ahora = new Date(), log = () => {}, pausa }) {
+export async function enviarAvisosDelDia({ repo, emisor, ahora = new Date(), log = () => {}, pausa, suscripcionId, reciboId }) {
   const fecha = fechaLima(ahora)
   const hora = horaLima(ahora)
-  if (hora < HORA_AVISO) return { estado: 'omitido', codigo: 'antes_de_hora', fecha }
-  if (hora >= HORA_LIMITE) return { estado: 'omitido', codigo: 'fuera_de_horario', fecha }
+  if (!suscripcionId && !reciboId && hora < HORA_AVISO) return { estado: 'omitido', codigo: 'antes_de_hora', fecha }
+  if (!suscripcionId && !reciboId && hora >= HORA_LIMITE) return { estado: 'omitido', codigo: 'fuera_de_horario', fecha }
   if (!(await repo.notificacionesActivas())) return { estado: 'omitido', codigo: 'avisos_desactivados', fecha }
 
-  const dispositivos = armarAvisos(await repo.avisosDelDia(fecha), fecha)
+  const dispositivos = armarAvisos((await repo.avisosDelDia(fecha)).filter(f => (!suscripcionId || f.suscripcion_id === suscripcionId) && (!reciboId || f.recibo_id === reciboId)), fecha)
   const r = { estado: 'completado', fecha, dispositivos: dispositivos.length, avisos: 0, enviados: 0, repetidos: 0, fallidos: 0, expiradas: 0, inciertos: 0 }
   const ttl = ttlHastaFinDelDia(ahora)
 
   await enLotes(dispositivos, EN_PARALELO, async ({ suscripcion, avisos }) => {
-    for (const aviso of avisos) {
+    const lotes = avisos.length > MAX_INDIVIDUALES ? [avisos.map(a => a.reciboId)] : avisos.map(a => [a.reciboId])
+    for (const recibos of lotes) {
       r.avisos++
       let reserva
       try {
-        reserva = await repo.reservar({ suscripcionId: suscripcion.id, usuarioId: suscripcion.usuarioId, fecha, evento: aviso.evento, reciboId: aviso.reciboId })
+        reserva = await repo.reservarCron(suscripcion.id, suscripcion.usuarioId, fecha, recibos)
       } catch (e) {
         log('reserva', e?.codigo ?? 'error'); r.fallidos++; continue
       }
-      if (!reserva.reservado) { r.repetidos++; continue }
-      const res = await enviarConReintento(emisor, suscripcion, aviso.carga, { TTL: ttl, urgency: 'high' }, { pausa })
+      if (!reserva?.reservados?.length) { r.repetidos++; continue }
+      const seleccion = reserva.reservados
+      const carga = cargaAviso(seleccion.length === 1 ? { evento: 'vence_hoy', reciboId: seleccion[0], fecha } : { evento: 'vence_hoy_resumen', cantidad: seleccion.length, fecha })
+      const res = await enviarConReintento(emisor, suscripcion, carga, { TTL: ttl, urgency: 'high' }, { pausa })
       try {
-        await repo.finalizar(reserva.id, res.estado, res.codigo)
+        await repo.finalizarLote(reserva.grupo, suscripcion.usuarioId, res.estado, res.codigo)
       } catch (e) {
         log('finalizar', e?.codigo ?? 'error')
+        r.fallidos++
       }
       if (res.estado === 'enviado') r.enviados++
       else if (res.estado === 'expirada') { r.expiradas++; log('envio', res.codigo); return } // el dispositivo ya no existe

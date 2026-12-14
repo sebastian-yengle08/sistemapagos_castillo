@@ -151,13 +151,12 @@ export default function ReciboFormPage() {
     } finally { enviando.current = false; setGuardando(false) }
   }
 
-  return (
-    <div className="mx-auto max-w-2xl">
-      <Link to={editando ? `/recibos/${id}` : (origen || '/deudas')} replace state={{ origen }} className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
-        <ArrowLeft size={20} aria-hidden="true" /> Volver
-      </Link>
-      <h1 className="text-2xl font-bold sm:text-3xl">{editando ? 'Editar obligación' : 'Nueva obligación'}</h1>
+  // Abierto desde un botón con pantalla de fondo: el formulario se muestra como ventana emergente.
+  const enVentana = !!state?.fondo
+  const cerrarFormulario = () => navegar(editando ? `/recibos/${id}` : (origen || '/deudas'), { replace: true, state: { origen } })
+  const titulo = editando ? 'Editar obligación' : 'Nueva obligación'
 
+  const formulario = (
       <form
         noValidate
         autoComplete="off"
@@ -165,7 +164,7 @@ export default function ReciboFormPage() {
           e.preventDefault()
           guardar()
         }}
-        className="mt-5 flex flex-col gap-5 rounded-2xl border border-borde bg-sup p-4 sm:p-6"
+        className={enVentana ? "mt-5 flex flex-col gap-5" : "mt-5 flex flex-col gap-5 rounded-2xl border border-borde bg-sup p-4 sm:p-6"}
       >
         <fieldset>
           <legend className="mb-1.5 text-base font-semibold">Tipo de obligación</legend>
@@ -184,7 +183,7 @@ export default function ReciboFormPage() {
           )}
         </fieldset>
 
-        {esProveedor && <div><label htmlFor="proveedor-select" className="mb-1.5 block font-semibold">Proveedor registrado</label><select id="proveedor-select" className={claseInput()} value={proveedorId} onChange={(e) => { setProveedorId(e.target.value); setEmpresa(proveedores.find((p) => p.id === e.target.value)?.nombre || '') }}><option value="">Selecciona un proveedor</option>{proveedores.filter(p => p.activo).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></div>}
+        {esProveedor && <div><label htmlFor="proveedor-select" className="mb-1.5 block font-semibold">Proveedor registrado</label><select id="proveedor-select" className={claseInput()} value={proveedorId} onChange={(e) => { setProveedorId(e.target.value); setEmpresa(proveedores.find((p) => p.id === e.target.value)?.nombre || '') }}><option value="">Selecciona un proveedor</option>{proveedores.filter(p => p.activo || (editando && p.id === original?.proveedorId)).map((p) => <option key={p.id} value={p.id} disabled={!p.activo}>{p.nombre}{!p.activo ? ' (inactivo)' : ''}</option>)}</select></div>}
         {esProveedor && <Campo etiqueta="Concepto (opcional)" id="f-concepto"><input id="f-concepto" value={concepto} onChange={(e) => setConcepto(e.target.value)} className={claseInput()} placeholder="Ej.: Materiales de construcción" /></Campo>}
         <Campo etiqueta={etiquetaEmpresa} id="f-empresa" error={errores.empresa}>
           <input
@@ -250,10 +249,20 @@ export default function ReciboFormPage() {
           </Boton>
         </div>
       </form>
+  )
+
+  const dialogos = (<>
 
       {/* HU-05: aviso de código repetido */}
-      <Ventana abierta={!!duplicado} onCerrar={() => setDuplicado(null)} titulo="Este código ya está registrado">
-        {duplicado && (
+      <Ventana abierta={!!duplicado} onCerrar={() => setDuplicado(null)} titulo={duplicado?.estado === 'Pagado' ? 'El código ingresado ya está registrado' : 'Este código ya está registrado'}>
+        {duplicado?.estado === 'Pagado' ? (
+          <>
+            <h2 className="text-xl font-bold">El código ingresado ya está registrado</h2>
+            <div className="mt-5 flex justify-end">
+              <Boton variante="primario" onClick={() => setDuplicado(null)}>Entendido</Boton>
+            </div>
+          </>
+        ) : duplicado && (
           <>
             <div className="flex items-center gap-3">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-pend-bg text-pend-tx">
@@ -308,6 +317,28 @@ export default function ReciboFormPage() {
           </Boton>
         </div>
       </Ventana>
+  </>)
+
+  if (enVentana) {
+    return (
+      <>
+        <Ventana abierta={!duplicado && avisos.length === 0} onCerrar={guardando ? undefined : cerrarFormulario} titulo={titulo} ancho="max-w-2xl">
+          <h2 className="text-2xl font-bold">{titulo}</h2>
+          {formulario}
+        </Ventana>
+        {dialogos}
+      </>
+    )
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <Link to={editando ? `/recibos/${id}` : (origen || '/deudas')} replace state={{ origen }} className="mb-3 inline-flex min-h-12 items-center gap-1 font-semibold text-brand">
+        <ArrowLeft size={20} aria-hidden="true" /> Volver
+      </Link>
+      <h1 className="text-2xl font-bold sm:text-3xl">{titulo}</h1>
+      {formulario}
+      {dialogos}
     </div>
   )
 }

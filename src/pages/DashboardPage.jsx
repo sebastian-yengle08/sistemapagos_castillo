@@ -4,7 +4,6 @@ import { ArrowRight, Plus } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
 import { resumenDashboard, sumarMontos } from '../data/dashboard'
-import { datosPeriodo } from '../utils/analitica'
 import { hoyISO, fechaLarga, formatoFecha, sumarDias } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { estadoDeuda, tituloMes } from './Sprint2Common'
@@ -49,6 +48,7 @@ function Deuda({ recibo, hoy }) {
 export default function DashboardPage() {
   const { recibos } = useDatos()
   const { perfil } = useAuth()
+  const fondo = useLocation()
   const hoy = hoyISO()
   const { pendientes, total, meses } = resumenDashboard(recibos, hoy)
   const [mes, setMes] = useState(meses[11].mes)
@@ -56,7 +56,6 @@ export default function DashboardPage() {
   const [filtro, setFiltro] = useState('hoy')
   const seleccionado = meses.find(item => item.mes === mes)
   const recibosMes = recibos.filter(recibo => recibo.fechaLimite.startsWith(mes))
-  const pagadoMes = datosPeriodo(recibos, mes).totalPagado
   const pendientesMes = recibosMes.filter(recibo => recibo.estado !== 'Pagado')
   const maximo = Math.max(1, ...meses.map(item => item.total))
   const vencidas = pendientes.filter(recibo => recibo.fechaLimite < hoy)
@@ -73,7 +72,7 @@ export default function DashboardPage() {
         titulo={perfil === 'gerente' ? 'Dashboard' : 'Tu jornada'}
         texto={`${fechaLarga(hoy)} · ${perfil === 'gerente' ? 'Resumen de las obligaciones de la empresa' : 'Organiza tus próximos vencimientos'}`}
       >
-        {perfil === 'asistente' && <Link className={claseBoton('primario')} to="/recibos/nuevo" state={{ origen: '/' }}><Plus size={18} aria-hidden="true" /> Nueva obligación</Link>}
+        {perfil === 'asistente' && <Link className={claseBoton('primario')} to="/recibos/nuevo" state={{ origen: '/', fondo }}><Plus size={18} aria-hidden="true" /> Nueva obligación</Link>}
       </EncabezadoPagina>
 
       <div className="dashboard-grid">
@@ -100,10 +99,14 @@ export default function DashboardPage() {
               <Link to="/estadisticas">Ver panorama <ArrowRight size={16} /></Link>
             </div>
             <div className="chart-value"><strong>{formatoSoles(seleccionado?.total)}</strong><span>{tituloMes(mes)}</span></div>
-            <div className="bar-chart">
+            <div className="chart-legend" aria-hidden="true"><span className="is-pag">Pagado</span><span className="is-pend">Pendiente</span></div>
+            <div className="bar-chart bar-chart-stacked">
               {meses.map(item => (
-                <button type="button" key={item.mes} onClick={() => setMes(item.mes)} aria-label={`${tituloMes(item.mes)}, ${formatoSoles(item.total)}`} aria-pressed={mes === item.mes}>
-                  <span className="bar" style={{ height: `${Math.max(2, item.total / maximo * 100)}%` }} />
+                <button type="button" key={item.mes} onClick={() => setMes(item.mes)} aria-label={`${tituloMes(item.mes)}: total ${formatoSoles(item.total)}, pagado ${formatoSoles(item.pagado)}, pendiente ${formatoSoles(item.pendiente)}`} aria-pressed={mes === item.mes} data-mes={item.mes}>
+                  <span className="bar bar-stack" style={{ height: `${Math.max(2, item.total / maximo * 100)}%` }}>
+                    {item.pendiente > 0 && <span className="bar-seg is-pend" style={{ flexGrow: item.pendienteCentimos }} />}
+                    {item.pagado > 0 && <span className="bar-seg is-pag" style={{ flexGrow: item.pagadoCentimos }} />}
+                  </span>
                   <small>{mesesCortos[Number(item.mes.slice(5)) - 1]}</small>
                 </button>
               ))}
@@ -113,7 +116,12 @@ export default function DashboardPage() {
                 {meses.map(item => <option key={item.mes} value={item.mes}>{tituloMes(item.mes)}</option>)}
               </select>
             </label>
-            <p className="month-detail">Pagos efectivos {formatoSoles(pagadoMes)} · Saldo actual {formatoSoles(sumarMontos(pendientesMes))} · {pendientesMes.length} obligaciones</p>
+            <dl className="month-breakdown" aria-label={`Composición de ${tituloMes(mes)} por vencimiento`}>
+              <div><dt>Total del mes</dt><dd>{formatoSoles(seleccionado?.total)}</dd></div>
+              <div className="is-pag"><dt>Pagado</dt><dd>{formatoSoles(seleccionado?.pagado)}</dd></div>
+              <div className="is-pend"><dt>Pendiente</dt><dd>{formatoSoles(seleccionado?.pendiente)}</dd></div>
+            </dl>
+            <p className="month-detail">Por fecha de vencimiento · {pendientesMes.length} {pendientesMes.length === 1 ? 'obligación pendiente' : 'obligaciones pendientes'}. El detalle de las obligaciones pagadas está disponible en el reporte mensual PDF.</p>
             <button className="text-link month-toggle" onClick={() => setMostrarMes(!mostrarMes)} aria-expanded={mostrarMes}>
               {mostrarMes ? 'Ocultar' : 'Ver'} obligaciones pendientes <ArrowRight size={16} />
             </button>

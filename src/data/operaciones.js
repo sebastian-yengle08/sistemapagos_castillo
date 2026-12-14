@@ -16,7 +16,8 @@ export function crearOperaciones(cliente) {
   async function leerTabla(tabla) {
     const filas = []
     for (let desde = 0; ; desde += 1000) {
-      const lote = resultado(await cliente.from(tabla).select('*').order('id').range(desde, desde + 999))
+      const columnas = tabla === 'proveedores' ? 'id,nombre,destino,activo,creado_por,creado_en,version,documento,correo,telefono' : '*'
+      const lote = resultado(await cliente.from(tabla).select(columnas).order('id').range(desde, desde + 999))
       filas.push(...lote)
       if (lote.length < 1000) return filas
     }
@@ -36,9 +37,9 @@ export function crearOperaciones(cliente) {
     if (filas.length !== 1) throw new Error('La obligación cambió o ya no se puede eliminar. Actualiza e inténtalo de nuevo.')
   }
   async function guardarProveedor(d) {
-    const fila = { nombre: d.nombre, destino: d.destino, celular: d.celular || null, referencia: d.referencia || null }
-    if (d.id) return resultado(await cliente.from('proveedores').update(fila).eq('id', d.id).select().single())
-    return resultado(await cliente.from('proveedores').insert(fila).select().single())
+    const fila = Object.fromEntries(['nombre', 'destino', 'documento', 'correo', 'telefono', 'activo'].filter(k => d[k] !== undefined).map(k => [k, typeof d[k] === 'string' ? d[k].trim() || null : d[k]]))
+    if (d.id) return resultado(await cliente.from('proveedores').update(fila).eq('id', d.id).select('id').single())
+    return resultado(await cliente.from('proveedores').insert(fila).select('id').single())
   }
   async function guardarPreferencias(d) {
     const permitidos = ['correo_reportes', 'notificaciones', 'hora_aviso']

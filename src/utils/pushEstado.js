@@ -1,5 +1,5 @@
 // Estado de los avisos en ESTE dispositivo (sin dependencias del navegador, para poder probarlo).
-// Un dispositivo solo se muestra "activo" cuando el servidor confirmó la suscripción (entregó el aviso de prueba).
+// Un dispositivo solo se muestra "activo" cuando el servidor confirmó la suscripción.
 
 /**
  * Compatibilidad del navegador. entorno: { seguro, serviceWorker, pushManager, notification, ios, instalada, clave }.
@@ -35,7 +35,7 @@ export const TEXTO_ESTADO = {
   no_soportado: 'Este navegador no puede recibir avisos.',
   bloqueado: 'Bloqueaste las notificaciones de este sitio. Permítelas en la configuración del navegador y vuelve aquí.',
   inactivo: 'Este dispositivo no recibe avisos.',
-  pendiente: 'Activación sin confirmar. Vuelve a activarla.',
+  pendiente: 'Activación pendiente de confirmación. Comprueba el estado más tarde.',
   otra_cuenta: 'Este dispositivo recibe los avisos de otra cuenta.',
   activo: 'Este dispositivo recibe los avisos.',
   desconocido: 'No pudimos consultar el estado. Revisa tu conexión.',

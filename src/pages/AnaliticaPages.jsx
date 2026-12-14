@@ -12,7 +12,6 @@ import { formatoSoles } from '../utils/dinero'
 import { Boton, EncabezadoPagina, Indicador, Insignia, Ventana, claseBoton } from '../components/ui'
 import { iconoDeTipo } from '../components/ReciboFila'
 import SelectorMes from '../components/SelectorMes'
-import VisorComprobante from '../components/VisorComprobante'
 import { Fila, tituloMes } from './Sprint2Common'
 
 const CATEGORIAS = ['Servicio', 'Proveedor', 'Impuesto', 'Préstamo']
@@ -58,16 +57,15 @@ export function EstadisticasPage() {
   </div>
 }
 
-function TablaReporte({ titulo, descripcion, filas, pago, hoy, verComprobante }) {
+function TablaReporte({ titulo, descripcion, filas, hoy }) {
   return <section className="panel report-section"><div className="report-section-head"><div><h2>{titulo}</h2><p>{descripcion}</p></div><span>{filas.length} {filas.length === 1 ? 'registro' : 'registros'}</span></div>
-    {filas.length ? <div className="report-table-wrap"><table className="report-table"><thead><tr><th>Obligación</th><th>{pago ? 'Fecha de pago' : 'Vencimiento'}</th><th>Importe</th><th>{pago ? 'Medio' : 'Estado actual'}</th></tr></thead><tbody>{filas.map(r => { const Icono = iconoDeTipo(r.tipo); return <tr key={r.id}><td data-label="Obligación"><span className="report-name"><span className="report-icon"><Icono size={17} aria-hidden="true" /></span><span><strong>{r.empresa}</strong><small>{r.tipo}{r.concepto ? ` · ${r.concepto}` : ''}</small>{pago && r.pago?.referencia && <small>Referencia: {r.pago.referencia}</small>}{r.estado === 'Pagado' && <button type="button" className="voucher-link" onClick={() => verComprobante(r)}>Ver comprobante</button>}</span></span></td><td data-label={pago ? 'Fecha de pago' : 'Vencimiento'}>{formatoFecha(pago ? r.pago.fecha : r.fechaLimite)}</td><td data-label="Importe" className="report-amount">{formatoSoles(pago ? r.pago?.monto ?? r.monto : r.monto)}</td><td data-label={pago ? 'Medio' : 'Estado actual'}>{pago ? <span>{r.pago?.medio || '—'}{r.pago?.simulado ? ' · Simulado' : ''}</span> : <Insignia estado={estadoVisible(r, hoy)} tamano="sm" />}</td></tr> })}</tbody></table></div> : <div className="analytics-empty"><FileText size={20} aria-hidden="true" /> No hay registros en este periodo.</div>}</section>
+    {filas.length ? <div className="report-table-wrap"><table className="report-table"><thead><tr><th>Obligación</th><th>Vencimiento</th><th>Importe</th><th>Estado actual</th></tr></thead><tbody>{filas.map(r => { const Icono = iconoDeTipo(r.tipo); return <tr key={r.id}><td data-label="Obligación"><span className="report-name"><span className="report-icon"><Icono size={17} aria-hidden="true" /></span><span><strong>{r.empresa}</strong><small>{r.tipo}{r.concepto ? ` · ${r.concepto}` : ''}</small></span></span></td><td data-label="Vencimiento">{formatoFecha(r.fechaLimite)}</td><td data-label="Importe" className="report-amount">{formatoSoles(r.monto)}</td><td data-label="Estado actual"><Insignia estado={estadoVisible(r, hoy)} tamano="sm" /></td></tr> })}</tbody></table></div> : <div className="analytics-empty"><FileText size={20} aria-hidden="true" /> No hay obligaciones pendientes en este periodo.</div>}</section>
 }
 
 export function ReportesPage() {
   const { recibos, preferencias } = useDatos()
   const hoy = hoyISO(), actual = hoy.slice(0, 7)
   const [mes, setMes] = useState(actual)
-  const [comprobante, setComprobante] = useState(null)
   const fechas = recibos.flatMap(r => [r.fechaLimite, r.pago?.fecha]).filter(f => /^\d{4}-\d{2}-\d{2}$/.test(f || '') && f.slice(0, 7) <= actual)
   const minimo = fechas.length ? fechas.sort()[0].slice(0, 7) : actual
   const datos = datosPeriodo(recibos, mes)
@@ -82,10 +80,9 @@ export function ReportesPage() {
       <div className="report-actions"><div><SelectorMes valor={mes} onCambio={setMes} minimo={minimo} maximo={actual} /><small>{mes === actual ? 'Periodo parcial' : 'Mes cerrado'}</small></div><Boton variante="primario" onClick={pdf}><Download size={17} aria-hidden="true" /> Descargar PDF</Boton></div>
     </EncabezadoPagina>
     <div className="report-kpis my-5"><Indicador etiqueta="Pagos efectuados" valor={formatoSoles(datos.totalPagado)} nota="Pagos realizados durante el mes seleccionado." destacado /><Indicador etiqueta="Total obligaciones del mes" valor={formatoSoles(datos.totalObligaciones)} nota="Importe original de las obligaciones con vencimiento en el período." tono="neutro" /><Indicador etiqueta="Saldo pendiente actual" valor={formatoSoles(datos.saldoActual)} nota="Importe aún por pagar de las obligaciones del período." tono="neutro" /></div>
-    <TablaReporte titulo="Obligaciones con vencimiento en el periodo" descripcion="Los estados y el saldo son actuales; no existe una instantánea del cierre histórico." filas={datos.obligaciones} hoy={hoy} verComprobante={setComprobante} />
-    <TablaReporte titulo="Pagos efectuados durante el periodo" descripcion="Incluye pagos por fecha efectiva, aunque su vencimiento pertenezca a otro mes." filas={datos.pagos} pago hoy={hoy} verComprobante={setComprobante} />
+    {/* Las obligaciones pagadas solo se detallan individualmente en el PDF; en pantalla se muestran los totales y lo pendiente. */}
+    <TablaReporte titulo="Obligaciones pendientes con vencimiento en el periodo" descripcion="El detalle de las obligaciones pagadas y de los pagos efectuados se incluye únicamente en el reporte PDF." filas={datos.pendientes} hoy={hoy} />
     <EnvioCorreo mes={mes} correo={preferencias?.correo_reportes} />
-    <VisorComprobante recibo={comprobante} onCerrar={() => setComprobante(null)} />
   </div>
 }
 

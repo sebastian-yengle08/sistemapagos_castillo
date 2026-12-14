@@ -1,6 +1,6 @@
 // Avisos en ESTE dispositivo (Web Push): estado del permiso y de la suscripción, activar y desactivar.
 // Se usa en Configuración › Notificaciones, para gerente y asistente. Solo muestra "activo" cuando el servidor
-// confirmó la suscripción con un aviso de prueba.
+// confirmó la suscripción después de que el servicio push aceptó un aviso.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BellRing, Smartphone } from 'lucide-react'
 import { Boton } from './ui'
@@ -39,7 +39,7 @@ export default function AvisosDispositivo() {
   }
 
   const { estado, motivo } = info
-  const activar = (reemplazar = false) => ejecutar(() => activarAvisos({ reemplazar }), 'Avisos activados. Te enviamos un aviso de prueba a este dispositivo.')
+  const activar = (reemplazar = false) => ejecutar(() => activarAvisos({ reemplazar }), 'Activación confirmada por el servicio de avisos.')
   const desactivar = () => ejecutar(desactivarAvisos, 'Avisos desactivados en este dispositivo.')
 
   const texto = estado === 'cargando' ? 'Consultando…' : estado === 'no_soportado' ? TEXTO_INCOMPATIBLE[motivo] ?? TEXTO_ESTADO.no_soportado : TEXTO_ESTADO[estado]

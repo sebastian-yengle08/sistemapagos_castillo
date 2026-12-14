@@ -107,6 +107,123 @@ const pagar = async (db, reciboId, { quien = A, interes = 0, fecha = hoy, medio 
 }
 const admin = async (db, sql, params) => como(db, 'admin', sql, params)
 
+test('3.4.C.2.A proveedores y medios: permisos, privacidad e integridad', async () => {
+  const db = await nuevaBase()
+  const r = await como(db, A, `insert into proveedores (nombre,destino,documento,correo,telefono) values ('Proveedor prueba','Cuenta bancaria','12345678','contacto@example.test','987654321') returning id`)
+  exito(r)
+  const id = r.rows[0].id
+  exito(await como(db, A, `update proveedores set correo='nuevo@example.test' where id=$1`, [id]))
+  falla(await como(db, A, `update proveedores set documento='123' where id=$1`, [id]), /23514/)
+  falla(await como(db, A, `update proveedores set correo='incorrecto' where id=$1`, [id]), /23514/)
+  falla(await como(db, A, `update proveedores set telefono='abc' where id=$1`, [id]), /23514/)
+  falla(await como(db, G, `insert into proveedores (nombre,destino) values ('Gerente','Otro')`), /42501/)
+  sinFilas(await como(db, G, `update proveedores set activo=false where id=$1`, [id]))
+  falla(await como(db, A, `select referencia from proveedores`), /42501/)
+  falla(await como(db, G, `select referencia from proveedores`), /42501/)
+  falla(await como(db, A, `select celular from proveedores`), /42501/)
+  falla(await como(db, G, `select detalle from historial`), /42501/)
+  falla(await como(db, A, `update proveedores set referencia='secreto' where id=$1`, [id]), /42501/)
+  exito(await como(db, A, `insert into recibos (id,tipo,empresa,codigo,fecha_limite,monto,proveedor_id) values ('hist','Proveedor','Proveedor prueba','C-1','2026-12-31',10,$1)`, [id]))
+  exito(await como(db, A, `update proveedores set activo=false where id=$1`, [id]))
+  falla(await como(db, A, `insert into recibos (id,tipo,empresa,codigo,fecha_limite,monto,proveedor_id) values ('nuevo','Proveedor','Proveedor prueba','C-2','2026-12-31',10,$1)`, [id]), /proveedor_inactivo/)
+  exito(await como(db, A, `update recibos set monto=11 where id='hist'`))
+  assert.equal((await como(db, A, `select proveedor_id from recibos where id='hist'`)).rows[0].proveedor_id, id)
+  exito(await pagar(db, 'hist'))
+  exito(await como(db, A, `update proveedores set activo=true where id=$1`, [id]))
+  exito(await como(db, A, `insert into recibos (id,tipo,empresa,codigo,fecha_limite,monto,proveedor_id) values ('nuevo','Proveedor','Proveedor prueba','C-2','2026-12-31',10,$1)`, [id]))
+  falla(await como(db, A, `delete from proveedores where id=$1`, [id]), /42501/)
+  const medio = await como(db, G, `insert into medios_pago (alias,tipo,marca,ultimos4) values ('Tarjeta prueba','tarjeta','Visa','1234') returning id`)
+  exito(medio)
+  exito(await como(db, G, `select seleccionar_medio_predeterminado($1)`, [medio.rows[0].id]))
+  sinFilas(await como(db, A, `update medios_pago set estado='inactivo' where id=$1`, [medio.rows[0].id]))
+  falla(await como(db, A, `insert into medios_pago (alias,tipo,marca,ultimos4) values ('Tarjeta asistente','tarjeta','Visa','1234')`), /42501/)
+  falla(await como(db, G, `insert into medios_pago (alias,tipo,marca,ultimos4) values ('4111111111111111','tarjeta','Visa','1234')`), /23514/)
+  await db.close()
+})
+
+test('activación: reserva agrupada de obligaciones individuales sin confirmar el dispositivo', async () => {
+  const db = await nuevaBase()
+  await admin(db, `update preferencias set notificaciones = true where id = true`)
+  const ids = []
+  for (let i = 0; i < 2; i++) {
+    const id = await nuevoRecibo(db)
+    await admin(db, `update recibos set fecha_limite = $1::date where id = $2`, [hoy, id])
+    ids.push(id)
+  }
+  const s = (await admin(db, `select registrar_suscripcion_push($1::uuid, $2, $3, $4) id`, [A, 'https://fcm.googleapis.com/fcm/send/pendiente', 'B' + 'A'.repeat(86), 'C'.repeat(22)])).rows[0].id
+  falla(await admin(db, `select * from reservar_vencimientos_programados($1::uuid,$2::uuid,$3::date,$4::text[])`, [s,A,hoy,ids]), /suscripcion_no_confirmada/)
+  falla(await como(db, A, `select * from reservar_vencimientos_programados($1::uuid,$2::uuid,$3::date,$4::text[])`, [s,A,hoy,ids]), /42501/)
+  const pendientes = await admin(db, `select * from vencimientos_activacion($1::uuid,$2::uuid,$3::date)`, [s,A,hoy])
+  assert.deepEqual(pendientes.rows.map(x => x.recibo_id), [...ids].sort())
+  falla(await como(db, A, `select * from vencimientos_activacion($1::uuid,$2::uuid,$3::date)`, [s,A,hoy]), /42501/)
+  falla(await admin(db, `select * from vencimientos_activacion($1::uuid,$2::uuid,$3::date)`, [s,G,hoy]), /suscripcion_inexistente/)
+  const r = await admin(db, `select * from reservar_vencimientos_activacion($1::uuid, $2::uuid, $3::date, $4::text[])`, [s, A, hoy, ids])
+  exito(r)
+  assert.equal(r.rows[0].reservados.length, 2)
+  assert.equal((await admin(db, `select confirmada_en from push_suscripciones where id=$1`, [s])).rows[0].confirmada_en, null)
+  const d = await admin(db, `select recibo_id from push_envios where grupo_aviso=$1 order by recibo_id`, [r.rows[0].grupo])
+  assert.deepEqual(d.rows.map(x => x.recibo_id), [...ids].sort())
+  const again = await admin(db, `select * from reservar_vencimientos_activacion($1::uuid, $2::uuid, $3::date, $4::text[])`, [s, A, hoy, ids])
+  assert.equal(again.rows[0].reservados.length, 0)
+  const cron = await admin(db, `select * from reservar_aviso_push($1::uuid,$2::uuid,$3::date,'vence_hoy_resumen',null)`, [s, A, hoy])
+  assert.equal(cron.rows[0].motivo, 'solapamiento_historico')
+  for (const quien of ['anon', A]) {
+    falla(await como(db, quien, `select * from reservar_vencimientos_activacion($1::uuid,$2::uuid,$3::date,$4::text[])`, [s,A,hoy,ids]), /42501/)
+    falla(await como(db, quien, `select finalizar_lote_activacion($1::uuid,$2::uuid,'enviado',null)`, [r.rows[0].grupo,A]), /42501/)
+  }
+  falla(await admin(db, `select * from reservar_vencimientos_activacion($1::uuid,$2::uuid,$3::date,$4::text[])`, [s,G,hoy,ids]), /suscripcion_inexistente/)
+  exito(await admin(db, `select finalizar_lote_activacion($1::uuid,$2::uuid,'enviado',null)`, [r.rows[0].grupo,A]))
+  assert.ok((await admin(db, `select confirmada_en from push_suscripciones where id=$1`, [s])).rows[0].confirmada_en)
+  exito(await admin(db, `select * from reservar_vencimientos_programados($1::uuid,$2::uuid,$3::date,$4::text[])`, [s,A,hoy,ids]))
+  falla(await admin(db, `select finalizar_lote_activacion($1::uuid,$2::uuid,'enviado',null)`, [r.rows[0].grupo,A]), /reserva_perdida/)
+  await db.close()
+})
+
+test('activación: historial, exclusión, preferencia y aislamiento por dispositivo', async () => {
+  const db = await nuevaBase()
+  const reg = async (suffix) => (await admin(db, `select registrar_suscripcion_push($1::uuid,$2,$3,$4) id`, [A, `https://fcm.googleapis.com/fcm/send/${suffix}`, 'B'+'A'.repeat(86), 'C'.repeat(22)])).rows[0].id
+  const s1 = await reg('hist'), s2 = await reg('otro')
+  const id = await nuevoRecibo(db)
+  await admin(db, `update recibos set fecha_limite=$1::date where id=$2`, [hoy,id])
+  const reserva = (s, ids = [id]) => admin(db, `select * from reservar_vencimientos_activacion($1::uuid,$2::uuid,$3::date,$4::text[])`, [s,A,hoy,ids])
+  assert.equal((await reserva(s1)).rows[0].motivo, 'avisos_desactivados')
+  await admin(db, `update preferencias set notificaciones=true where id=true`)
+  const pagada = await nuevoRecibo(db)
+  await admin(db, `update recibos set fecha_limite=$1::date where id=$2`, [hoy,pagada])
+  exito(await pagar(db, pagada))
+  falla(await reserva(s2, [pagada]), /recibo_no_elegible/)
+  await admin(db, `insert into push_envios(suscripcion_id,usuario_id,fecha,evento,estado) values ($1,$2,$3,'vence_hoy_resumen','enviado')`, [s1,A,hoy])
+  assert.equal((await reserva(s1)).rows[0].motivo, 'resumen_historico')
+  const lote = await reserva(s2); assert.deepEqual(lote.rows[0].reservados, [id])
+  exito(await admin(db, `select finalizar_lote_activacion($1::uuid,$2::uuid,'fallido','push_500')`, [lote.rows[0].grupo,A]))
+  assert.equal((await admin(db, `select confirmada_en from push_suscripciones where id=$1`, [s2])).rows[0].confirmada_en, null)
+  await admin(db, `update recibos set cancelado_en=now() where id=$1`, [id])
+  falla(await reserva(s2), /recibo_no_elegible/)
+  assert.equal((await admin(db, `select count(*)::int n from push_envios where suscripcion_id=$1 and evento='vence_hoy_resumen'`, [s1])).rows[0].n, 1)
+  await db.close()
+})
+
+test('3.4.C.2.A conserva referencias financieras históricas sin exponerlas', async () => {
+  const db = await nuevaBase({ antes: { despuesDe: 12, hacer: async d => {
+    await d.exec(`insert into proveedores (nombre,destino,referencia) values ('Proveedor heredado','Cuenta bancaria','cuenta sensible')`)
+    await d.exec(`update proveedores set referencia='cuenta nueva' where nombre='Proveedor heredado'`)
+    await d.exec(`insert into historial (perfil,accion,texto,entidad,detalle) values ('Sistema','test','Prueba','recibos','{"despues":{"monto":10}}')`)
+  } } })
+  assert.equal((await admin(db, `select referencia from proveedores where nombre='Proveedor heredado'`)).rows[0].referencia, 'cuenta nueva')
+  falla(await como(db, G, `select referencia from proveedores`), /42501/)
+  falla(await como(db, G, `select detalle from historial`), /42501/)
+  const auditoria = await como(db, G, `select detalle from public.historial_seguro() where entidad='proveedores'`)
+  exito(auditoria)
+  assert.ok(auditoria.rows.length > 0)
+  assert.doesNotMatch(JSON.stringify(auditoria.rows), /cuenta sensible|cuenta nueva/)
+  assert.match(JSON.stringify(auditoria.rows), /Proveedor heredado/)
+  const otros = await como(db, G, `select detalle from public.historial_seguro() where entidad='recibos'`)
+  assert.equal(otros.rows[0].detalle.despues.monto, 10)
+  falla(await como(db, A, `select * from public.historial_seguro()`), /solo_gerente|42501/)
+  falla(await como(db, 'anon', `select * from public.historial_seguro()`), /42501/)
+  await db.close()
+})
+
 // ═══ 0. Migraciones ═════════════════════════════════════════════════════════
 describe('0 · migraciones', () => {
   test('se aplican en orden y repetirlas no falla ni duplica datos', async () => {
@@ -174,9 +291,10 @@ test('medios heredados se conservan inactivos y solo las tarjetas son operativas
   exito(await como(db, G, `insert into medios_pago (alias,tipo,marca,ultimos4) values ('Tarjeta válida','tarjeta','Visa','4321')`))
   assert.equal((await como(db, A, `select * from medios_pago`)).n, 1)
   falla(await como(db, A, `insert into medios_pago (alias,tipo,marca,ultimos4) values ('Tarjeta asistente','tarjeta','Visa','4321')`), /42501/)
-  falla(await como(db, A, `insert into proveedores (nombre,destino,celular) values ('Proveedor nuevo','Plin','999000111')`), /23514/)
+  falla(await como(db, A, `insert into proveedores (nombre,destino) values ('Proveedor nuevo','Plin')`), /23514/)
   exito(await como(db, A, `update proveedores set nombre='Proveedor histórico editado' where destino='Yape'`))
-  assert.equal((await como(db, A, `select celular from proveedores where destino='Yape'`)).rows[0].celular, '999000111')
+  assert.equal((await admin(db, `select celular from proveedores where destino='Yape'`)).rows[0].celular, '999000111')
+  falla(await como(db, A, `select celular from proveedores`), /42501/)
   falla(await como(db, A, `update proveedores set destino='Plin' where destino='Yape'`), /23514/)
 })
 
@@ -214,8 +332,8 @@ describe('Seguridad e integridad', () => {
     assert.equal(d.n, 1)
   })
   test('3 · asistente: proveedores; gerente: medios de pago y preferencias', async () => {
-    exito(await como(db, A, `insert into proveedores (nombre, destino, referencia) values ('Proveedor Uno','Cuenta bancaria','Cuenta ficticia')`))
-    exito(await como(db, A, `update proveedores set referencia = 'ref' where nombre = 'Proveedor Uno'`))
+    exito(await como(db, A, `insert into proveedores (nombre, destino) values ('Proveedor Uno','Cuenta bancaria')`))
+    exito(await como(db, A, `update proveedores set telefono = '987654321' where nombre = 'Proveedor Uno'`))
     exito(await como(db, G, `insert into medios_pago (alias, tipo, marca, ultimos4, estado, predeterminado) values ('Visa de la empresa','tarjeta','Visa','1234','activo',true)`))
     exito(await como(db, G, `insert into medios_pago (alias, tipo, marca, ultimos4, estado) values ('Tarjeta inactiva','tarjeta','Visa','5678','inactivo')`))
     exito(await como(db, G, `update preferencias set correo_reportes = 'reportes@prueba.test', hora_aviso = '08:30'`))
@@ -578,7 +696,7 @@ describe('Revisión de seguridad', () => {
     assert.ok(f.length >= 10)
     assert.deepEqual(f.filter((x) => x.anon).map((x) => x.n), [], 'anon no ejecuta ninguna función')
     assert.deepEqual(f.filter((x) => x.auth).map((x) => x.n).sort(),
-      ['cancelar_prestamo', 'corregir_pago', 'crear_prestamo', 'editar_prestamo', 'listar_cuentas', 'registrar_pago', 'rol_actual', 'seleccionar_medio_predeterminado'])
+      ['cancelar_prestamo', 'corregir_pago', 'crear_prestamo', 'editar_prestamo', 'historial_seguro', 'listar_cuentas', 'registrar_pago', 'rol_actual', 'seleccionar_medio_predeterminado'])
     for (const x of f.filter((y) => y.def)) assert.match(x.cfg, /search_path=pg_catalog, public, pg_temp/, `${x.n} sin search_path fijo`)
   })
 
@@ -601,7 +719,7 @@ describe('Revisión de seguridad', () => {
     assert.deepEqual(rows.map((r) => `${r.t}:${r.p}:${r.c}`), [
       `medios_pago:INSERT:${medios}`, `medios_pago:UPDATE:${medios}`,
       'preferencias:UPDATE:correo_reportes,hora_aviso,notificaciones',
-      'proveedores:INSERT:celular,destino,nombre,referencia', 'proveedores:UPDATE:activo,celular,destino,nombre,referencia',
+      'proveedores:INSERT:correo,destino,documento,nombre,telefono', 'proveedores:UPDATE:activo,correo,destino,documento,nombre,telefono',
       `recibos:INSERT:${[...rec.split(','), 'id'].sort().join(',')}`, `recibos:UPDATE:${rec}`,
     ])
     const tabla = (await admin(db, `select table_name as t, privilege_type as p from information_schema.role_table_grants
@@ -942,7 +1060,7 @@ describe('12 · avisos push: suscripciones por usuario, vencimientos de hoy e id
   test('tablas cerradas al cliente; funciones solo para el servidor, con search_path fijo; sin hallazgos', async () => {
     const db = await nuevaBase()
     for (const quien of ['anon', G, A]) {
-      for (const t of ['push_suscripciones', 'push_envios']) {
+      for (const t of ['push_suscripciones', 'push_envios', 'push_eventos']) {
         falla(await como(db, quien, `select * from ${t}`), /42501/, `${t} legible por ${quien}`)
         falla(await como(db, quien, `delete from ${t}`), /42501/)
       }
@@ -952,7 +1070,7 @@ describe('12 · avisos push: suscripciones por usuario, vencimientos de hoy e id
       falla(await como(db, quien, `select public.quitar_suscripcion_push('${A}'::uuid, '${ep(1)}')`), /42501/)
     }
     const f = (await admin(db, `select proname, prosecdef, proconfig::text cfg from pg_proc where proname like '%push%'`)).rows
-    assert.equal(f.length, 9)
+    assert.equal(f.length, 13)
     for (const x of f) { assert.ok(x.prosecdef, x.proname); assert.match(x.cfg, /search_path=pg_catalog, public, pg_temp/) }
     assert.deepEqual((await admin(db, `select * from verificar_seguridad()`)).rows, [])
   })
@@ -1055,7 +1173,7 @@ describe('12 · avisos push: suscripciones por usuario, vencimientos de hoy e id
     const otra = await reciboHoy(db)
     const o = await reservar(db, sA, A, 'vence_hoy', otra); exito(await finalizar(db, o.rows[0].id, 'enviado'))
     assert.equal((await reservar(db, sA, A, 'vence_hoy', otra)).rows[0].motivo, 'ya_registrado')
-    assert.equal((await reservar(db, sA, A, 'vence_hoy_resumen')).rows[0].reservado, true)
+    assert.equal((await reservar(db, sA, A, 'vence_hoy_resumen')).rows[0].motivo, 'solapamiento_historico')
     falla(await finalizar(db, o.rows[0].id, 'fallido'), /reserva_perdida/, 'un resultado cerrado no se reescribe')
     // barrera final aunque se salte la función
     falla(await admin(db, `insert into push_envios (suscripcion_id, usuario_id, fecha, evento, recibo_id) values ($1, $2, $3::date, 'vence_hoy', $4)`, [sA, A, hoy, otra]), /23505/)

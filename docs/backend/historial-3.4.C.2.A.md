@@ -1,0 +1,7 @@
+# Historial y referencias financieras
+
+`auditar()` escribe `historial.detalle`; no se encontraron lectores de ese campo en el frontend, endpoints ni funciones de negocio de esta rama o los PR #10 y #11. La pantalla histórica de ejemplo usa otros campos y la ruta `/historial` no está conectada a esa pantalla en `origin/main`. Los consumidores externos que consulten `historial.detalle` directamente deben migrar a `historial_seguro()`.
+
+La tabla conserva el detalle original sin borrar ni modificar registros. El cliente autenticado puede leer los metadatos habituales, pero no la columna `detalle` directamente. `historial_seguro()` comprueba el rol vigente de gerente y devuelve el detalle, eliminando `referencia` y `celular` de las secciones `antes` y `despues` de los registros de proveedores. El asistente y el acceso anónimo no pueden consultar el detalle. El servicio conserva su acceso administrativo original. La protección se basa en la estructura de auditoría generada por `auditar()`; cualquier nuevo formato que incluya referencias financieras debe actualizar esta sanitización y sus pruebas.
+
+Los campos heredados `proveedores.referencia` y `proveedores.celular` se conservan sin permisos de lectura o escritura para clientes; ya no se muestran en la interfaz. El nuevo `telefono` es información de contacto, no un destino financiero. No se aplica esta migración a producción como parte de la validación local.
