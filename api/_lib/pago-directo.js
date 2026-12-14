@@ -10,7 +10,7 @@ function evidencia(data, requestId) {
   }
 }
 
-export function crearServicioDirecto({ repo, mp, proveedor, collector }) {
+export function crearServicioDirecto({ repo, mp, proveedor, collector, entorno = 'sandbox', limite, minutos }) {
   async function observar(t, respuesta, actor) {
     const valor = respuesta.data?.collector_id
     const observado = ((typeof valor === 'string' && /^[1-9]\d{0,19}$/.test(valor)) || (Number.isSafeInteger(valor) && valor > 0)) ? String(valor) : null
@@ -31,7 +31,7 @@ export function crearServicioDirecto({ repo, mp, proveedor, collector }) {
     async reservar(reciboId, actor, tarjeta) {
       if (await repo.categoria(reciboId) !== 'Proveedor') throw new Error('categoria_no_admitida')
       if (!await mp.cuenta(collector)) throw new Error('collector_no_verificado')
-      const t = await repo.reservar(reciboId, proveedor, collector, actor)
+      const t = await repo.reservar(reciboId, proveedor, collector, actor, entorno, limite, minutos)
       try {
         const cuerpo = { transaction_amount:Number(t.monto), token:tarjeta.token, description:'Pago de obligación', installments:tarjeta.installments,
           payment_method_id:tarjeta.payment_method_id, payer:tarjeta.payer, capture:false, external_reference:t.referencia_externa }
@@ -45,7 +45,8 @@ export function crearServicioDirecto({ repo, mp, proveedor, collector }) {
     },
     async mutar(id, tipo, actor) {
       const anterior = await repo.leer(id)
-      if (!anterior || anterior.proveedor_id !== proveedor || anterior.collector_esperado !== collector || anterior.entorno !== 'sandbox') throw new Error('configuracion_invalida')
+      if (!anterior || anterior.proveedor_id !== proveedor || anterior.collector_esperado !== collector || anterior.entorno !== entorno) throw new Error('configuracion_invalida')
+      if (tipo === 'captura' && entorno === 'produccion' && (!Number.isFinite(limite) || Number(anterior.monto) > limite)) throw new Error('limite_excedido')
       if (tipo === 'captura' && await repo.categoria(anterior.recibo_id) !== 'Proveedor') throw new Error('categoria_no_admitida')
       if (!await mp.cuenta(collector)) throw new Error('collector_no_verificado')
       const t = await repo.iniciar(id, tipo, actor)
@@ -56,6 +57,7 @@ export function crearServicioDirecto({ repo, mp, proveedor, collector }) {
         if (previo.data.status !== 'authorized' || previo.data.status_detail !== 'pending_capture' || previo.data.captured !== false) {
           return await repo.aplicar(t.id, t.operacion_key, evidencia(previo.data, previo.requestId), actor)
         }
+        if (tipo === 'captura' && (!Number.isFinite(Date.parse(t.vence_en)) || Date.parse(t.vence_en) <= Date.now())) throw new Error('limite_temporal_vencido')
         const respuesta = tipo === 'captura' ? await mp.capturar(t.payment_id, t.monto, t.operacion_key) : await mp.cancelar(t.payment_id, t.operacion_key)
         await observar(t, respuesta, actor)
         return await aplicar(t, t.payment_id, actor)
@@ -65,7 +67,7 @@ export function crearServicioDirecto({ repo, mp, proveedor, collector }) {
       const t = await repo.leer(id)
       if (!t) throw new Error('transaccion_inexistente')
       if (!['procesando','incierta'].includes(t.estado)) return t
-      if (t.proveedor_id !== proveedor || t.collector_esperado !== collector || t.entorno !== 'sandbox' || !await mp.cuenta(collector)) throw new Error('configuracion_invalida')
+      if (t.proveedor_id !== proveedor || t.collector_esperado !== collector || t.entorno !== entorno || !await mp.cuenta(collector)) throw new Error('configuracion_invalida')
       try {
         const paymentId = t.payment_id ?? await mp.buscar(t.referencia_externa)
         if (!paymentId) {

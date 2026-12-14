@@ -1322,3 +1322,33 @@ test('registro manual con voucher funciona en las cuatro categorías sin crear t
     assert.deepEqual(datos.rows[0], {estado:'Pagado', monto:5, medio:'Visa', origen:'manual', comprobante_path:ruta, comprobante_hash:hash, transacciones:0}, tipo)
   }
 })
+
+test('pago directo productivo: límite atómico y evidencia del entorno', async () => {
+  const db = await nuevaBase()
+  const proveedor = randomUUID()
+  exito(await admin(db, `insert into proveedores (id,nombre,destino) values ($1,'Rios producción','Otro')`, [proveedor]))
+  const rec = await nuevoRecibo(db, {tipo:'Proveedor', monto:5})
+  exito(await admin(db, `update recibos set proveedor_id=$1 where id=$2`, [proveedor,rec]))
+  const reservar = (limite) => admin(db, `select * from directo_reservar_configurado($1,$2,'456',$3,'produccion',$4,60)`, [rec,proveedor,G,limite])
+  falla(await reservar(4), /limite_excedido/)
+  const r = await reservar(5); exito(r)
+  const t=r.rows[0]; assert.equal(t.entorno,'produccion')
+  falla(await reservar(5), /pago_en_proceso/)
+  const evidencia={id:'7788',collector_id:'456',external_reference:t.referencia_externa,transaction_amount:5,currency_id:'PEN',live_mode:false,captured:false,status:'authorized',status_detail:'pending_capture',date_created:new Date().toISOString()}
+  falla(await admin(db, `select * from directo_aplicar($1,$2,$3::jsonb,$4)`, [t.id,t.operacion_key,JSON.stringify(evidencia),G]), /evidencia_invalida/)
+  const ok=await admin(db, `select * from directo_aplicar($1,$2,$3::jsonb,$4)`, [t.id,t.operacion_key,JSON.stringify({...evidencia,live_mode:true}),G]); exito(ok)
+  assert.equal(ok.rows[0].directo_fase,'autorizada')
+})
+
+test('una reserva autorizada fuera del límite interno se puede cancelar pero no capturar', async () => {
+  const db=await nuevaBase(), proveedor=randomUUID()
+  exito(await admin(db, `insert into proveedores (id,nombre,destino) values ($1,'Rios vencimiento','Otro')`,[proveedor]))
+  const rec=await nuevoRecibo(db,{tipo:'Proveedor',monto:5})
+  exito(await admin(db, `update recibos set proveedor_id=$1 where id=$2`,[proveedor,rec]))
+  const r=await admin(db, `select * from directo_reservar_configurado($1,$2,'456',$3,'produccion',5,1)`,[rec,proveedor,G]); exito(r)
+  const t=r.rows[0], evidencia={id:'7799',collector_id:'456',external_reference:t.referencia_externa,transaction_amount:5,currency_id:'PEN',live_mode:true,captured:false,status:'authorized',status_detail:'pending_capture',date_created:'2020-01-01T00:00:00Z'}
+  const estado=await admin(db, `select * from directo_aplicar($1,$2,$3::jsonb,$4)`,[t.id,t.operacion_key,JSON.stringify(evidencia),G]); exito(estado); assert.equal(estado.rows[0].directo_fase,'vencida')
+  falla(await admin(db, `select * from directo_iniciar($1,'captura',$2)`,[t.id,A]), /operacion_no_disponible/)
+  const cancelacion=await admin(db, `select * from directo_iniciar($1,'cancelacion',$2)`,[t.id,G]); exito(cancelacion)
+  falla(await pagar(db,rec),/pago_en_proceso/)
+})

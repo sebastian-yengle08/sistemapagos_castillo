@@ -33,7 +33,7 @@ export default function MediosPage() {
   }
   return <div className="operations-page">
     <EncabezadoPagina titulo="Medios de pago" texto="Registro administrativo informativo. Activo no significa vinculado ni autorizado para pagos.">
-      {gerente && configDirecto.ok && <Link to="/metodos/autorizaciones" className={claseBoton('secundario')}><ShieldCheck size={18} aria-hidden="true" /> Gestionar autorizaciones de prueba</Link>}
+      {gerente && configDirecto.ok && <Link to="/metodos/autorizaciones" className={claseBoton('secundario')}><ShieldCheck size={18} aria-hidden="true" /> Gestionar autorizaciones</Link>}
     </EncabezadoPagina>
     <div className="wallet-layout"><section className="wallet-stage">
       {actual ? <><div className={`wallet-stack ${direccion < 0 ? 'is-previous' : 'is-next'}`} key={actual.id} onTouchStart={e => { tactil.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }} onTouchEnd={e => { if (!tactil.current) return; const dx = e.changedTouches[0].clientX - tactil.current.x, dy = e.changedTouches[0].clientY - tactil.current.y; tactil.current = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) mover(dx < 0 ? 1 : -1) }}>

@@ -39,7 +39,7 @@ test('acciones por rol y fase: el asistente captura, el gerente cancela, ambos c
   assert.deepEqual(accionesPermitidas('autorizada', 'gerente'), { capturar: false, cancelar: true, conciliar: false, reservar: false })
   for (const fase of ['incierta', 'vencida', 'autorizando', 'capturando', 'cancelando']) {
     assert.equal(accionesPermitidas(fase, 'asistente').capturar, false, fase)
-    assert.equal(accionesPermitidas(fase, 'gerente').cancelar, false, fase)
+    assert.equal(accionesPermitidas(fase, 'gerente').cancelar, fase === 'vencida', fase)
     assert.equal(accionesPermitidas(fase, 'gerente').conciliar, true, fase)
     assert.equal(bloqueaPagoManual(fase), true, fase)
   }
@@ -76,6 +76,10 @@ test('configuración pública: solo desarrollo local con Public Key TEST- y UUID
   assert.equal(leerConfigDirecto(env, 'produccion.example').ok, false)
   assert.equal(leerConfigDirecto({ ...env, DEV: false }, 'localhost').ok, false)
   assert.equal(leerConfigDirecto({ ...env, VITE_MP_RIOS_SANDBOX_PUBLIC_KEY: 'APP_USR-123' }, 'localhost').ok, false)
+  const prod={VITE_DIRECT_PAYMENTS_MODE:'produccion',VITE_MP_RIOS_PRODUCTION_PUBLIC_KEY:'APP_USR-falsa',VITE_MP_RIOS_PROVEEDOR_ID:env.VITE_MP_RIOS_PROVEEDOR_ID}
+  assert.equal(leerConfigDirecto(prod,'sistemapagos-castillo.vercel.app','https:').ok,true)
+  assert.equal(leerConfigDirecto(prod,'otro.vercel.app','https:').ok,false)
+  assert.equal(leerConfigDirecto(prod,'sistemapagos-castillo.vercel.app','http:').ok,false)
 })
 
 test('bloqueo explícito del backend no se confunde con resultado incierto', async () => {

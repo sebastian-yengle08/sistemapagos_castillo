@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { crearServicioDirecto } from './pago-directo.js'
 
-const base = {id:'t1',recibo_id:'r1',operacion_key:'key1',referencia_externa:'ref',collector_esperado:'456',monto:'5',payment_id:null,operacion_tipo:'reserva'}
+const base = {id:'t1',recibo_id:'r1',operacion_key:'key1',referencia_externa:'ref',collector_esperado:'456',monto:'5',payment_id:null,operacion_tipo:'reserva',entorno:'sandbox',vence_en:'2099-01-01T00:00:00Z'}
 const autorizado = {id:'123',collector_id:'456',external_reference:'ref',transaction_amount:5,currency_id:'PEN',live_mode:false,status:'authorized',status_detail:'pending_capture',captured:false,date_created:'2026-12-11T00:00:00Z'}
 
 test('persiste la reserva e ID antes de consultar por ID', async () => {
@@ -104,4 +104,14 @@ test('conserva request ID de captura exitosa cuando el GET posterior falla', asy
   const s=crearServicioDirecto({repo,mp,proveedor:'p',collector:'456'})
   await assert.rejects(()=>s.mutar('t1','captura','actor'),/resultado_incierto/)
   assert.equal(observaciones[0][2],'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
+})
+
+test('no captura si el límite interno vence durante el GET previo', async () => {
+  const t={...base,estado:'procesando',directo_fase:'autorizada',payment_id:'123',proveedor_id:'p',entorno:'sandbox',vence_en:'2020-01-01T00:00:00Z'}
+  let capturas=0, inciertas=0
+  const repo={leer:async()=>t,categoria:async()=> 'Proveedor',iniciar:async()=>t,incierta:async()=>{inciertas++}}
+  const mp={cuenta:async()=>true,consultar:async()=>({data:autorizado}),capturar:async()=>{capturas++}}
+  const s=crearServicioDirecto({repo,mp,proveedor:'p',collector:'456'})
+  await assert.rejects(s.mutar('t1','captura','actor'),/resultado_incierto/)
+  assert.equal(capturas,0); assert.equal(inciertas,1)
 })

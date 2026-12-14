@@ -16,19 +16,20 @@ const USUARIOS = { gerente: { ok: true, rol: 'gerente', usuarioId: 'u-gerente' }
 const ABIERTOS = ['creada', 'procesando', 'incierta']
 const fallo = (codigo) => Object.assign(new Error(codigo), { codigo })
 
-function crearEntorno({ habilitado = true } = {}) {
+function crearEntorno({ habilitado = true, produccion = false } = {}) {
   const recibos = new Map(), pagos = [], txs = new Map()
   const rol = (actor) => Object.values(USUARIOS).find((u) => u.usuarioId === actor)?.rol
   const repo = {
     async categoria(reciboId) { return recibos.get(reciboId)?.tipo },
-    async reservar(reciboId, proveedor, collector, actor) {
+    async reservar(reciboId, proveedor, collector, actor, entorno, limite) {
       if (rol(actor) !== 'gerente') throw fallo('rol_invalido')
       const r = recibos.get(reciboId)
       if (!r || r.estado === 'Pagado' || r.cancelado_en || pagos.some((p) => p.recibo_id === reciboId)) throw fallo('obligacion_no_disponible')
       if (r.prestamo_id) throw fallo('prestamo_no_admitido')
       if (r.proveedor_id !== proveedor) throw fallo('proveedor_no_habilitado')
+      if (entorno === 'produccion' && r.monto > limite) throw fallo('limite_excedido')
       if ([...txs.values()].some((t) => t.recibo_id === reciboId && ABIERTOS.includes(t.estado))) throw fallo('pago_en_proceso')
-      const t = { id: randomUUID(), recibo_id: reciboId, proveedor_id: proveedor, collector_esperado: collector, entorno: 'sandbox', pasarela: 'mercadopago_directo', monto: r.monto, moneda: 'PEN', referencia_externa: randomUUID(), estado: 'procesando', directo_fase: 'autorizando', operacion_tipo: 'reserva', operacion_key: randomUUID(), payment_id: null, vence_en: null, iniciada_en: new Date().toISOString() }
+      const t = { id: randomUUID(), recibo_id: reciboId, proveedor_id: proveedor, collector_esperado: collector, entorno, pasarela: 'mercadopago_directo', monto: r.monto, moneda: 'PEN', referencia_externa: randomUUID(), estado: 'procesando', directo_fase: 'autorizando', operacion_tipo: 'reserva', operacion_key: randomUUID(), payment_id: null, vence_en: null, iniciada_en: new Date().toISOString() }
       txs.set(t.id, t)
       return { ...t }
     },
@@ -73,7 +74,7 @@ function crearEntorno({ habilitado = true } = {}) {
     async cuenta(c) { return c === COLLECTOR },
     async crear(body) {
       mp.llamadas.push('crear')
-      const p = { id: siguiente++, collector_id: Number(COLLECTOR), external_reference: body.external_reference, transaction_amount: body.transaction_amount, currency_id: 'PEN', live_mode: false,
+      const p = { id: siguiente++, collector_id: Number(COLLECTOR), external_reference: body.external_reference, transaction_amount: body.transaction_amount, currency_id: 'PEN', live_mode: produccion,
         status: fallas.rechazar ? 'rejected' : 'authorized', status_detail: fallas.rechazar ? 'cc_rejected_other_reason' : 'pending_capture', captured: false,
         date_created: fallas.antigua ? new Date(Date.now() - 6 * 86400000).toISOString() : new Date().toISOString(), card: { last_four_digits: '0004' } }
       pagosMp.set(String(p.id), p)
@@ -91,12 +92,14 @@ function crearEntorno({ habilitado = true } = {}) {
     async buscar(ref) { const r = [...pagosMp.values()].filter((p) => p.external_reference === ref); return r.length === 1 ? String(r[0].id) : null },
   }
 
-  const manejador = crearManejador({ env: { ...ENV, DIRECT_PAYMENTS_ENABLED: habilitado ? 'true' : 'false' }, dependencias: { verificar: async (token) => USUARIOS[token] ?? { ok: false, codigo: 'sin_sesion' }, repo, mp } })
+  const env = produccion ? {DIRECT_PAYMENTS_MODE:'produccion',DIRECT_PAYMENTS_ENABLED:'true',DIRECT_PAYMENTS_PRODUCTION_CONFIRMED:'true',DIRECT_PAYMENTS_CAPTURE_ENABLED:'true',DIRECT_PAYMENTS_MAX_AMOUNT_PEN:'20',DIRECT_PAYMENTS_MAX_RESERVATION_MINUTES:'60',DIRECT_PAYMENTS_ALLOWED_ORIGINS:'https://sistemapagos-castillo.vercel.app',SUPABASE_URL:'https://base.example',VITE_SUPABASE_ANON_KEY:'publica',SUPABASE_SERVICE_ROLE_KEY:'servicio',MP_RIOS_PRODUCTION_ACCESS_TOKEN:'APP_USR-falso',VITE_MP_RIOS_PRODUCTION_PUBLIC_KEY:'APP_USR-publica',VITE_MP_RIOS_PROVEEDOR_ID:PROVEEDOR,MP_RIOS_PROVEEDOR_ID:PROVEEDOR,MP_RIOS_PRODUCTION_COLLECTOR_ID:COLLECTOR} : { ...ENV, DIRECT_PAYMENTS_ENABLED: habilitado ? 'true' : 'false' }
+  const manejador = crearManejador({ env, dependencias: { verificar: async (token) => USUARIOS[token] ?? { ok: false, codigo: 'sin_sesion' }, repo, mp } })
   // fetch del navegador → manejador Node, con la misma forma de respuesta (status, json()).
   const fetchLocal = (opciones = {}) => async (url, init) => {
     if (opciones.cortar?.()) { await manejador(peticion(url, init), respuestaVacia()); throw new TypeError('Failed to fetch') }
     const res = respuestaVacia()
-    await manejador(peticion(url, init), res)
+    const req=peticion(url, init); if (produccion) req.headers.origin='https://sistemapagos-castillo.vercel.app'
+    await manejador(req, res)
     return { ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, json: async () => JSON.parse(res.cuerpo) }
   }
   const sesion = (rolSesion, opciones) => crearServicioPagoDirecto({ obtenerToken: async () => rolSesion, buscar: fetchLocal(opciones) })
@@ -110,6 +113,17 @@ const TARJETA = construirTarjeta({ token: 'tokenSimulado01', installments: 1, pa
 async function reservar(e, recibo) {
   return ejecutarOperacion(e.sesion('gerente'), { accion: 'reservar', reciboId: recibo.id, tarjeta: TARJETA })
 }
+
+test('producción simulada autoriza y captura una vez con evidencia live', async () => {
+  const e=crearEntorno({produccion:true}), recibo=e.nuevoRecibo()
+  const autorizada=await reservar(e,recibo)
+  assert.equal(autorizada.transaccion?.fase,'autorizada')
+  assert.equal(e.txs.get(autorizada.transaccion.id).entorno,'produccion')
+  const captura=await ejecutarOperacion(e.sesion('asistente'),{accion:'capturar',transaccionId:autorizada.transaccion.id})
+  assert.equal(captura.transaccion?.fase,'confirmada')
+  assert.equal(e.pagos.length,1)
+  assert.deepEqual(e.mp.llamadas,['crear','capturar'])
+})
 
 test('backend deshabilitado rechaza la reserva sin proveedor ni transacción y el frontend informa bloqueo', async () => {
   const e = crearEntorno({ habilitado: false }), r = e.nuevoRecibo()
