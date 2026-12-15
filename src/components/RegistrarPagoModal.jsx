@@ -3,7 +3,7 @@
 // Tiene dos pasos en la MISMA ventana: el formulario y la verificación del comprobante contra los datos.
 // Nada se sube ni se registra hasta pulsar Confirmar en la verificación.
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, ArrowLeft, Camera, CheckCircle2, ImagePlus, Loader2, ScanText } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, ImagePlus, Loader2 } from 'lucide-react'
 import { Boton, Campo, Chip, Ventana, claseInput } from './ui'
 import VistaComprobante, { useComprobanteGuardado } from './VistaComprobante'
 import { MEDIOS } from '../config/constantes'
@@ -19,38 +19,6 @@ import { compararVoucher, extraerOperacion } from '../utils/voucher'
 import { leerTextoVoucher } from '../utils/leerVoucher'
 
 const NOMBRE_POR_TIPO = { Servicio: 'Servicio', Proveedor: 'Proveedor', Impuesto: 'Impuesto' }
-
-const ICONO_LECTURA = { coincide: '✓', no_coincide: '⚠', no_encontrado: '—' }
-const TEXTO_LECTURA = { coincide: 'Coincide', no_coincide: 'No coincide', no_encontrado: 'No encontrado' }
-
-/** Resultado de la lectura automática del voucher (OCR), fila por fila. */
-function LecturaVoucher({ lectura, comparacion, esperado }) {
-  if (!lectura) return null
-  const filas = comparacion && [
-    ['Monto', comparacion.monto, formatoSoles(esperado.monto)],
-    ['Fecha de pago', comparacion.fecha, formatoFecha(esperado.fecha)],
-    ...(comparacion.referencia ? [['Código o RUC', comparacion.referencia, esperado.referencias.filter(Boolean).join(' · ')]] : []),
-  ]
-  return (
-    <section aria-label="Lectura automática del voucher" className="voucher-ocr mt-3 rounded-2xl border border-borde bg-sup px-4 py-3">
-      <h3 className="flex items-center gap-2 text-sm font-bold text-tinta"><ScanText size={16} aria-hidden="true" /> Lectura automática del voucher</h3>
-      {lectura.estado === 'leyendo' && <p role="status" className="mt-2 flex items-center gap-2 text-sm text-suave"><Loader2 size={16} className="animate-spin" aria-hidden="true" /> Leyendo voucher…</p>}
-      {lectura.estado === 'error' && <p className="mt-2 text-sm text-suave">No se pudo leer el voucher automáticamente. Revísalo a simple vista.</p>}
-      {lectura.estado === 'listo' && comparacion.resultado === 'sin_lectura' && <p className="mt-2 text-sm text-suave">No se encontró texto legible en el voucher. Revísalo a simple vista.</p>}
-      {lectura.estado === 'listo' && comparacion.resultado !== 'sin_lectura' && (
-        <ul className="mt-2 grid gap-1.5 text-sm">
-          {filas.map(([etiqueta, estado, valor]) => (
-            <li key={etiqueta} className={`voucher-ocr-row is-${estado}`}>
-              <span aria-hidden="true" className="voucher-ocr-icon">{ICONO_LECTURA[estado]}</span>
-              <span className="text-suave">{etiqueta} <b className="text-tinta">{valor}</b></span>
-              <span className="voucher-ocr-state">{TEXTO_LECTURA[estado]}</span>
-            </li>
-          ))}
-          </ul>
-      )}
-    </section>
-  )
-}
 
 function Dato({ etiqueta, children, destacado = false }) {
   return (
@@ -108,10 +76,8 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
   const [fotoNueva, setFotoNueva] = useState(null) // { blob, hash, vista }
   // Lectura automática del voucher nuevo: empieza al elegir el archivo para estar lista al revisar.
   const [lectura, setLectura] = useState(null) // { hash, estado: 'leyendo' | 'listo' | 'error', texto }
-  const [revisadoManual, setRevisadoManual] = useState(false)
   const [fotoRechazada, setFotoRechazada] = useState(false) // se intentó subir una foto repetida
   const [procesando, setProcesando] = useState(false)
-  const camara = useRef(null)
   const galeria = useRef(null)
   const enviando = useRef(false)
   useEffect(() => () => fotoNueva && URL.revokeObjectURL(fotoNueva.vista), [fotoNueva])
@@ -127,7 +93,6 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
       const blob = archivo.type === 'application/pdf' ? archivo : await comprimirImagen(archivo)
       const hash = await hashBlob(blob)
       setFotoNueva({ blob, hash, vista: URL.createObjectURL(blob) })
-      setRevisadoManual(false)
       setLectura({ hash, estado: 'leyendo', texto: '' })
       leerTextoVoucher(archivo)
         .then((texto) => {
@@ -200,11 +165,9 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
   const esperado = { monto: totalPagado, fecha, referencias: [recibo.codigo, proveedorRecibo?.documento].filter(Boolean) }
   const comparacion = lecturaActual?.estado === 'listo' ? compararVoucher(lecturaActual.texto, esperado) : null
   const verificacionOcr = !lecturaActual || lecturaActual.estado === 'leyendo' ? null : lecturaActual.estado === 'error' ? 'sin_lectura' : comparacion.resultado
-  // Si la lectura no confirma el voucher (o sigue leyendo), hay que declarar la revisión visual.
-  const requiereRevision = Boolean(lecturaActual) && verificacionOcr !== 'coincide'
 
   async function confirmar() {
-    if (paso !== 'verificacion' || enviando.current || incierto || fotoRechazada || (requiereRevision && !revisadoManual)) return
+    if (paso !== 'verificacion' || enviando.current || incierto || fotoRechazada) return
     const e = validar()
     if (Object.keys(e).length) {
       setErrores(e)
@@ -399,14 +362,9 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
               </Boton>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <Boton onClick={() => camara.current?.click()} disabled={procesando}>
-                {procesando ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Camera size={18} aria-hidden="true" />} Tomar foto
-              </Boton>
-              <Boton onClick={() => galeria.current?.click()} disabled={procesando}>
-                <ImagePlus size={18} aria-hidden="true" /> Elegir archivo
-              </Boton>
-            </div>
+            <Boton onClick={() => galeria.current?.click()} disabled={procesando} className="w-full">
+              {procesando ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <ImagePlus size={18} aria-hidden="true" />} Elegir archivo
+            </Boton>
           )}
           {errores.foto && (
             <p role="alert" className="mt-1 text-sm font-semibold text-venc-tx">
@@ -426,7 +384,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
             etiqueta="N.° de operación"
             id="pago-operacion"
             error={errores.operacion}
-            ayuda={lecturaActual?.estado === 'leyendo' ? 'Leyendo el voucher para completarlo…' : 'Aparece en el voucher. Se completa solo al leerlo; corrígelo si no coincide.'}
+            ayuda="Aparece en el voucher."
           >
             <input
               id="pago-operacion"
@@ -499,13 +457,6 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
             {pideOperacion && <Dato etiqueta="N.° de operación">{operacionNormalizada}</Dato>}
             <Dato etiqueta="Total a registrar" destacado>{formatoSoles(totalPagado)}</Dato>
           </dl>
-          <LecturaVoucher lectura={lecturaActual} comparacion={comparacion} esperado={esperado} />
-          {requiereRevision && (
-            <label className="voucher-ocr-confirm mt-3 flex items-start gap-2 rounded-xl border border-pend-bd bg-pend-bg px-3 py-2.5 text-sm font-semibold text-pend-tx">
-              <input type="checkbox" className="mt-0.5" checked={revisadoManual} onChange={(e) => setRevisadoManual(e.target.checked)} disabled={guardando} />
-              <span><AlertTriangle size={15} className="mr-1 inline" aria-hidden="true" />{lecturaActual.estado === 'leyendo' ? 'La lectura automática aún no termina. ' : verificacionOcr === 'discrepancia' ? 'La lectura automática encontró diferencias. ' : ''}Revisé el voucher y confirmo que corresponde a este pago.</span>
-            </label>
-          )}
         </section>
       </div>
 
@@ -523,7 +474,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
         <Boton variante="fantasma" onClick={cambiarComprobante} disabled={guardando}>
           <ImagePlus size={18} aria-hidden="true" /> Cambiar comprobante
         </Boton>
-        <Boton variante="primario" grande onClick={confirmar} disabled={guardando || procesando || fotoRechazada || incierto || (requiereRevision && !revisadoManual)}>
+        <Boton variante="primario" grande onClick={confirmar} disabled={guardando || procesando || fotoRechazada || incierto}>
           {guardando ? (
             <>
               <Loader2 size={20} className="animate-spin" aria-hidden="true" /> Guardando…
@@ -546,7 +497,6 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
       ancho={enVerificacion ? 'max-w-5xl' : 'max-w-lg'}
     >
       {/* Los selectores de archivo viven fuera de los pasos para que "Cambiar comprobante" pueda abrirlos. */}
-      <input ref={camara} type="file" accept="image/*" capture="environment" className="hidden" onChange={elegirFoto} aria-labelledby="lbl-foto" />
       <input ref={galeria} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={elegirFoto} aria-labelledby="lbl-foto" />
       <p role="status" className="sr-only">{guardando ? 'Guardando…' : ''}</p>
       {enVerificacion ? verificacion : formulario}
