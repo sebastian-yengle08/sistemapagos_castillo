@@ -32,13 +32,13 @@ export function detalleMensual(recibos, mes) {
   return { obligaciones, pendientes, total, estado: !obligaciones.length ? 'vacio' : pendientes.length ? 'pendiente' : 'pagado' }
 }
 
-/** Total pagado a cada entidad por las obligaciones con vencimiento en el mes (importe del pago registrado), de mayor a menor. */
-export function pagosPorEntidad(recibos, mes) {
+/** Deuda total de cada entidad por las obligaciones con vencimiento en el mes, pagadas o no (importe original), de mayor a menor. */
+export function deudaPorEntidad(recibos, mes) {
   const totales = new Map()
   for (const r of recibos) {
-    if (r.estado !== 'Pagado' || !r.fechaLimite?.startsWith(mes)) continue
+    if (!r.fechaLimite?.startsWith(mes)) continue
     const entidad = r.empresa || 'Sin entidad'
-    totales.set(entidad, (totales.get(entidad) ?? 0) + Math.round(Number(r.pago?.monto ?? r.monto ?? 0) * 100))
+    totales.set(entidad, (totales.get(entidad) ?? 0) + Math.round(Number(r.monto || 0) * 100))
   }
   return [...totales].map(([entidad, centimos]) => ({ entidad, total: centimos / 100 })).sort((a, b) => b.total - a.total || a.entidad.localeCompare(b.entidad))
 }

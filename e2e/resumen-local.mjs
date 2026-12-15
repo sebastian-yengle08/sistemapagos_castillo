@@ -45,12 +45,11 @@ try {
       await barras.first().waitFor()
       assert.equal(await barras.count(),12)
       const meses = await barras.evaluateAll(items => items.map(item => item.dataset.mes))
-      const { recibos: datos, pagos } = await page.evaluate(async () => {
+      const datos = await page.evaluate(async () => {
         const { cliente } = await import('/src/auth/cliente.js')
-        const recibos = await cliente.from('recibos').select('id,empresa,tipo,fecha_limite,monto,estado').is('cancelado_en',null).order('id')
-        const pagos = await cliente.from('pagos').select('recibo_id,monto,anulado_en').is('anulado_en',null)
-        if (recibos.error || pagos.error) throw Error((recibos.error || pagos.error).message)
-        return { recibos: recibos.data, pagos: pagos.data }
+        const { data, error } = await cliente.from('recibos').select('id,empresa,tipo,fecha_limite,monto,estado').is('cancelado_en',null).order('id')
+        if (error) throw Error(error.message)
+        return data
       })
       const dinero = n => 'S/' + Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
       for (const [i, mes] of meses.entries()) {
@@ -60,17 +59,14 @@ try {
         if (i % 2) await page.locator('.month-select select').selectOption(mes)
         else {
           await barras.nth(i).click()
-          await page.getByRole('heading',{name:/^Pagos por entidad/}).waitFor()
+          await page.getByRole('heading',{name:/^Deuda por entidad/}).waitFor()
           const entidades = new Map()
-          for (const r of filas.filter(r => r.estado === 'Pagado')) {
-            const pago = pagos.find(p => p.recibo_id === r.id)
-            entidades.set(r.empresa, (entidades.get(r.empresa) ?? 0) + Math.round(Number(pago?.monto ?? r.monto)*100))
-          }
+          for (const r of filas) entidades.set(r.empresa, (entidades.get(r.empresa) ?? 0) + Math.round(Number(r.monto)*100))
           const columnas = page.locator('.resumen-chart .chart-col')
-          if (!entidades.size) assert.equal(await page.getByText('No hay pagos registrados en este mes.').count(),1)
+          if (!entidades.size) assert.equal(await page.getByText('No hay obligaciones registradas en este mes.').count(),1)
           else {
             const etiquetas = (await columnas.evaluateAll(cs => cs.map(c => c.getAttribute('aria-label')))).map(t => t.replace(/\s/g,''))
-            assert.deepEqual(etiquetas.sort(), [...entidades].map(([empresa, c]) => `${empresa}:${dinero(c/100)}`.replace(/\s/g,'')).sort(), `Pagos por entidad incorrectos en ${mes}`)
+            assert.deepEqual(etiquetas.sort(), [...entidades].map(([empresa, c]) => `${empresa}:${dinero(c/100)}`.replace(/\s/g,'')).sort(), `Deuda por entidad incorrecta en ${mes}`)
           }
           await page.getByRole('button',{name:'Volver'}).click()
           await barras.first().waitFor()

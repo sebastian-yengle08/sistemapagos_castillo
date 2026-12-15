@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { detalleMensual, pagosPorEntidad } from './dashboard.js'
+import { detalleMensual, deudaPorEntidad } from './dashboard.js'
 
 test('detalle mensual concilia pagadas y pendientes por vencimiento', () => {
   const registros = [
@@ -20,14 +20,14 @@ test('distingue mes vacío, completamente pagado e importe cero', () => {
   assert.equal(pagado.estado, 'pagado')
 })
 
-test('pagos por entidad suma lo pagado del mes por vencimiento, en céntimos exactos', () => {
+test('deuda por entidad suma todo lo que vence en el mes, pagado o no, en céntimos exactos', () => {
   const registros = [
     { fechaLimite: '2026-12-01', estado: 'Pagado', empresa: 'Luz del Sur', monto: 0.1, pago: { monto: 0.1 } },
-    { fechaLimite: '2026-12-15', estado: 'Pagado', empresa: 'Luz del Sur', monto: 0.2, pago: { monto: 0.2 } },
+    { fechaLimite: '2026-12-15', estado: 'Vencido', empresa: 'Luz del Sur', monto: 0.2 },
     { fechaLimite: '2026-12-10', estado: 'Pagado', empresa: 'Sedapal', monto: 50, pago: { monto: 52.5 } },
     { fechaLimite: '2026-12-20', estado: 'Pendiente', empresa: 'Sedapal', monto: 80 },
     { fechaLimite: '2026-11-30', estado: 'Pagado', empresa: 'Claro', monto: 40, pago: { monto: 40 } },
   ]
-  assert.deepEqual(pagosPorEntidad(registros, '2026-12'), [{ entidad: 'Sedapal', total: 52.5 }, { entidad: 'Luz del Sur', total: 0.3 }])
-  assert.deepEqual(pagosPorEntidad(registros, '2026-10'), [])
+  assert.deepEqual(deudaPorEntidad(registros, '2026-12'), [{ entidad: 'Sedapal', total: 130 }, { entidad: 'Luz del Sur', total: 0.3 }])
+  assert.deepEqual(deudaPorEntidad(registros, '2026-10'), [])
 })

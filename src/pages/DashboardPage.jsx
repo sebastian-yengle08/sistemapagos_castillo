@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Plus } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
-import { resumenDashboard, detalleMensual, pagosPorEntidad, sumarMontos } from '../data/dashboard'
+import { resumenDashboard, detalleMensual, deudaPorEntidad, sumarMontos } from '../data/dashboard'
 import { escalaGrafico } from '../utils/analitica'
 import { hoyISO, fechaLarga, formatoFecha, sumarDias } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
@@ -51,24 +51,23 @@ function Deuda({ recibo, hoy }) {
 function GraficoMensual({ recibos, meses, mes, onMes }) {
   const [porEntidad, setPorEntidad] = useState(false)
   const seleccionado = meses.find(item => item.mes === mes)
-  const pagos = pagosPorEntidad(recibos, mes)
-  const totalPagado = pagos.reduce((suma, p) => suma + Math.round(p.total * 100), 0) / 100
+  const entidades = deudaPorEntidad(recibos, mes)
   const barras = porEntidad
-    ? pagos.map(p => ({ clave: p.entidad, etiqueta: p.entidad, nombre: p.entidad, total: p.total }))
+    ? entidades.map(e => ({ clave: e.entidad, etiqueta: e.entidad, nombre: e.entidad, total: e.total }))
     : meses.map(item => ({ clave: item.mes, etiqueta: mesesCortos[Number(item.mes.slice(5)) - 1], nombre: mayuscula(tituloMes(item.mes)), total: item.total }))
   const escala = escalaGrafico(barras.map(b => b.total))
   const abrir = valor => { onMes(valor); setPorEntidad(true) }
   return (
-    <section className="panel chart-panel resumen-chart" aria-label={porEntidad ? `Pagos por entidad de ${tituloMes(mes)}` : 'Obligaciones por mes'}>
+    <section className="panel chart-panel resumen-chart" aria-label={porEntidad ? `Deuda por entidad de ${tituloMes(mes)}` : 'Obligaciones por mes'}>
       <div className="panel-title">
         <div>
-          <h2>{porEntidad ? `Pagos por entidad · ${mayuscula(tituloMes(mes))}` : 'Obligaciones por mes'}</h2>
-          <p>{porEntidad ? 'Total pagado a cada entidad por las obligaciones con vencimiento en el mes' : 'Monto total por vencimiento, pagado o no · últimos 12 meses. Elige una barra para ver los pagos por entidad.'}</p>
+          <h2>{porEntidad ? `Deuda por entidad · ${mayuscula(tituloMes(mes))}` : 'Obligaciones por mes'}</h2>
+          <p>{porEntidad ? 'Monto total a pagar a cada entidad por las obligaciones con vencimiento en el mes, pagado o no' : 'Monto total por vencimiento, pagado o no · últimos 12 meses. Elige una barra para ver la deuda por entidad.'}</p>
         </div>
         {porEntidad && <Boton onClick={() => setPorEntidad(false)}><ArrowLeft size={17} aria-hidden="true" /> Volver</Boton>}
       </div>
-      <div className="chart-value"><strong>{formatoSoles(porEntidad ? totalPagado : seleccionado?.total)}</strong><span>{porEntidad ? 'Total pagado' : tituloMes(mes)}</span></div>
-      {porEntidad && !pagos.length ? <p className="resumen-chart-vacio" role="status">No hay pagos registrados en este mes.</p> : (
+      <div className="chart-value"><strong>{formatoSoles(seleccionado?.total)}</strong><span>{porEntidad ? 'Deuda total del mes' : tituloMes(mes)}</span></div>
+      {porEntidad && !entidades.length ? <p className="resumen-chart-vacio" role="status">No hay obligaciones registradas en este mes.</p> : (
         <div className="panorama-plot resumen-plot">
           <div className="panorama-axis" aria-hidden="true">{escala.marcas.map(v => <span key={v}>{formatoSoles(v)}</span>)}</div>
           <div className="chart-exact">
@@ -80,7 +79,7 @@ function GraficoMensual({ recibos, meses, mes, onMes }) {
               </>
               return porEntidad
                 ? <div key={b.clave} className="chart-col" tabIndex={0} role="img" aria-label={`${b.nombre}: ${formatoSoles(b.total)}`}>{contenido}</div>
-                : <button key={b.clave} type="button" className="chart-col" onClick={() => abrir(b.clave)} aria-pressed={mes === b.clave} aria-label={`${b.nombre}: ${formatoSoles(b.total)}. Ver pagos por entidad`} data-mes={b.clave}>{contenido}</button>
+                : <button key={b.clave} type="button" className="chart-col" onClick={() => abrir(b.clave)} aria-pressed={mes === b.clave} aria-label={`${b.nombre}: ${formatoSoles(b.total)}. Ver deuda por entidad`} data-mes={b.clave}>{contenido}</button>
             })}
           </div>
         </div>
