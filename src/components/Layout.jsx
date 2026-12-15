@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom'
-import { Home, Wallet, Landmark, Users, CreditCard, Settings, History, LogOut, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Home, Wallet, Landmark, Users, CreditCard, Settings, LogOut, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useTema } from './useTema'
 import ControlTema from './ControlTema'
@@ -22,7 +22,7 @@ const accesosMoviles = {
 }
 const menus = {
   asistente: [...shared, ['/proveedores', 'Proveedores', Users], ['/metodos', 'Medios de pago', CreditCard], ['/configuracion', 'Configuración', Settings]],
-  gerente: [...shared, ['/metodos', 'Medios de pago', CreditCard], ['/proveedores', 'Proveedores', Users], ['/configuracion', 'Configuración', Settings], ['/historial', 'Historial', History]],
+  gerente: [...shared, ['/metodos', 'Medios de pago', CreditCard], ['/proveedores', 'Proveedores', Users], ['/configuracion', 'Configuración', Settings]],
 }
 
 export function Marca() {

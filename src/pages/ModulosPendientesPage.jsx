@@ -6,7 +6,7 @@ import { EncabezadoPagina, Vacio } from '../components/ui'
 import { PERFILES } from '../config/constantes'
 
 const FUNCION = {
-  gerente: 'Como gerente podrás supervisar obligaciones, pagos, reportes e historial.',
+  gerente: 'Como gerente podrás supervisar obligaciones, pagos y reportes.',
   asistente: 'Como asistente podrás registrar obligaciones, préstamos y pagos con su voucher.',
 }
 

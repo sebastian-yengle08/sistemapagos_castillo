@@ -20,7 +20,7 @@ try {
     const nav = page.getByRole('navigation',{name:'Navegación principal'})
     await nav.locator('a').first().waitFor()
     const labels = await nav.locator('a').allTextContents()
-    assert.deepEqual(labels.map(x => x.trim()), rol === 'gerente' ? ['Obligaciones','Resumen','Préstamos','Medios de pago','Proveedores','Configuración','Historial'] : ['Obligaciones','Resumen','Préstamos','Proveedores','Medios de pago','Configuración'])
+    assert.deepEqual(labels.map(x => x.trim()), rol === 'gerente' ? ['Obligaciones','Resumen','Préstamos','Medios de pago','Proveedores','Configuración'] : ['Obligaciones','Resumen','Préstamos','Proveedores','Medios de pago','Configuración'])
     await nav.getByRole('link',{name:'Resumen'}).click()
     await page.getByRole('heading',{name: rol === 'gerente' ? 'Resumen financiero' : 'Resumen operativo'}).waitFor()
     if (rol === 'asistente') {
@@ -29,12 +29,12 @@ try {
       assert.equal(await page.getByRole('button',{name:'Enviar al correo'}).count(),0)
       await page.goto(`${app}/estadisticas`)
       await page.waitForURL('**/deudas')
-      for (const ruta of ['/reportes']) {
+      for (const ruta of ['/reportes','/historial']) {
         await page.goto(app + ruta)
         await page.waitForURL('**/dashboard')
       }
     } else {
-      for (const ruta of ['/estadisticas','/reportes']) {
+      for (const ruta of ['/estadisticas','/reportes','/historial']) {
         await page.goto(app + ruta)
         await page.waitForURL('**/dashboard')
       }

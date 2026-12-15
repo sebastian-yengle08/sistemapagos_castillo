@@ -15,7 +15,6 @@ import DashboardPage from './pages/DashboardPage'
 import { ConfiguracionPage } from './pages/ConfiguracionDemoPage'
 import MediosPage from './pages/MediosPage'
 import AutorizacionesPage from './pages/AutorizacionesPage'
-import HistorialPage from './pages/HistorialPage'
 import ModulosPendientesPage from './pages/ModulosPendientesPage'
 import './pages/operaciones.css'
 
@@ -50,7 +49,7 @@ export default function RutasModulos() {
         <Route path="metodos/autorizaciones" element={<SoloGerente>{datos.estado === 'listo' ? <AutorizacionesPage /> : <EstadoDatos datos={datos} />}</SoloGerente>} />
         <Route path="estadisticas" element={<SoloGerente><Navigate to="/dashboard" replace /></SoloGerente>} />
         <Route path="reportes" element={<Navigate to="/dashboard" replace />} />
-        <Route path="historial" element={<SoloGerente><HistorialPage /></SoloGerente>} />
+        <Route path="historial" element={<Navigate to="/dashboard" replace />} />
         <Route path="recibos/nuevo" element={<SoloAsistente>{datos.estado === 'listo' ? <ReciboFormPage /> : <EstadoDatos datos={datos} />}</SoloAsistente>} />
         <Route path="recibos/:id/editar" element={<SoloAsistente>{datos.estado === 'listo' ? <ReciboFormPage /> : <EstadoDatos datos={datos} />}</SoloAsistente>} />
         <Route path="recibos/:id" element={datos.estado === 'listo' ? <ReciboDetallePage /> : <EstadoDatos datos={datos} />} />
