@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { CreditCard, Loader2, RefreshCw, ShieldCheck } from 'lucide-react'
 import { Boton, Insignia } from '../components/ui'
 import { formatoSoles } from '../utils/dinero'
@@ -115,7 +114,6 @@ export function PagoDirectoDetalle({ recibo, perfil, proveedor }) {
         {acciones.conciliar && <Boton disabled={ocupado} onClick={() => operar('conciliar')}><RefreshCw size={16} aria-hidden="true" /> Conciliar con Mercado Pago</Boton>}
         {abierta && <Boton variante="fantasma" className="btn-compact" disabled={ocupado} onClick={actualizar}>Actualizar estado</Boton>}
       </div>
-      {configDirecto.ok && perfil === 'gerente' && abierta && <Link className="text-link" to="/metodos/autorizaciones">Gestionar autorizaciones →</Link>}
     </section>
   )
 }
