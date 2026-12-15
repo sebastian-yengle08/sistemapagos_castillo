@@ -30,8 +30,6 @@ export function DeudasPage() {
   const setEstado = valor => cambiar('estado', valor)
   const setMes = valor => cambiar('mes', valor)
   const hoy = hoyISO()
-  const pendientes = recibos.filter((r) => r.estado !== 'Pagado')
-  const actual = deudasVisibles(recibos, hoy)
   const listado = deudasVisibles(recibos, hoy, futuras)
   const meses = [...new Set([...listado.map((r) => r.fechaLimite.slice(0, 7)), ...(mes ? [mes] : [])])].sort()
   const visibles = listado.filter(
@@ -41,15 +39,16 @@ export function DeudasPage() {
       (!estado || estadoDeuda(r, hoy) === estado) &&
       `${r.empresa} ${r.codigo}`.toLowerCase().includes(busqueda.toLowerCase()),
   )
-  const vencido = sum(actual.filter((r) => r.fechaLimite < hoy))
-  const venceHoy = sum(pendientes.filter((r) => estadoVisible(r, hoy) === 'Vence pronto'))
+  const hayFiltros = Boolean(busqueda || tipo || estado || futuras || mes)
+  const mesTarjeta = mes || hoy.slice(0, 7)
+  const vencido = sum(visibles.filter((r) => r.fechaLimite < hoy))
+  const venceHoy = sum(visibles.filter((r) => estadoVisible(r, hoy) === 'Vence pronto'))
   const indicadores = [
-    { etiqueta: 'Pendiente por pagar', valor: sum(actual), nota: `${actual.length} ${actual.length === 1 ? 'obligación' : 'obligaciones'} del mes y anteriores`, destacado: true },
+    { etiqueta: 'Pendiente por pagar', valor: sum(visibles), nota: `${visibles.length} ${visibles.length === 1 ? 'obligación' : 'obligaciones'} ${hayFiltros ? 'con los filtros aplicados' : 'del mes y anteriores'}`, destacado: true },
     { etiqueta: 'Vencido', valor: vencido, tono: vencido > 0 ? 'venc' : 'neutro' },
     { etiqueta: 'Vence pronto', valor: venceHoy, tono: venceHoy > 0 ? 'pend' : 'neutro' },
-    { etiqueta: 'Pendiente del mes', valor: sum(pendientes.filter((r) => r.fechaLimite.slice(0, 7) === hoy.slice(0, 7))), tono: 'neutro' },
+    { etiqueta: mes ? `Pendiente de ${tituloMes(mes).split(' ')[0]}` : 'Pendiente del mes', valor: sum(visibles.filter((r) => r.fechaLimite.startsWith(mesTarjeta))), tono: 'neutro' },
   ]
-  const hayFiltros = Boolean(busqueda || tipo || estado || futuras || mes)
   const limpiarFiltros = () => {
     setParametros({}, { replace: true })
   }
