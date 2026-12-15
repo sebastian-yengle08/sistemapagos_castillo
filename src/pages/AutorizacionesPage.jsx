@@ -123,7 +123,7 @@ export default function AutorizacionesPage() {
 
   return (
     <div className="operations-page direct-page">
-      <Link to="/metodos" className="back-link"><ChevronLeft size={18} aria-hidden="true" /> Medios de pago</Link>
+      <Link to="/configuracion" className="back-link"><ChevronLeft size={18} aria-hidden="true" /> Configuración</Link>
       <EncabezadoPagina titulo="Gestionar autorizaciones" texto={!estadoServidor ? 'Verificando configuración del servidor.' : estadoServidor.entorno === 'produccion' ? 'Entorno productivo.' : 'Entorno de prueba Sandbox: no hay cobro real.'}>
         {configDirecto.ok && <Boton variante="secundario" onClick={actualizarTodo}><RefreshCw size={16} aria-hidden="true" /> Actualizar</Boton>}
       </EncabezadoPagina>
