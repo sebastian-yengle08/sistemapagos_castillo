@@ -55,6 +55,8 @@ try {
   assert.equal(await page.getByRole('heading',{name:'Solicitudes pendientes'}).count(),0)
   // Asistente: Pagar envía la solicitud directo y el botón queda en "Procesando pago".
   await page.goto(`${origin}/prueba-solicitud?asistente`)
+  await page.getByRole('button',{name:'Pagar',exact:true}).waitFor()
+  assert.equal(await page.getByRole('button',{name:'Registrar pago manual'}).count(),0)
   await page.getByRole('button',{name:'Pagar',exact:true}).click()
   const procesando=page.getByRole('button',{name:'Procesando pago'})
   await procesando.waitFor()
