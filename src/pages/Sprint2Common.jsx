@@ -1,8 +1,5 @@
-import { Link, useLocation } from 'react-router-dom'
 import { estadoVisible } from '../utils/estado'
-import { Insignia } from '../components/ui'
-import { hoyISO, formatoFecha } from '../utils/fechas'
-import { formatoSoles } from '../utils/dinero'
+import { hoyISO } from '../utils/fechas'
 import { transaccionDirecta } from '../pagoDirecto/fases'
 
 export const sum = (list) => list.reduce((a, r) => a + Number(r.monto || 0), 0)
@@ -33,28 +30,5 @@ export function Encabezado({ titulo, texto, children }) {
       </div>
       {children}
     </div>
-  )
-}
-export function Fila({ r }) {
-  const fondo = useLocation()
-  const estado = estadoDeuda(r)
-  return (
-    <Link
-      to={`/recibos/${r.id}`}
-      state={{ origen: fondo.pathname, fondo }}
-      className="panorama-obligation border-b border-borde px-4 py-4 last:border-0"
-    >
-      <div>
-        <strong>{r.empresa}</strong>
-        <p className="text-sm text-suave">
-          {r.tipo}
-          {r.titular && ` · ${r.titular}`} · Vence {formatoFecha(r.fechaLimite)}
-        </p>
-      </div>
-      <div className="panorama-obligation-values">
-        <strong>{formatoSoles(r.monto)}</strong>
-        <Insignia estado={estado} tamano="sm" />
-      </div>
-    </Link>
   )
 }

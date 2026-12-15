@@ -20,7 +20,7 @@ const server=await createServer({configFile:false,server:{host:'127.0.0.1',port:
     if(id==='\0datos-rutas') return `export const useDatos=()=>({estado:'listo'})`
     if(id==='\0operaciones-rutas') return `export const refrescarDatos=()=>{}; export const limpiarDatos=()=>{}`
     if(id==='\0layout-rutas') return `import React from 'react';import {Outlet,useLocation} from 'react-router-dom';export default function Layout(){return React.createElement(React.Fragment,null,React.createElement('span',{id:'ruta-actual'},useLocation().pathname),React.createElement(Outlet))}`
-    if(id==='\0pagina-rutas') return `import React from 'react';export default function Pagina(){return React.createElement('p',null,'Página autorizada')};export const DeudasPage=Pagina,ProveedoresPage=Pagina,EstadisticasPage=Pagina,ReportesPage=Pagina,ConfiguracionPage=Pagina`
+    if(id==='\0pagina-rutas') return `import React from 'react';export default function Pagina(){return React.createElement('p',null,'Página autorizada')};export const DeudasPage=Pagina,ProveedoresPage=Pagina,ConfiguracionPage=Pagina`
     if(id==='\0entrada-rutas') return `import React from 'react';import {createRoot} from 'react-dom/client';import {MemoryRouter} from 'react-router-dom';import Rutas from '/src/RutasModulos.jsx';const ruta=location.search.includes('autorizar')?'/metodos/autorizaciones':'/recibos/nuevo';createRoot(document.getElementById('root')).render(React.createElement(MemoryRouter,{initialEntries:[ruta]},React.createElement(Rutas)))`
   },
   configureServer(s){s.middlewares.use((req,res,next)=>{if(req.url?.startsWith('/prueba-rutas')){res.setHeader('Content-Type','text/html');res.end('<div id="root"></div><script type="module" src="/entrada-rutas"></script>');return}next()})},

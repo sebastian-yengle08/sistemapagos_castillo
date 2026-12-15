@@ -20,7 +20,7 @@ const GRUPOS = [
 ]
 const ADMINISTRACION = [
   ['/metodos', 'Medios de pago', 'Metadatos registrados', CreditCard],
-  ['/reportes', 'Reportes', 'Consulta y configuración', FileText],
+  ['/dashboard', 'Reportes', 'Descarga y envío desde el Resumen', FileText],
 ]
 const TEMAS = [
   ['light', 'Claro', Sun],

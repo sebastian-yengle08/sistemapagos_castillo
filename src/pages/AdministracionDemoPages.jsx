@@ -217,4 +217,3 @@ export function ProveedoresPage() {
     </div>
   )
 }
-export { EstadisticasPage, ReportesPage } from './AnaliticaPages'
