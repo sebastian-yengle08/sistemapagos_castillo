@@ -1414,3 +1414,17 @@ test('una reserva autorizada fuera del límite interno se puede cancelar pero no
   const cancelacion=await admin(db, `select * from directo_iniciar($1,'cancelacion',$2)`,[t.id,G]); exito(cancelacion)
   falla(await pagar(db,rec),/pago_en_proceso/)
 })
+
+test('lectura automática del voucher: guarda el resultado y rechaza valores inválidos', async () => {
+  const db = await nuevaBase()
+  const r1 = await nuevoRecibo(db)
+  const ruta1 = await subir(db, A)
+  const ok = await como(db, A, `select public.registrar_pago($1,0,$2::date,'Yape',$3,$4,'discrepancia') as id`, [r1, hoy, ruta1, huella()])
+  exito(ok)
+  assert.equal((await como(db, G, `select verificacion_ocr from pagos where id=$1`, [ok.rows[0].id])).rows[0].verificacion_ocr, 'discrepancia')
+  const r2 = await nuevoRecibo(db)
+  falla(await como(db, A, `select public.registrar_pago($1,0,$2::date,'Yape',$3,$4,'aprobado')`, [r2, hoy, await subir(db, A), huella()]), /verificacion_invalida/)
+  const sinOcr = await pagar(db, r2)
+  exito(sinOcr)
+  assert.equal((await como(db, G, `select verificacion_ocr from pagos where id=$1`, [sinOcr.rows[0].id])).rows[0].verificacion_ocr, null)
+})
