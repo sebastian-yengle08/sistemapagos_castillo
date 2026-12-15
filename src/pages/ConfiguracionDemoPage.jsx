@@ -1,7 +1,7 @@
 // Configuración: perfil, preferencias (en Supabase), avisos al dispositivo (Web Push) y apariencia de este dispositivo.
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { UserRound, Bell, Palette, Shield, CreditCard, FileText, ChevronLeft, ChevronRight, Sun, Moon, Monitor, Info, KeyRound, Database, Clock3, RotateCcw, Check } from 'lucide-react'
+import { UserRound, Bell, Palette, Shield, FileText, ChevronLeft, ChevronRight, Sun, Moon, Monitor, Info, KeyRound, Database, Clock3, RotateCcw, Check } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
 import { operaciones, refrescarDatos } from '../data/datosReales'
@@ -21,7 +21,6 @@ const GRUPOS = [
   { titulo: 'Preferencias', items: [['notificaciones', 'Notificaciones', 'Avisos de vencimiento', Bell], ['apariencia', 'Apariencia', 'Tema de la interfaz', Palette]] },
 ]
 const ADMINISTRACION = [
-  ['/metodos', 'Medios de pago', 'Metadatos registrados', CreditCard],
   ['/dashboard', 'Reportes', 'Descarga y envío desde el Resumen', FileText],
 ]
 const TEMAS = [
