@@ -12,6 +12,7 @@ const etiquetas = { pendiente:'Pendiente de aprobación', procesando:'Pago en pr
 const ESTADOS_ABIERTOS=['pendiente','procesando','incierta']
 const ESTADOS_FALLIDOS=['rechazada','rechazada_pago','cancelada']
 const INTERVALO_CONSULTA=10000
+const DURACION_FALLA=4000
 
 export function SolicitudDetalle({ recibo, perfil }) {
   const estadoServidor=useEstadoDirecto()
@@ -34,6 +35,16 @@ export function SolicitudDetalle({ recibo, perfil }) {
     const id=setInterval(cargar,INTERVALO_CONSULTA)
     return ()=>clearInterval(id)
   },[activo,abierta,cargar])
+  const exito=solicitud?.estado==='confirmada'
+  const fallida=!ocupado && !abierta && !exito && (falla || ESTADOS_FALLIDOS.includes(solicitud?.estado))
+  const claveFalla=fallida ? (falla ? 'local' : solicitud?.id) : null
+  // La falla se muestra unos segundos; luego el botón vuelve a "Pagar" para un nuevo intento.
+  const [fallaVista,setFallaVista]=useState(null)
+  useEffect(()=>{
+    if (!claveFalla || fallaVista===claveFalla) return undefined
+    const id=setTimeout(()=>setFallaVista(claveFalla),DURACION_FALLA)
+    return ()=>clearTimeout(id)
+  },[claveFalla,fallaVista])
   if (!visible || !estadoServidor?.modalidad_inmediata) return null
   async function enviar() {
     if (bloqueo.current) return
@@ -45,13 +56,11 @@ export function SolicitudDetalle({ recibo, perfil }) {
     } catch { setFalla(true) }
     finally { bloqueo.current=false; setOcupado(false) }
   }
-  const exito=solicitud?.estado==='confirmada'
-  const fallida=!ocupado && !abierta && !exito && (falla || ESTADOS_FALLIDOS.includes(solicitud?.estado))
   const disponible=recibo.estado!=='Pagado' && !recibo.transaccion && estadoServidor.solicitudes_habilitadas
   let boton=null
   if (exito) boton=<Boton variante="primario" disabled>Pago realizado con éxito</Boton>
   else if (ocupado || abierta) boton=<Boton variante="primario" disabled aria-busy="true">Procesando pago</Boton>
-  else if (fallida) boton=<Boton variante="destructive" disabled={!disponible} title="Volver a intentar" onClick={enviar}>Ocurrió una falla al realizar el pago</Boton>
+  else if (fallida && fallaVista!==claveFalla) boton=<Boton variante="destructive" disabled>Ocurrió una falla al realizar el pago</Boton>
   else if (disponible) boton=<Boton variante="primario" onClick={enviar}>Pagar</Boton>
   if (!boton) return null
   return <section className="detail-section" aria-label="Pago" aria-live="polite">{boton}</section>

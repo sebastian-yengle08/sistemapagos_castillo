@@ -68,7 +68,8 @@ try {
   await page.getByRole('heading',{name:'Solicitudes pendientes'}).waitFor({state:'detached'})
   // Asistente: ve la falla y puede reintentar.
   await page.goto(`${origin}/prueba-solicitud?asistente`)
-  await page.getByRole('button',{name:'Ocurrió una falla al realizar el pago'}).click()
+  await page.getByRole('button',{name:'Ocurrió una falla al realizar el pago'}).waitFor()
+  await page.getByRole('button',{name:'Pagar',exact:true}).click({timeout:8000})
   await page.getByRole('button',{name:'Procesando pago'}).waitFor()
   // Gerente: aprueba y paga con tarjeta.
   await apariencia()
