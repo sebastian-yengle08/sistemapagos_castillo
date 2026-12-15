@@ -11,6 +11,8 @@ import { Boton, Tarjeta, claseInput, claseBoton, EncabezadoPagina, Indicador, In
 import { iconoDeTipo } from '../components/ReciboFila'
 import { sum, campo, Encabezado, estadoDeuda, tituloMes } from './Sprint2Common'
 
+const ESTADOS = ['Pendiente', 'Vence pronto', 'Vencida']
+
 export function DeudasPage() {
   const { recibos } = useDatos()
   const { perfil } = useAuth()
@@ -20,7 +22,7 @@ export function DeudasPage() {
   const futuras = parametros.get('futuras') === '1'
   const busqueda = parametros.get('buscar') || ''
   const tipo = parametros.get('tipo') || ''
-  const estado = parametros.get('estado') || ''
+  const estado = ESTADOS.includes(parametros.get('estado')) ? parametros.get('estado') : ''
   const mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(parametros.get('mes') || '') ? parametros.get('mes') : ''
   const setFuturas = valor => cambiar('futuras', valor ? '1' : '')
   const setBusqueda = valor => cambiar('buscar', valor)
@@ -93,7 +95,7 @@ export function DeudasPage() {
           <span className="sr-only">Filtrar estado</span>
           <Selector value={estado} onChange={(e) => setEstado(e.target.value)}>
             <option value="">Estado: todos</option>
-            {['Pendiente', 'Vence pronto', 'Vencida', 'Fondos reservados', 'Pago en procesamiento', 'Pago por verificar', 'Reserva vencida'].map((valor) => (
+            {ESTADOS.map((valor) => (
               <option key={valor}>{valor}</option>
             ))}
           </Selector>
