@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowRight, Plus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Plus } from 'lucide-react'
 import { useDatos } from '../data/useDatos'
 import { useAuth } from '../context/AuthContext'
-import { resumenDashboard, detalleMensual, sumarMontos } from '../data/dashboard'
+import { resumenDashboard, detalleMensual, pagosPorEntidad, sumarMontos } from '../data/dashboard'
+import { escalaGrafico } from '../utils/analitica'
 import { hoyISO, fechaLarga, formatoFecha, sumarDias } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { estadoDeuda, tituloMes } from './Sprint2Common'
-import { EncabezadoPagina, Insignia, claseBoton } from '../components/ui'
+import { Boton, EncabezadoPagina, Insignia, claseBoton } from '../components/ui'
+import AccionesReporte from '../components/AccionesReporte'
 
 const mesesCortos = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
+const mayuscula = texto => texto.replace(/^./, c => c.toUpperCase())
 
 function Contador({ valor }) {
   const [visible, setVisible] = useState(0)
@@ -45,6 +48,57 @@ function Deuda({ recibo, hoy }) {
   )
 }
 
+function GraficoMensual({ recibos, meses, mes, onMes }) {
+  const [porEntidad, setPorEntidad] = useState(false)
+  const seleccionado = meses.find(item => item.mes === mes)
+  const pagos = pagosPorEntidad(recibos, mes)
+  const totalPagado = pagos.reduce((suma, p) => suma + Math.round(p.total * 100), 0) / 100
+  const barras = porEntidad
+    ? pagos.map(p => ({ clave: p.entidad, etiqueta: p.entidad, nombre: p.entidad, total: p.total }))
+    : meses.map(item => ({ clave: item.mes, etiqueta: mesesCortos[Number(item.mes.slice(5)) - 1], nombre: mayuscula(tituloMes(item.mes)), total: item.total }))
+  const escala = escalaGrafico(barras.map(b => b.total))
+  const abrir = valor => { onMes(valor); setPorEntidad(true) }
+  return (
+    <section className="panel chart-panel resumen-chart" aria-label={porEntidad ? `Pagos por entidad de ${tituloMes(mes)}` : 'Obligaciones por mes'}>
+      <div className="panel-title">
+        <div>
+          <h2>{porEntidad ? `Pagos por entidad · ${mayuscula(tituloMes(mes))}` : 'Obligaciones por mes'}</h2>
+          <p>{porEntidad ? 'Total pagado a cada entidad por las obligaciones con vencimiento en el mes' : 'Monto total por vencimiento, pagado o no · últimos 12 meses. Elige una barra para ver los pagos por entidad.'}</p>
+        </div>
+        {porEntidad && <Boton onClick={() => setPorEntidad(false)}><ArrowLeft size={17} aria-hidden="true" /> Volver</Boton>}
+      </div>
+      <div className="chart-value"><strong>{formatoSoles(porEntidad ? totalPagado : seleccionado?.total)}</strong><span>{porEntidad ? 'Total pagado' : tituloMes(mes)}</span></div>
+      {porEntidad && !pagos.length ? <p className="resumen-chart-vacio" role="status">No hay pagos registrados en este mes.</p> : (
+        <div className="panorama-plot resumen-plot">
+          <div className="panorama-axis" aria-hidden="true">{escala.marcas.map(v => <span key={v}>{formatoSoles(v)}</span>)}</div>
+          <div className="chart-exact">
+            {barras.map(b => {
+              const contenido = <>
+                <span className="chart-track"><span className="bar" style={{ height: `${escala.altura(b.total)}%` }} /></span>
+                <small>{b.etiqueta}</small>
+                <span className="chart-tooltip" aria-hidden="true">{b.nombre} · {formatoSoles(b.total)}</span>
+              </>
+              return porEntidad
+                ? <div key={b.clave} className="chart-col" tabIndex={0} role="img" aria-label={`${b.nombre}: ${formatoSoles(b.total)}`}>{contenido}</div>
+                : <button key={b.clave} type="button" className="chart-col" onClick={() => abrir(b.clave)} aria-pressed={mes === b.clave} aria-label={`${b.nombre}: ${formatoSoles(b.total)}. Ver pagos por entidad`} data-mes={b.clave}>{contenido}</button>
+            })}
+          </div>
+        </div>
+      )}
+      <label className="month-select">Mes
+        <select value={mes} onChange={event => onMes(event.target.value)}>
+          {meses.map(item => <option key={item.mes} value={item.mes}>{tituloMes(item.mes)}</option>)}
+        </select>
+      </label>
+      <dl className="month-breakdown" aria-label={`Composición de ${tituloMes(mes)} por vencimiento`}>
+        <div><dt>Total del mes</dt><dd>{formatoSoles(seleccionado?.total)}</dd></div>
+        <div className="is-pag"><dt>Pagado</dt><dd>{formatoSoles(seleccionado?.pagado)}</dd></div>
+        <div className="is-pend"><dt>Pendiente</dt><dd>{formatoSoles(seleccionado?.pendiente)}</dd></div>
+      </dl>
+    </section>
+  )
+}
+
 export default function DashboardPage() {
   const { recibos } = useDatos()
   const { perfil } = useAuth()
@@ -61,17 +115,18 @@ export default function DashboardPage() {
   const seleccionado = meses.find(item => item.mes === mes)
   const detalle = detalleMensual(recibos, mes)
   const pendientesMes = detalle.pendientes
-  const maximo = Math.max(1, ...meses.map(item => item.total))
   const vencidas = pendientes.filter(recibo => recibo.fechaLimite < hoy)
   const hoyVencen = pendientes.filter(recibo => recibo.fechaLimite === hoy)
   const proximas = recibos.filter(recibo => recibo.estado !== 'Pagado' && recibo.fechaLimite > hoy && recibo.fechaLimite <= sumarDias(hoy, 7)).sort((a, b) => a.fechaLimite.localeCompare(b.fechaLimite))
-  const colores = ['var(--category-service)', 'var(--category-provider)', 'var(--category-tax)', 'var(--category-loan)']
-  let desde = 0
-  const categorias = detalle.categorias.map((categoria, i) => { const inicio = desde; desde += categoria.porcentaje; return { ...categoria, inicio, color: colores[i % colores.length] } })
-  const cola = perfil === 'asistente' ? { hoy: hoyVencen, vencidas, proximas }[filtro] : [...hoyVencen, ...pendientes.filter(recibo => recibo.fechaLimite !== hoy)]
+  const cola = { hoy: hoyVencen, vencidas, proximas }[filtro]
   const agenda = <div className="hero-feature">
     <div className="hero-summary"><p>Tu agenda financiera</p><strong>{vencidas.length} {vencidas.length === 1 ? 'vencida' : 'vencidas'}</strong><span>{hoyVencen.length} {hoyVencen.length === 1 ? 'vence' : 'vencen'} hoy · {proximas.length} en 7 días</span></div>
     <div className="orb" aria-hidden="true"><i /><i /><i /></div>
+  </div>
+  const pendientesTotal = <div className="hero-heading">
+    <p className="panel-label">Obligaciones pendientes</p>
+    <h2><Contador valor={total} /></h2>
+    <Link to="/deudas" className="text-link">Ver obligaciones <ArrowRight size={16} /></Link>{perfil === 'gerente' && <p className="month-detail">Incluye obligaciones futuras; el listado operativo muestra las disponibles hasta el mes actual.</p>}
   </div>
 
   return (
@@ -85,47 +140,27 @@ export default function DashboardPage() {
         {perfil === 'asistente' && <Link className={claseBoton('primario')} to="/recibos/nuevo" state={{ origen: '/', fondo }}><Plus size={18} aria-hidden="true" /> Nueva obligación</Link>}
       </EncabezadoPagina>
 
-      <div className="dashboard-grid">
-        <div className="hero-column"><section className="hero-panel panel">
-          <div className="hero-heading">
-            <p className="panel-label">Obligaciones pendientes</p>
-            <h2><Contador valor={total} /></h2>
-            <Link to="/deudas" className="text-link">Ver obligaciones <ArrowRight size={16} /></Link>{perfil === 'gerente' && <p className="month-detail">Incluye obligaciones futuras; el listado operativo muestra las disponibles hasta el mes actual.</p>}
+      {perfil === 'gerente' ? <>
+        <AccionesReporte mes={mes} />
+        <GraficoMensual recibos={recibos} meses={meses} mes={mes} onMes={seleccionarMes} />
+        <div className="dashboard-grid resumen-inferior">
+          <div className="hero-column">
+            <section className="hero-panel panel">{pendientesTotal}</section>
+            <section className="agenda-panel panel">{agenda}</section>
           </div>
-          {perfil === 'asistente' && agenda}
-        </section>{perfil === 'gerente' && <section className="agenda-panel panel">{agenda}</section>}</div>
-
-        {perfil === 'gerente' ? (
-          <section className="panel chart-panel">
+          <section className="panel list-panel">
             <div className="panel-title">
-              <div><h2>Evolución de obligaciones</h2><p>Últimos 12 meses · por vencimiento</p></div>
+              <div><h2>Detalle de obligaciones del mes</h2><p>{tituloMes(mes)} · obligaciones pendientes</p></div>
             </div>
-            <div className="chart-value"><strong>{formatoSoles(seleccionado?.total)}</strong><span>{tituloMes(mes)}</span></div>
-            <div className="chart-legend" aria-hidden="true"><span className="is-pag">Pagado</span><span className="is-pend">Pendiente</span></div>
-            <div className="bar-chart bar-chart-stacked">
-              {meses.map(item => (
-                <button type="button" key={item.mes} onClick={() => seleccionarMes(item.mes)} aria-label={`${tituloMes(item.mes)}: total ${formatoSoles(item.total)}, pagado ${formatoSoles(item.pagado)}, pendiente ${formatoSoles(item.pendiente)}`} aria-pressed={mes === item.mes} data-mes={item.mes}>
-                  <span className="bar bar-stack" style={{ height: `${Math.max(2, item.total / maximo * 100)}%` }}>
-                    {item.pendiente > 0 && <span className="bar-seg is-pend" style={{ flexGrow: item.pendienteCentimos }} />}
-                    {item.pagado > 0 && <span className="bar-seg is-pag" style={{ flexGrow: item.pagadoCentimos }} />}
-                  </span>
-                  <small>{mesesCortos[Number(item.mes.slice(5)) - 1]}</small>
-                </button>
-              ))}
-            </div>
-            <label className="month-select">Mes
-              <select value={mes} onChange={event => seleccionarMes(event.target.value)}>
-                {meses.map(item => <option key={item.mes} value={item.mes}>{tituloMes(item.mes)}</option>)}
-              </select>
-            </label>
-            <dl className="month-breakdown" aria-label={`Composición de ${tituloMes(mes)} por vencimiento`}>
-              <div><dt>Total del mes</dt><dd>{formatoSoles(seleccionado?.total)}</dd></div>
-              <div className="is-pag"><dt>Pagado</dt><dd>{formatoSoles(seleccionado?.pagado)}</dd></div>
-              <div className="is-pend"><dt>Pendiente</dt><dd>{formatoSoles(seleccionado?.pendiente)}</dd></div>
-            </dl>
-
+            <p className="month-detail" aria-live="polite">{tituloMes(mes)} · Total {formatoSoles(seleccionado?.total)} · Pagado {formatoSoles(seleccionado?.pagado)} · Pendiente {formatoSoles(seleccionado?.pendiente)}</p>
+            <p className="month-detail">Las obligaciones pagadas se consultan en el PDF del reporte mensual. Los pagos del reporte se agrupan por fecha efectiva de pago.</p>
+            {pendientesMes.length ? (verTodas ? pendientesMes : pendientesMes.slice(0, 8)).map(recibo => <Deuda key={recibo.id} recibo={recibo} hoy={hoy} />) : <p className="empty">{detalle.estado === 'vacio' ? 'No hay obligaciones con vencimiento en este mes.' : 'Todas las obligaciones de este mes están pagadas.'}</p>}
+            {pendientesMes.length > 8 && <button type="button" className="text-link" onClick={() => setVerTodas(!verTodas)}>{verTodas ? 'Mostrar menos' : `Mostrar ${pendientesMes.length - 8} obligaciones más`}</button>}
           </section>
-        ) : (
+        </div>
+      </> : <>
+        <div className="dashboard-grid">
+          <div className="hero-column"><section className="hero-panel panel">{pendientesTotal}{agenda}</section></div>
           <section className="panel actions-panel">
             <h2>Accesos rápidos</h2><p>Gestiona tus actividades pendientes</p>
             <div className="action-links">
@@ -134,23 +169,18 @@ export default function DashboardPage() {
               <Link to="/prestamos">Préstamos y cuotas <ArrowRight size={18} /></Link>
             </div>
           </section>
-        )}
-      </div>
-
-      <div className={`dashboard-grid lower ${perfil === 'asistente' ? 'operational' : ''}`}>
-        <section className="panel list-panel">
-          <div className="panel-title">
-            <div><h2>{perfil === 'asistente' ? 'Tu cola de trabajo' : 'Detalle de obligaciones del mes'}</h2><p>{perfil === 'asistente' ? 'Consulta los vencimientos y su detalle' : `${tituloMes(mes)} · obligaciones pendientes`}</p></div>
-            {perfil === 'asistente' && <Link to="/deudas">Ver todas <ArrowRight size={16} /></Link>}
-          </div>
-          {perfil === 'asistente' && <div className="queue-filters" aria-label="Filtrar obligaciones">{[['hoy', 'Hoy', hoyVencen.length], ['vencidas', 'Vencidas', vencidas.length], ['proximas', 'Próximos 7 días', proximas.length]].map(([valor, etiqueta, cantidad]) => <button key={valor} type="button" aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}>{etiqueta} <span>{cantidad}</span></button>)}</div>}
-          {perfil === 'asistente' ? (cola.length ? cola.slice(0, 5).map(recibo => <Deuda key={recibo.id} recibo={recibo} hoy={hoy} />) : <div className="empty">No hay obligaciones en esta selección. {filtro === 'hoy' && vencidas.length > 0 && <button className="text-link" onClick={() => setFiltro('vencidas')}>Ver {vencidas.length} vencidas <ArrowRight size={16} /></button>}</div>) : <><p className="month-detail" aria-live="polite">{tituloMes(mes)} · Total {formatoSoles(seleccionado?.total)} · Pagado {formatoSoles(seleccionado?.pagado)} · Pendiente {formatoSoles(seleccionado?.pendiente)}</p><p className="month-detail">Las obligaciones pagadas se consultan en el PDF del reporte mensual. Los pagos del reporte se agrupan por fecha efectiva de pago.</p><Link className="text-link" to={`/reportes?mes=${mes}`}>Consultar reporte de {tituloMes(mes)} <ArrowRight size={16} /></Link>{pendientesMes.length ? (verTodas ? pendientesMes : pendientesMes.slice(0, 8)).map(recibo => <Deuda key={recibo.id} recibo={recibo} hoy={hoy} />) : <p className="empty">{detalle.estado === 'vacio' ? 'No hay obligaciones con vencimiento en este mes.' : 'Todas las obligaciones de este mes están pagadas.'}</p>}{pendientesMes.length > 8 && <button type="button" className="text-link" onClick={() => setVerTodas(!verTodas)}>{verTodas ? 'Mostrar menos' : `Mostrar ${pendientesMes.length - 8} obligaciones más`}</button>}</>}
-        </section>
-        {perfil === 'gerente' && <section className="panel analytics-categories">
-          <div className="panel-title"><div><h2>Distribución por categoría</h2><p>Total de obligaciones · {tituloMes(mes)}</p></div></div>
-          {detalle.total > 0 ? <div className="category-chart"><div className="category-donut category-interactive"><svg viewBox="0 0 160 160" role="img" aria-label="Distribución del total mensual por categoría">{categorias.filter(c => c.total > 0).map(c => <circle key={c.tipo} cx="80" cy="80" r="62" pathLength="100" fill="none" stroke={c.color} strokeWidth="22" strokeDasharray={`${c.porcentaje} ${100 - c.porcentaje}`} strokeDashoffset={-c.inicio} transform="rotate(-90 80 80)" />)}</svg><div className="category-center"><small>Total</small><strong>{formatoSoles(detalle.total)}</strong></div></div><div className="category-legend">{categorias.map(c => <div className="category-row" key={c.tipo}><span><i style={{ background: c.color }} />{c.tipo}</span><strong>{formatoSoles(c.total)} <small>{c.porcentaje.toFixed(1)}%</small></strong></div>)}</div></div> : <p className="analytics-empty">No hay importes para distribuir en este mes.</p>}
-        </section>}
-      </div>
+        </div>
+        <div className="dashboard-grid lower operational">
+          <section className="panel list-panel">
+            <div className="panel-title">
+              <div><h2>Tu cola de trabajo</h2><p>Consulta los vencimientos y su detalle</p></div>
+              <Link to="/deudas">Ver todas <ArrowRight size={16} /></Link>
+            </div>
+            <div className="queue-filters" aria-label="Filtrar obligaciones">{[['hoy', 'Hoy', hoyVencen.length], ['vencidas', 'Vencidas', vencidas.length], ['proximas', 'Próximos 7 días', proximas.length]].map(([valor, etiqueta, cantidad]) => <button key={valor} type="button" aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}>{etiqueta} <span>{cantidad}</span></button>)}</div>
+            {cola.length ? cola.slice(0, 5).map(recibo => <Deuda key={recibo.id} recibo={recibo} hoy={hoy} />) : <div className="empty">No hay obligaciones en esta selección. {filtro === 'hoy' && vencidas.length > 0 && <button className="text-link" onClick={() => setFiltro('vencidas')}>Ver {vencidas.length} vencidas <ArrowRight size={16} /></button>}</div>}
+          </section>
+        </div>
+      </>}
     </div>
   )
 }

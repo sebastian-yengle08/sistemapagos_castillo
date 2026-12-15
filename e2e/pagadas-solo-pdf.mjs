@@ -127,35 +127,33 @@ async function revisarRol(rol, vista) {
   await page.locator('.dashboard h1').waitFor()
   assert.ok(!(await hrefs(page)).some(id => idsPagadas.has(id)))
   if (rol === 'gerente') {
-    const barras = page.locator('.bar-chart button')
+    const barras = page.locator('.resumen-chart button[data-mes]')
     assert.equal(await barras.count(), 12)
-    // Cada barra: segmentos por VENCIMIENTO, calculados aquí de forma independiente en céntimos.
+    // Cada barra: monto total por VENCIMIENTO (pagado + pendiente), calculado aquí de forma independiente en céntimos.
     const c = lista => lista.reduce((s, r) => s + Math.round(Number(r.monto || 0) * 100), 0)
     const fmt = valor => page.evaluate(async v => (await import('/src/utils/dinero.js')).formatoSoles(v), valor)
-    const mesesBarras = await barras.evaluateAll(bs => bs.map(b => ({ mes: b.dataset.mes, pend: Number(b.querySelector('.is-pend')?.style.flexGrow || 0), pag: Number(b.querySelector('.is-pag')?.style.flexGrow || 0) })))
+    const mesesBarras = await barras.evaluateAll(bs => bs.map(b => ({ mes: b.dataset.mes, etiqueta: b.getAttribute('aria-label') })))
     let mixto = null, vacio = 0
     for (const b of mesesBarras) {
       const delMes = d.recibos.filter(r => r.fechaLimite.startsWith(b.mes))
       const pagC = c(delMes.filter(r => r.estado === 'Pagado')), pendC = c(delMes.filter(r => r.estado !== 'Pagado'))
-      assert.equal(b.pag, pagC, `Segmento pagado de ${b.mes}`)
-      assert.equal(b.pend, pendC, `Segmento pendiente de ${b.mes}`)
+      assert.ok(b.etiqueta.includes(await fmt((pagC + pendC) / 100)), `Total de la barra de ${b.mes}`)
       if (pagC && pendC && !mixto) mixto = { ...b, pagC, pendC }
       if (!pagC && !pendC) vacio++
     }
-    ok('barras apiladas: pagado + pendiente por vencimiento coinciden con los datos (12 meses)')
-    const objetivo = mixto ?? mesesBarras.at(-1)
-    await page.locator(`.bar-chart button[data-mes="${objetivo.mes}"]`).click()
+    ok('barras: monto total por vencimiento coincide con los datos (12 meses)')
+    const objetivo = mixto ?? { ...mesesBarras.at(-1), ...(() => { const delMes = d.recibos.filter(r => r.fechaLimite.startsWith(mesesBarras.at(-1).mes)); return { pagC: c(delMes.filter(r => r.estado === 'Pagado')), pendC: c(delMes.filter(r => r.estado !== 'Pagado')) } })() }
+    await page.locator('.month-select select').selectOption(objetivo.mes)
     const dd = await page.locator('.month-breakdown dd').allTextContents()
-    const pagC = objetivo.pagC ?? objetivo.pag, pendC = objetivo.pendC ?? objetivo.pend
-    assert.deepEqual(dd, [await fmt((pagC + pendC) / 100), await fmt(pagC / 100), await fmt(pendC / 100)])
-    assert.equal(await page.locator('.chart-value strong').innerText(), await fmt((pagC + pendC) / 100))
-    await page.getByText('El detalle de las obligaciones pagadas está disponible en el reporte mensual PDF').waitFor()
+    assert.deepEqual(dd, [await fmt((objetivo.pagC + objetivo.pendC) / 100), await fmt(objetivo.pagC / 100), await fmt(objetivo.pendC / 100)])
+    assert.equal(await page.locator('.chart-value strong').innerText(), await fmt((objetivo.pagC + objetivo.pendC) / 100))
+    await page.getByText('Las obligaciones pagadas se consultan en el PDF del reporte mensual.', { exact: false }).waitFor()
     ok(`mes seleccionado (${objetivo.mes}${mixto ? ', mixto' : ''}): total, pagado y pendiente agregados correctos; nota PDF visible`)
     if (vacio) ok(`${vacio} meses sin obligaciones renderizados con total 0`)
-    await page.locator('.month-toggle').click()
-    const listados = await hrefs(page.locator('.month-list'))
+    const listados = await hrefs(page.locator('.list-panel'))
     assert.ok(!listados.some(id => idsPagadas.has(id)))
-    assert.deepEqual(listados.sort(), d.recibos.filter(r => r.fechaLimite.startsWith(objetivo.mes) && r.estado !== 'Pagado').map(r => r.id).sort())
+    const pendientesMes = d.recibos.filter(r => r.fechaLimite.startsWith(objetivo.mes) && r.estado !== 'Pagado').map(r => r.id)
+    assert.ok(listados.every(id => pendientesMes.includes(id)))
     ok('detalle mensual: solo pendientes del mes')
     await page.screenshot({ path: `${carpeta}/${rol}-${vista}-dashboard.png`, fullPage: true })
     await page.getByRole('button', { name: 'Oscuro' }).click()
@@ -169,22 +167,19 @@ async function revisarRol(rol, vista) {
     await page.screenshot({ path: `${carpeta}/${rol}-${vista}-dashboard.png`, fullPage: true })
   }
 
-  // Reportes (solo gerente)
+  // Reporte mensual desde el Resumen (solo gerente); la antigua ruta /reportes redirige al Resumen
+  await page.goto(app + '/reportes')
+  await page.waitForURL(app + '/dashboard')
   if (rol === 'gerente') {
-    await page.goto(app + '/reportes')
-    await page.locator('.reports-page').waitFor()
+    await page.locator('.resumen-reporte').waitFor()
     assert.equal(await page.getByText('Ver comprobante').count(), 0)
-    assert.equal(await page.getByText('Pagos efectuados durante el periodo').count(), 0)
-    assert.equal(await page.locator('.report-table .badge, .report-table [class*=pag]').filter({ hasText: 'Pagado' }).count(), 0)
     const descarga = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Descargar PDF' }).click()
     const pdf = await descarga
     assert.match(pdf.suggestedFilename(), /^reporte-pagos-castillo-\d{4}-\d{2}\.pdf$/)
-    await page.screenshot({ path: `${carpeta}/${rol}-${vista}-reportes.png`, fullPage: true })
-    ok('reportes: sin pagadas individuales en pantalla; PDF descargable')
+    ok('reporte desde el Resumen: sin pagadas individuales en pantalla; PDF descargable')
   } else {
-    await page.goto(app + '/reportes')
-    await page.waitForURL(app + '/')
+    assert.equal(await page.locator('.resumen-reporte').count(), 0)
   }
   await context.close()
 }

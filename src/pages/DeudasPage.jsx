@@ -9,7 +9,9 @@ import { estadoVisible } from '../utils/estado'
 import { CheckCircle2, ChevronRight, Plus, Search, SearchX } from 'lucide-react'
 import { Boton, Tarjeta, claseInput, claseBoton, EncabezadoPagina, Indicador, Insignia, Interruptor, Selector, Vacio } from '../components/ui'
 import { iconoDeTipo } from '../components/ReciboFila'
-import { sum, campo, Encabezado, estadoDeuda } from './Sprint2Common'
+import { sum, campo, Encabezado, estadoDeuda, tituloMes } from './Sprint2Common'
+
+const ESTADOS = ['Pendiente', 'Vence pronto', 'Vencida']
 
 export function DeudasPage() {
   const { recibos } = useDatos()
@@ -20,16 +22,21 @@ export function DeudasPage() {
   const futuras = parametros.get('futuras') === '1'
   const busqueda = parametros.get('buscar') || ''
   const tipo = parametros.get('tipo') || ''
-  const estado = parametros.get('estado') || ''
+  const estado = ESTADOS.includes(parametros.get('estado')) ? parametros.get('estado') : ''
+  const mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(parametros.get('mes') || '') ? parametros.get('mes') : ''
   const setFuturas = valor => cambiar('futuras', valor ? '1' : '')
   const setBusqueda = valor => cambiar('buscar', valor)
   const setTipo = valor => cambiar('tipo', valor)
   const setEstado = valor => cambiar('estado', valor)
+  const setMes = valor => cambiar('mes', valor)
   const hoy = hoyISO()
   const pendientes = recibos.filter((r) => r.estado !== 'Pagado')
   const actual = deudasVisibles(recibos, hoy)
-  const visibles = deudasVisibles(recibos, hoy, futuras).filter(
+  const listado = deudasVisibles(recibos, hoy, futuras)
+  const meses = [...new Set([...listado.map((r) => r.fechaLimite.slice(0, 7)), ...(mes ? [mes] : [])])].sort()
+  const visibles = listado.filter(
     (r) =>
+      (!mes || r.fechaLimite.startsWith(mes)) &&
       (!tipo || r.tipo === tipo) &&
       (!estado || estadoDeuda(r, hoy) === estado) &&
       `${r.empresa} ${r.codigo}`.toLowerCase().includes(busqueda.toLowerCase()),
@@ -42,7 +49,7 @@ export function DeudasPage() {
     { etiqueta: 'Vence pronto', valor: venceHoy, tono: venceHoy > 0 ? 'pend' : 'neutro' },
     { etiqueta: 'Pendiente del mes', valor: sum(pendientes.filter((r) => r.fechaLimite.slice(0, 7) === hoy.slice(0, 7))), tono: 'neutro' },
   ]
-  const hayFiltros = Boolean(busqueda || tipo || estado || futuras)
+  const hayFiltros = Boolean(busqueda || tipo || estado || futuras || mes)
   const limpiarFiltros = () => {
     setParametros({}, { replace: true })
   }
@@ -76,10 +83,19 @@ export function DeudasPage() {
           />
         </label>
         <label>
+          <span className="sr-only">Filtrar mes</span>
+          <Selector value={mes} onChange={(e) => setMes(e.target.value)}>
+            <option value="">Mes: todos</option>
+            {meses.map((valor) => (
+              <option key={valor} value={valor}>{tituloMes(valor).replace(/^./, (c) => c.toUpperCase())}</option>
+            ))}
+          </Selector>
+        </label>
+        <label>
           <span className="sr-only">Filtrar estado</span>
           <Selector value={estado} onChange={(e) => setEstado(e.target.value)}>
             <option value="">Estado: todos</option>
-            {['Pendiente', 'Vence pronto', 'Vencida', 'Fondos reservados', 'Pago en procesamiento', 'Pago por verificar', 'Reserva vencida'].map((valor) => (
+            {ESTADOS.map((valor) => (
               <option key={valor}>{valor}</option>
             ))}
           </Selector>

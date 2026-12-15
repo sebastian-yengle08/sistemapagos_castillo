@@ -29,10 +29,16 @@ export function detalleMensual(recibos, mes) {
   const obligaciones = recibos.filter(r => r.fechaLimite?.slice(0, 7) === mes)
   const pendientes = obligaciones.filter(r => r.estado !== 'Pagado')
   const total = sumarMontos(obligaciones)
-  const tipos = [...new Set(['Servicio', 'Proveedor', 'Impuesto', 'Préstamo', ...obligaciones.map(r => r.tipo || 'Sin categoría')])]
-  const categorias = tipos.map(tipo => {
-    const importe = sumarMontos(obligaciones.filter(r => (r.tipo || 'Sin categoría') === tipo))
-    return { tipo, total: importe, porcentaje: total ? importe / total * 100 : 0 }
-  })
-  return { obligaciones, pendientes, total, categorias, estado: !obligaciones.length ? 'vacio' : pendientes.length ? 'pendiente' : 'pagado' }
+  return { obligaciones, pendientes, total, estado: !obligaciones.length ? 'vacio' : pendientes.length ? 'pendiente' : 'pagado' }
+}
+
+/** Total pagado a cada entidad por las obligaciones con vencimiento en el mes (importe del pago registrado), de mayor a menor. */
+export function pagosPorEntidad(recibos, mes) {
+  const totales = new Map()
+  for (const r of recibos) {
+    if (r.estado !== 'Pagado' || !r.fechaLimite?.startsWith(mes)) continue
+    const entidad = r.empresa || 'Sin entidad'
+    totales.set(entidad, (totales.get(entidad) ?? 0) + Math.round(Number(r.pago?.monto ?? r.monto ?? 0) * 100))
+  }
+  return [...totales].map(([entidad, centimos]) => ({ entidad, total: centimos / 100 })).sort((a, b) => b.total - a.total || a.entidad.localeCompare(b.entidad))
 }
