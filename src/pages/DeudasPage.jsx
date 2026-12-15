@@ -51,6 +51,7 @@ export function DeudasPage() {
       `${r.empresa} ${r.codigo}`.toLowerCase().includes(busqueda.toLowerCase()),
   )
   const hayFiltros = Boolean(busqueda || tipo || estado || !todos)
+  const mesSinRecibos = !todos && !listado.length
   const mesTarjeta = todos ? hoy.slice(0, 7) : mesActivo
   const nombreMes = tituloMes(mesActivo).toUpperCase()
   const vencido = sum(visibles.filter((r) => r.fechaLimite < hoy))
@@ -147,11 +148,11 @@ export function DeudasPage() {
         ) : (
           <Vacio
             compacto
-            icono={hayFiltros ? SearchX : CheckCircle2}
-            titulo={hayFiltros ? 'Sin resultados para estos filtros' : 'No hay obligaciones pendientes'}
-            texto={hayFiltros ? 'Prueba con otra búsqueda o limpia los filtros.' : 'Las obligaciones pagadas se detallan en el reporte mensual PDF.'}
+            icono={hayFiltros && !mesSinRecibos ? SearchX : CheckCircle2}
+            titulo={mesSinRecibos ? 'No hay pagos por realizar este mes' : hayFiltros ? 'Sin resultados para estos filtros' : 'No hay obligaciones pendientes'}
+            texto={mesSinRecibos ? `Sin obligaciones pendientes en ${tituloMes(mesActivo)}.` : hayFiltros ? 'Prueba con otra búsqueda o limpia los filtros.' : 'Las obligaciones pagadas se detallan en el reporte mensual PDF.'}
           >
-            {hayFiltros && <Boton variante="secundario" onClick={limpiarFiltros}>Limpiar filtros</Boton>}
+            {hayFiltros && !mesSinRecibos && <Boton variante="secundario" onClick={limpiarFiltros}>Limpiar filtros</Boton>}
           </Vacio>
         )}
       </section>
