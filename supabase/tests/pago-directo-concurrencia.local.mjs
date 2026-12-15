@@ -84,7 +84,7 @@ commit;`)
 const reserva = id => `select id from public.directo_reservar_configurado('${id}','${proveedor}','456','${gerente}','produccion',10,60);`
 const manual = id => `select set_config('request.jwt.claims','{"sub":"${asistente}","role":"authenticated"}',false);
 set role authenticated;
-select public.registrar_pago('${id}',0,${fecha},'Visa','${voucher}',null);`
+select public.registrar_pago('${id}',0,${fecha},'Visa','${voucher}',null,null,'OP'||substr(md5(random()::text),1,10));`
 const editar = id => `update public.recibos set monto=11 where id='${id}';`
 const estado = id => consultar(`select concat_ws('|',monto,estado,
 (select count(*) from public.transacciones_pago t where t.recibo_id=r.id and t.estado in ('creada','procesando','incierta')),

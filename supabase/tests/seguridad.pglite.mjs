@@ -94,6 +94,7 @@ const subir = async (db, uid = A) => {
   exito(await como(db, uid, `insert into storage.objects (bucket_id, name) values ('vouchers', $1)`, [nombre]), 'subir voucher')
   return nombre
 }
+const numOp = () => String(Math.floor(Math.random() * 1e12)).padStart(12, '0')
 const huella = () => randomBytes(32).toString('hex')
 const nuevoRecibo = async (db, { codigo, monto = 100, empresa = 'Empresa Prueba', tipo = 'Servicio' } = {}) => {
   const id = `r_${randomUUID().replace(/-/g, '')}`
@@ -101,9 +102,9 @@ const nuevoRecibo = async (db, { codigo, monto = 100, empresa = 'Empresa Prueba'
     [id, tipo, empresa, codigo ?? `C-${Math.floor(Math.random() * 1e9)}`, monto]), 'crear recibo')
   return id
 }
-const pagar = async (db, reciboId, { quien = A, interes = 0, fecha = hoy, medio = 'Yape', ruta, hash } = {}) => {
+const pagar = async (db, reciboId, { quien = A, interes = 0, fecha = hoy, medio = 'Yape', ruta, hash, operacion } = {}) => {
   ruta ??= await subir(db, A)
-  return como(db, quien, `select public.registrar_pago($1,$2,$3::date,$4,$5,$6) as id`, [reciboId, interes, fecha, medio, ruta, hash ?? huella()])
+  return como(db, quien, `select public.registrar_pago($1,$2,$3::date,$4,$5,$6,null,$7) as id`, [reciboId, interes, fecha, medio, ruta, hash ?? huella(), operacion ?? numOp()])
 }
 const admin = async (db, sql, params) => como(db, 'admin', sql, params)
 
@@ -877,7 +878,7 @@ describe('10 · escenario B: actualización desde el esquema heredado', () => {
     assert.equal((await como(db, A, `select count(*)::int n from recibos`)).rows[0].n, 6)
     // pagar la cuota 2 del préstamo heredado
     const ruta = await subir(db, A)
-    const r = await como(db, A, `select public.registrar_pago('r_c2', 0, '${hoy}'::date, 'Yape', $1, $2) as id`, [ruta, huella()])
+    const r = await como(db, A, `select public.registrar_pago('r_c2', 0, '${hoy}'::date, 'Yape', $1, $2, null, $3) as id`, [ruta, huella(), numOp()])
     exito(r, 'registrar_pago sobre cuota heredada')
     assert.equal((await admin(db, `select estado from recibos where id='r_c2'`)).rows[0].estado, 'Pagado')
     // el recibo pendiente heredado se puede editar y pagar
@@ -1413,4 +1414,32 @@ test('una reserva autorizada fuera del límite interno se puede cancelar pero no
   falla(await admin(db, `select * from directo_iniciar($1,'captura',$2)`,[t.id,A]), /operacion_no_disponible/)
   const cancelacion=await admin(db, `select * from directo_iniciar($1,'cancelacion',$2)`,[t.id,G]); exito(cancelacion)
   falla(await pagar(db,rec),/pago_en_proceso/)
+})
+
+test('lectura automática del voucher: guarda el resultado y rechaza valores inválidos', async () => {
+  const db = await nuevaBase()
+  const r1 = await nuevoRecibo(db)
+  const ruta1 = await subir(db, A)
+  const ok = await como(db, A, `select public.registrar_pago($1,0,$2::date,'Yape',$3,$4,'discrepancia',$5) as id`, [r1, hoy, ruta1, huella(), numOp()])
+  exito(ok)
+  assert.equal((await como(db, G, `select verificacion_ocr from pagos where id=$1`, [ok.rows[0].id])).rows[0].verificacion_ocr, 'discrepancia')
+  const r2 = await nuevoRecibo(db)
+  falla(await como(db, A, `select public.registrar_pago($1,0,$2::date,'Yape',$3,$4,'aprobado',$5)`, [r2, hoy, await subir(db, A), huella(), numOp()]), /verificacion_invalida/)
+  const sinOcr = await pagar(db, r2)
+  exito(sinOcr)
+  assert.equal((await como(db, G, `select verificacion_ocr from pagos where id=$1`, [sinOcr.rows[0].id])).rows[0].verificacion_ocr, null)
+})
+
+test('número de operación: obligatorio (también en efectivo), normalizado y sin repetirse', async () => {
+  const db = await nuevaBase()
+  const r1 = await nuevoRecibo(db)
+  falla(await como(db, A, `select public.registrar_pago($1,0,$2::date,'Yape',$3,$4)`, [r1, hoy, await subir(db, A), huella()]), /operacion_requerida/)
+  falla(await pagar(db, r1, { operacion: '12' }), /operacion_invalida/)
+  const ok = await pagar(db, r1, { operacion: ' 0776-6554 ' })
+  exito(ok)
+  assert.equal((await como(db, G, 'select numero_operacion from pagos where id=$1', [ok.rows[0].id])).rows[0].numero_operacion, '07766554')
+  const r2 = await nuevoRecibo(db)
+  falla(await pagar(db, r2, { operacion: '07766554' }), /operacion_repetida/)
+  falla(await como(db, A, `select public.registrar_pago($1,0,$2::date,'Efectivo',$3,$4) as id`, [r2, hoy, await subir(db, A), huella()]), /operacion_requerida/)
+  exito(await pagar(db, r2, { medio: 'Efectivo', operacion: 'AG-552211' }))
 })
