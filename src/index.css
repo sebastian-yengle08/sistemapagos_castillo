@@ -1718,3 +1718,8 @@ html { scrollbar-gutter: stable; }
   .dashboard-assistant .hero-column { grid-column: 1; grid-row: 3; }
 }
 .dashboard-assistant .hero-column .hero-panel { grid-column: auto; grid-row: auto; }
+
+/* Resultado de pago exitoso: verde, sin aspecto deshabilitado y sin acción. */
+.btn-exito,
+.btn-exito:hover,
+.btn-exito:active { background: var(--color-pag-dot) !important; border-color: var(--color-pag-dot) !important; color: #fff !important; cursor: default; box-shadow: none; transform: none; opacity: 1; pointer-events: none; }

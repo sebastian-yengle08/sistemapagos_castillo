@@ -43,6 +43,8 @@ export default function ReciboDetallePage() {
   const pagoDirectoVisible = estadoBotonPago({ recibo: r, perfil, habilitado: configDirecto.ok, proveedorId: configDirecto.proveedorId, fase: directa?.fase }).mostrar
   const cuotaPrevia = r?.prestamoId && !pagado ? recibos.filter(x => x.prestamoId === r.prestamoId && x.cuota < r.cuota && x.estado !== 'Pagado').sort((a,b) => a.cuota - b.cuota)[0]?.cuota : null
   const proveedor = r?.proveedorId ? proveedores.find(p => p.id === r.proveedorId) : null
+  // Las obligaciones a un proveedor registrado se pagan solo con Pagar; el pago manual queda para el resto.
+  const proveedorRegistrado = r?.tipo === 'Proveedor' && Boolean(r.proveedorId)
   const nota = dias < 0 ? `${-dias} ${dias === -1 ? 'día de atraso' : 'días de atraso'}` : dias === 0 ? 'Vence hoy' : `Faltan ${dias} ${dias === 1 ? 'día' : 'días'}`
   const enDialogo = pagando || eliminando || verComprobante
   const info = r ? [
@@ -66,7 +68,7 @@ export default function ReciboDetallePage() {
         {perfil === 'asistente' && <section className="detail-actions" aria-label="Acciones de la obligación">
           {procesando && !directa && <p role="status" className="detail-empty">Hay una transacción en curso o pendiente de conciliación.</p>}
           {cuotaPrevia && <p className="detail-warning"><Banknote size={18} aria-hidden="true" /> Primero hay que pagar la cuota {cuotaPrevia} de este préstamo.</p>}
-          {PAGOS_LISTOS && !pagado && !cuotaPrevia && !procesando && <Boton variante={pagoDirectoVisible ? 'secundario' : 'primario'} onClick={() => setPagando(true)}><Wallet size={18} aria-hidden="true" /> Registrar pago manual</Boton>}
+          {PAGOS_LISTOS && !pagado && !cuotaPrevia && !procesando && !proveedorRegistrado && <Boton variante={pagoDirectoVisible ? 'secundario' : 'primario'} onClick={() => setPagando(true)}><Wallet size={18} aria-hidden="true" /> Registrar pago manual</Boton>}
           {!pagado && !r.prestamoId && !procesando && <div className="detail-action-row"><Boton onClick={() => navegar(`/recibos/${r.id}/editar`, { state: { origen } })}><Pencil size={16} aria-hidden="true" /> Editar</Boton><Boton variante="destructive" onClick={() => setEliminando(true)}><Trash2 size={16} aria-hidden="true" /> Eliminar</Boton></div>}
         </section>}
       </>}

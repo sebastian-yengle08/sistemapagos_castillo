@@ -189,7 +189,7 @@ async function pagoManual() {
   const { context, page } = await sesion('asistente', 'escritorio')
   const mes = hoyLima().slice(0, 7)
   const d = await estado(page)
-  const objetivo = d.recibos.find(r => r.estado !== 'Pagado' && !r.prestamoId && !r.transaccion && r.fechaLimite.slice(0, 7) <= mes)
+  const objetivo = d.recibos.find(r => r.estado !== 'Pagado' && !r.prestamoId && !r.transaccion && !(r.tipo === 'Proveedor' && r.proveedorId) && r.fechaLimite.slice(0, 7) <= mes)
   assert.ok(objetivo, 'Se necesita una obligación impaga sin préstamo')
   const kpi = async () => page.locator('.kpi-grid').first().innerText()
   const antes = await kpi()
