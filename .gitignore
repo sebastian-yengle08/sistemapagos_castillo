@@ -6,3 +6,6 @@ dist
 
 .vercel
 .env*
+
+# Archivos de OCR copiados desde node_modules (scripts/copiar-ocr.mjs)
+public/ocr/

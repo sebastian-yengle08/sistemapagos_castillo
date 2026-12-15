@@ -1723,3 +1723,10 @@ html { scrollbar-gutter: stable; }
 .btn-exito,
 .btn-exito:hover,
 .btn-exito:active { background: var(--color-pag-dot) !important; border-color: var(--color-pag-dot) !important; color: #fff !important; cursor: default; box-shadow: none; transform: none; opacity: 1; pointer-events: none; }
+
+/* Lectura automática del voucher (paso Revisar pago) */
+.voucher-ocr-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: baseline; gap: 8px; }
+.voucher-ocr-icon { font-weight: 800; text-align: center; color: var(--color-terc); }
+.voucher-ocr-state { font-size: .78rem; font-weight: 700; color: var(--color-suave); }
+.voucher-ocr-row.is-coincide .voucher-ocr-icon, .voucher-ocr-row.is-coincide .voucher-ocr-state { color: var(--color-pag-tx); }
+.voucher-ocr-row.is-no_coincide .voucher-ocr-icon, .voucher-ocr-row.is-no_coincide .voucher-ocr-state { color: var(--color-pend-tx); }

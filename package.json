@@ -4,13 +4,15 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copiar-ocr.mjs",
     "dev": "vite",
     "setup:local": "node supabase/setup.local.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test:db": "node supabase/tests/seguridad.pglite.mjs",
     "test:e2e": "node e2e/navegacion.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "prebuild": "node scripts/copiar-ocr.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
@@ -19,14 +21,17 @@
     "@supabase/supabase-js": "^2.118.0",
     "lucide-react": "^1.57.0",
     "nodemailer": "^10.6.6",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.5",
+    "tesseract.js": "^7.0.0",
     "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
     "@tailwindcss/vite": "^4.3.3",
+    "@tesseract.js-data/spa": "^1.0.0",
     "@vitejs/plugin-react": "^6.1.2",
     "playwright": "1.66.0",
     "tailwindcss": "^4.3.3",
