@@ -19,7 +19,7 @@ import path from 'node:path'
 const { PGlite } = await import(process.env.PGLITE_PATH ?? '@electric-sql/pglite')
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const migraciones = readdirSync(path.join(raiz, 'migrations')).filter((f) => f.endsWith('.sql')).sort()
-const leer = (f) => readFileSync(path.join(raiz, 'migrations', f), 'utf8')
+const leer = (f) => readFileSync(path.join(raiz, 'migrations', f), 'utf8').replace(/^﻿/, '')   // la 00020 trae BOM
 const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date())
 
 // ── Emulación mínima de lo que Supabase ya trae ─────────────────────────────
@@ -1070,7 +1070,7 @@ describe('12 · avisos push: suscripciones por usuario, vencimientos de hoy e id
       falla(await como(db, quien, `select public.quitar_suscripcion_push('${A}'::uuid, '${ep(1)}')`), /42501/)
     }
     const f = (await admin(db, `select proname, prosecdef, proconfig::text cfg from pg_proc where proname like '%push%'`)).rows
-    assert.equal(f.length, 13)
+    assert.equal(f.length, 16)   // 13 + reservar/finalizar/invocar de la repetición (00021)
     for (const x of f) { assert.ok(x.prosecdef, x.proname); assert.match(x.cfg, /search_path=pg_catalog, public, pg_temp/) }
     assert.deepEqual((await admin(db, `select * from verificar_seguridad()`)).rows, [])
   })
@@ -1198,6 +1198,68 @@ describe('12 · avisos push: suscripciones por usuario, vencimientos de hoy e id
     exito(await finalizar(db, g.rows[0].id, 'expirada', 'push_410'))
     assert.equal((await admin(db, `select count(*)::int n from push_suscripciones where id = $1`, [sG])).rows[0].n, 0)
     assert.equal((await admin(db, `select count(*)::int n from push_envios`)).rows[0].n, 2, 'el registro de envíos se conserva')
+  })
+
+  // Aviso repetido cada 10 min (00021). La base valida el reloj real, así que el flujo completo solo puede ejercitarse
+  // dentro de 18:00-22:59 (Lima); fuera de esa franja se comprueba que la base lo rechaza.
+  test('repetición cada 10 min: cerrada al cliente, un envío por bloque, para al pagarse, solo en la ventana', async () => {
+    const db = await nuevaBase()
+    for (const quien of ['anon', G, A]) {
+      falla(await como(db, quien, `select * from push_repeticiones`), /42501/)
+      falla(await como(db, quien, `select * from public.reservar_repeticion_push(gen_random_uuid(), '${A}'::uuid, now(), '{}')`), /42501/)
+      falla(await como(db, quien, `select public.finalizar_repeticion_push(gen_random_uuid(), '${A}'::uuid, 'enviado')`), /42501/)
+      falla(await como(db, quien, `select public.invocar_repeticion_push()`), /42501/)
+    }
+    exito(await servicio(db, `select public.invocar_repeticion_push()`), 'sin Vault ni pg_net no falla ni hace nada')
+    const bloque = new Date(Math.floor(Date.now() / 600000) * 600000).toISOString()
+    const horaLima = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Lima', hour: '2-digit', hour12: false }).format(new Date(bloque)))
+    const repReal = (sus, usuario, b, recibos) => servicio(db, `select * from public.reservar_repeticion_push($1::uuid, $2::uuid, $3::timestamptz, $4::text[])`, [sus, usuario, b, recibos])
+    const cierre = (grupo, usuario, est, err = null) => servicio(db, `select public.finalizar_repeticion_push($1::uuid, $2::uuid, $3, $4)`, [grupo, usuario, est, err])
+    // un bloque mal alineado, futuro o viejo se rechaza siempre
+    falla(await repReal(randomUUID(), A, new Date(Date.now() - 123456).toISOString(), ['x']), /bloque_invalido/)
+    falla(await repReal(randomUUID(), A, new Date(Date.now() + 3600000).toISOString(), ['x']), /bloque_invalido/)
+    falla(await repReal(randomUUID(), A, new Date(Date.now() - 3600000 - (Date.now() % 600000)).toISOString(), ['x']), /bloque_invalido/)
+
+    if (horaLima < 18 || horaLima >= 23) {
+      const r = await repReal(randomUUID(), A, bloque, ['x']); exito(r)
+      assert.equal(r.rows[0].motivo, 'fuera_de_ventana', 'fuera de 18:00-23:00 la base no reserva')
+    }
+    // El resto se ejecuta con el reloj fijado a las 19:12 (Lima) sobre una copia de la función: la lógica de la
+    // ventana no puede depender de la hora a la que se corran las pruebas.
+    const ficticio = `${hoy}T19:12:00-05:00`
+    const fuente = leer(migraciones.find((f) => f.includes('repeticion_push') && !f.includes('programador')))
+    const copia = fuente.match(/create or replace function public\.reservar_repeticion_push[\s\S]*?end \$\$;/)[0]
+      .replace('reservar_repeticion_push', 'reservar_repeticion_push_t').replaceAll('now()', `'${ficticio}'::timestamptz`)
+    await db.exec(`reset role; ${copia}
+      revoke all on function public.reservar_repeticion_push_t(uuid,uuid,timestamptz,text[]) from public, anon, authenticated;
+      grant execute on function public.reservar_repeticion_push_t(uuid,uuid,timestamptz,text[]) to service_role;`)
+    const rep = (sus, usuario, b, recibos) => servicio(db, `select * from public.reservar_repeticion_push_t($1::uuid, $2::uuid, $3::timestamptz, $4::text[])`, [sus, usuario, b, recibos])
+    const bloque19 = `${hoy}T19:10:00-05:00`, bloque18 = `${hoy}T19:00:00-05:00`
+    assert.equal((await rep(randomUUID(), A, `${hoy}T17:50:00-05:00`, ['x'])).ok, false, 'antes de las 18:00 es un bloque inválido o fuera de ventana')
+    const sus = await dispositivo(db, A, 71)
+    const pendiente = await reciboHoy(db), otro = await reciboHoy(db), ajeno = await nuevoRecibo(db)
+    await activarAvisos(db, false)
+    assert.equal((await rep(sus, A, bloque18, [pendiente])).rows[0].motivo, 'avisos_desactivados')
+    await activarAvisos(db, true)
+    falla(await rep(sus, G, bloque18, [pendiente]), /suscripcion_no_confirmada/, 'otro usuario no usa el dispositivo')
+    // solo obligaciones que vencen hoy: la de otra fecha no se reserva
+    const a = await rep(sus, A, bloque18, [pendiente, otro, ajeno]); exito(a)
+    assert.deepEqual(a.rows[0].reservados.sort(), [pendiente, otro].sort())
+    // mismo bloque: no se repite, ni con la reserva abierta ni cerrada
+    assert.equal((await rep(sus, A, bloque18, [pendiente])).rows[0].motivo, 'ya_registrado')
+    exito(await cierre(a.rows[0].grupo, A, 'enviado'))
+    assert.equal((await rep(sus, A, bloque18, [pendiente, otro])).rows[0].motivo, 'ya_registrado')
+    // el bloque siguiente vuelve a avisar solo de lo que sigue pendiente; al pagarse deja de salir
+    exito(await pagar(db, otro), 'se paga una de las dos')
+    const b = await rep(sus, A, bloque19, [pendiente, otro]); exito(b)
+    assert.deepEqual(b.rows[0].reservados, [pendiente], 'lo pagado ya no se avisa')
+    // 410: el dispositivo se elimina y el registro de repeticiones se conserva
+    const c = await rep(sus, A, new Date(new Date(bloque).getTime() - 600000).toISOString(), [pendiente])
+    if (c.ok && c.rows[0].grupo) {
+      exito(await cierre(c.rows[0].grupo, A, 'expirada', 'push_410'))
+      assert.equal((await admin(db, `select count(*)::int n from push_suscripciones where id=$1`, [sus])).rows[0].n, 0)
+      assert.ok((await admin(db, `select count(*)::int n from push_repeticiones`)).rows[0].n >= 2)
+    }
   })
 })
 

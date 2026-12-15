@@ -104,6 +104,12 @@ export function crearRepositorioPush(db) {
     async reservarCron(suscripcionId, usuarioId, fecha, recibos) {
       return uno(resultado(await db.rpc('reservar_vencimientos_programados', { p_suscripcion: suscripcionId, p_usuario: usuarioId, p_fecha: fecha, p_recibos: recibos })))
     },
+    async reservarRepeticion(suscripcionId, usuarioId, bloque, recibos) {
+      return uno(resultado(await db.rpc('reservar_repeticion_push', { p_suscripcion: suscripcionId, p_usuario: usuarioId, p_bloque: bloque, p_recibos: recibos })))
+    },
+    async finalizarRepeticion(grupo, usuarioId, estado, error) {
+      resultado(await db.rpc('finalizar_repeticion_push', { p_grupo: grupo, p_usuario: usuarioId, p_estado: estado, p_error: error ?? null }))
+    },
     async finalizarLote(grupo, usuarioId, estado, error) {
       resultado(await db.rpc('finalizar_lote_activacion', { p_grupo: grupo, p_usuario: usuarioId, p_estado: estado, p_error: error ?? null }))
     },

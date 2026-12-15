@@ -4,5 +4,5 @@
     { "path": "/api/reporte-mensual", "schedule": "0 10 1-3 * *" },
     { "path": "/api/avisos-push", "schedule": "0 14 * * *" }
   ],
-  "functions": { "api/reporte-mensual.js": { "maxDuration": 30 }, "api/avisos-push.js": { "maxDuration": 30 }, "api/avisos-push-eventos.js": { "maxDuration": 30 } }
+  "functions": { "api/reporte-mensual.js": { "maxDuration": 30 }, "api/avisos-push.js": { "maxDuration": 30 }, "api/avisos-push-eventos.js": { "maxDuration": 30 }, "api/avisos-push-repeticion.js": { "maxDuration": 30 } }
 }

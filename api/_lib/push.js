@@ -193,3 +193,58 @@ export async function enviarAvisosDelDia({ repo, emisor, ahora = new Date(), log
   })
   return r
 }
+
+/** Ventana (hora de Lima, [desde, hasta)) y paso del aviso repetido. Debe coincidir con 00021/00022 (reservar_repeticion_push y el job de pg_cron). */
+export const REPETIR_DESDE = 18
+export const REPETIR_HASTA = 23
+export const BLOQUE_MIN = 10
+/** Un aviso repetido que no llegó en 9 minutos ya no sirve: el siguiente lo reemplaza. */
+const TTL_REPETIDO = 9 * 60
+
+export const enVentanaRepeticion = (ahora = new Date()) => { const h = horaLima(ahora); return h >= REPETIR_DESDE && h < REPETIR_HASTA }
+
+/** Inicio (ISO UTC) del bloque de 10 minutos al que pertenece el instante. Lima es UTC−5 fijo: los bloques coinciden. */
+export const bloqueDe = (ahora = new Date()) => new Date(Math.floor(ahora.getTime() / (BLOQUE_MIN * 60000)) * BLOQUE_MIN * 60000).toISOString()
+
+/**
+ * Aviso repetido: cada 10 minutos, dentro de la ventana, avisa de las obligaciones que vencen hoy y siguen sin pagarse
+ * (al pagarse o cancelarse dejan de salir solas). Un envío por dispositivo, obligación y bloque (push_repeticiones).
+ * Independiente del aviso diario. repo: { notificacionesActivas, avisosDelDia, reservarRepeticion, finalizarRepeticion }.
+ */
+export async function repetirAvisos({ repo, emisor, ahora = new Date(), log = () => {}, pausa }) {
+  const fecha = fechaLima(ahora)
+  if (!enVentanaRepeticion(ahora)) return { estado: 'omitido', codigo: 'fuera_de_ventana', fecha }
+  if (!(await repo.notificacionesActivas())) return { estado: 'omitido', codigo: 'avisos_desactivados', fecha }
+
+  const bloque = bloqueDe(ahora)
+  const dispositivos = armarAvisos(await repo.avisosDelDia(fecha), fecha)
+  const r = { estado: 'completado', fecha, bloque, dispositivos: dispositivos.length, avisos: 0, enviados: 0, repetidos: 0, fallidos: 0, expiradas: 0, inciertos: 0 }
+  const ttl = Math.min(TTL_REPETIDO, ttlHastaFinDelDia(ahora))
+
+  await enLotes(dispositivos, EN_PARALELO, async ({ suscripcion, avisos }) => {
+    const lotes = avisos.length > MAX_INDIVIDUALES ? [avisos.map(a => a.reciboId)] : avisos.map(a => [a.reciboId])
+    for (const recibos of lotes) {
+      r.avisos++
+      let reserva
+      try {
+        reserva = await repo.reservarRepeticion(suscripcion.id, suscripcion.usuarioId, bloque, recibos)
+      } catch (e) {
+        log('reserva', e?.codigo ?? 'error'); r.fallidos++; continue
+      }
+      if (!reserva?.reservados?.length) { r.repetidos++; continue }
+      const sel = reserva.reservados
+      const carga = { ...cargaAviso(sel.length === 1 ? { evento: 'vence_hoy', reciboId: sel[0], fecha } : { evento: 'vence_hoy_resumen', cantidad: sel.length, fecha }), repetir: true }
+      const res = await enviarConReintento(emisor, suscripcion, carga, { TTL: ttl, urgency: 'high' }, { pausa })
+      try {
+        await repo.finalizarRepeticion(reserva.grupo, suscripcion.usuarioId, res.estado, res.codigo)
+      } catch (e) {
+        log('finalizar', e?.codigo ?? 'error'); r.fallidos++
+      }
+      if (res.estado === 'enviado') r.enviados++
+      else if (res.estado === 'expirada') { r.expiradas++; log('envio', res.codigo); return }
+      else if (res.estado === 'incierto') { r.inciertos++; log('envio', res.codigo) }
+      else { r.fallidos++; log('envio', res.codigo) }
+    }
+  })
+  return r
+}
