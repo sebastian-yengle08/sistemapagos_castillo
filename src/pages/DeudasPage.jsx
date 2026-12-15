@@ -6,7 +6,7 @@ import { deudasVisibles } from '../data/demoRules'
 import { hoyISO, formatoFecha } from '../utils/fechas'
 import { formatoSoles } from '../utils/dinero'
 import { estadoVisible } from '../utils/estado'
-import { CheckCircle2, ChevronRight, Plus, Search, SearchX } from 'lucide-react'
+import { CheckCircle2, ChevronLeft, ChevronRight, Plus, Search, SearchX } from 'lucide-react'
 import { Boton, Tarjeta, claseInput, claseBoton, EncabezadoPagina, Indicador, Insignia, Interruptor, Selector, Vacio } from '../components/ui'
 import { iconoDeTipo } from '../components/ReciboFila'
 import { sum, campo, Encabezado, estadoDeuda, tituloMes } from './Sprint2Common'
@@ -19,35 +19,47 @@ export function DeudasPage() {
   const ubicacion = useLocation()
   const [parametros, setParametros] = useSearchParams()
   const cambiar = (clave, valor) => setParametros(actual => { const p = new URLSearchParams(actual); valor ? p.set(clave, valor) : p.delete(clave); return p }, { replace: true })
-  const futuras = parametros.get('futuras') === '1'
+  // «Incluir todos» activo por defecto: deudas hasta el mes actual (incluye anteriores).
+  const todos = parametros.get('todos') !== '0'
   const busqueda = parametros.get('buscar') || ''
   const tipo = parametros.get('tipo') || ''
   const estado = ESTADOS.includes(parametros.get('estado')) ? parametros.get('estado') : ''
   const mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(parametros.get('mes') || '') ? parametros.get('mes') : ''
-  const setFuturas = valor => cambiar('futuras', valor ? '1' : '')
   const setBusqueda = valor => cambiar('buscar', valor)
   const setTipo = valor => cambiar('tipo', valor)
   const setEstado = valor => cambiar('estado', valor)
-  const setMes = valor => cambiar('mes', valor)
   const hoy = hoyISO()
-  const listado = deudasVisibles(recibos, hoy, futuras)
-  const meses = [...new Set([...listado.map((r) => r.fechaLimite.slice(0, 7)), ...(mes ? [mes] : [])])].sort()
+  const mesActivo = mes || hoy.slice(0, 7)
+  const irAMes = (delta) => {
+    const [a, m] = mesActivo.split('-').map(Number)
+    const fecha = new Date(a, m - 1 + delta, 1)
+    const nuevo = `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}`
+    setParametros(actual => { const p = new URLSearchParams(actual); p.set('todos', '0'); p.set('mes', nuevo); return p }, { replace: true })
+  }
+  const setTodos = (valor) => setParametros(actual => {
+    const p = new URLSearchParams(actual)
+    if (valor) { p.delete('todos'); p.delete('mes') } else { p.set('todos', '0'); p.set('mes', mesActivo) }
+    return p
+  }, { replace: true })
+  const listado = todos
+    ? deudasVisibles(recibos, hoy, false)
+    : deudasVisibles(recibos, hoy, true).filter((r) => r.fechaLimite.startsWith(mesActivo))
   const visibles = listado.filter(
     (r) =>
-      (!mes || r.fechaLimite.startsWith(mes)) &&
       (!tipo || r.tipo === tipo) &&
       (!estado || estadoDeuda(r, hoy) === estado) &&
       `${r.empresa} ${r.codigo}`.toLowerCase().includes(busqueda.toLowerCase()),
   )
-  const hayFiltros = Boolean(busqueda || tipo || estado || futuras || mes)
-  const mesTarjeta = mes || hoy.slice(0, 7)
+  const hayFiltros = Boolean(busqueda || tipo || estado || !todos)
+  const mesTarjeta = todos ? hoy.slice(0, 7) : mesActivo
+  const nombreMes = tituloMes(mesActivo).toUpperCase()
   const vencido = sum(visibles.filter((r) => r.fechaLimite < hoy))
   const venceHoy = sum(visibles.filter((r) => estadoVisible(r, hoy) === 'Vence pronto'))
   const indicadores = [
-    { etiqueta: 'Pendiente por pagar', valor: sum(visibles), nota: `${visibles.length} ${visibles.length === 1 ? 'obligación' : 'obligaciones'} ${hayFiltros ? 'con los filtros aplicados' : 'del mes y anteriores'}`, destacado: true },
+    { etiqueta: 'Pendiente por pagar', valor: sum(visibles), nota: `${visibles.length} ${visibles.length === 1 ? 'obligación' : 'obligaciones'} ${hayFiltros ? 'con los filtros aplicados' : (todos ? 'del mes y anteriores' : `de ${tituloMes(mesActivo)}`)}`, destacado: true },
     { etiqueta: 'Vencido', valor: vencido, tono: vencido > 0 ? 'venc' : 'neutro' },
     { etiqueta: 'Vence pronto', valor: venceHoy, tono: venceHoy > 0 ? 'pend' : 'neutro' },
-    { etiqueta: mes ? `Pendiente de ${tituloMes(mes).split(' ')[0]}` : 'Pendiente del mes', valor: sum(visibles.filter((r) => r.fechaLimite.startsWith(mesTarjeta))), tono: 'neutro' },
+    { etiqueta: todos ? 'Pendiente del mes' : `Pendiente de ${tituloMes(mesActivo).split(' ')[0]}`, valor: sum(visibles.filter((r) => r.fechaLimite.startsWith(mesTarjeta))), tono: 'neutro' },
   ]
   const limpiarFiltros = () => {
     setParametros({}, { replace: true })
@@ -81,15 +93,11 @@ export function DeudasPage() {
             onChange={(e) => setBusqueda(e.target.value)}
           />
         </label>
-        <label>
-          <span className="sr-only">Filtrar mes</span>
-          <Selector value={mes} onChange={(e) => setMes(e.target.value)}>
-            <option value="">Mes: todos</option>
-            {meses.map((valor) => (
-              <option key={valor} value={valor}>{tituloMes(valor).replace(/^./, (c) => c.toUpperCase())}</option>
-            ))}
-          </Selector>
-        </label>
+        <div className={`month-nav ${todos ? 'is-idle' : ''}`} role="group" aria-label="Filtrar por mes">
+          <button type="button" aria-label="Mes anterior" onClick={() => irAMes(-1)}><ChevronLeft size={18} aria-hidden="true" /></button>
+          <span aria-live="polite">{nombreMes}</span>
+          <button type="button" aria-label="Mes siguiente" onClick={() => irAMes(1)}><ChevronRight size={18} aria-hidden="true" /></button>
+        </div>
         <label>
           <span className="sr-only">Filtrar estado</span>
           <Selector value={estado} onChange={(e) => setEstado(e.target.value)}>
@@ -108,11 +116,11 @@ export function DeudasPage() {
             ))}
           </Selector>
         </label>
-        <Interruptor checked={futuras} onChange={setFuturas}>Incluir futuras</Interruptor>
+        <Interruptor checked={todos} onChange={setTodos}>Incluir todos</Interruptor>
       </div>
       <section className="panel obligations-panel reveal" style={{ '--i': 5 }} aria-label="Listado de obligaciones">
         <div className="obligations-caption">
-          <p><strong>{visibles.length}</strong> {visibles.length === 1 ? 'obligación' : 'obligaciones'}{futuras ? ' · incluye futuras' : ''}</p>
+          <p><strong>{visibles.length}</strong> {visibles.length === 1 ? 'obligación' : 'obligaciones'}{todos ? ' · hasta el mes actual' : ` · ${tituloMes(mesActivo)}`}</p>
           {hayFiltros && <button type="button" className={claseBoton('fantasma', { className: 'btn-compact' })} onClick={limpiarFiltros}>Limpiar filtros</button>}
         </div>
         {visibles.length ? (
