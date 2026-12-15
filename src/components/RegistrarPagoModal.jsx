@@ -82,7 +82,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
   const [operacion, setOperacion] = useState('')
   const operacionEditada = useRef(false)
   const operacionNormalizada = operacion.toUpperCase().replace(/[\s-]/g, '')
-  const pideOperacion = !corrigiendo && medio !== 'Efectivo'
+  const pideOperacion = !corrigiendo
   
   const [errores, setErrores] = useState({})
   const [listo, setListo] = useState(false)

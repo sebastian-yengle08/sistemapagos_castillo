@@ -1,7 +1,7 @@
 -- Número de operación del voucher (BCP, Yape, Plin, transferencias…): se guarda normalizado
 -- (mayúsculas, sin espacios ni guiones) y no puede repetirse entre pagos vigentes. Es la defensa
 -- contra reutilizar un voucher aunque la imagen se recorte o se vuelva a fotografiar.
--- Obligatorio en pagos nuevos salvo medio Efectivo. Los pagos anteriores quedan en NULL.
+-- Obligatorio en todo pago manual nuevo (también en efectivo: el agente o la caja emiten voucher con número).
 alter table public.pagos add column if not exists numero_operacion text
   check (numero_operacion is null or numero_operacion ~ '^[A-Z0-9]{4,30}$');
 create unique index if not exists pagos_operacion_vigente_idx on public.pagos (numero_operacion)
@@ -70,8 +70,8 @@ begin
     raise exception 'verificacion_invalida' using hint = 'El resultado de la lectura del voucher no es válido.';
   end if;
 
-  -- Número de operación del voucher: obligatorio salvo pagos en efectivo, con formato y sin repetirse.
-  if v_operacion is null and btrim(p_medio) <> 'Efectivo' then
+  -- Número de operación del voucher: obligatorio en todo pago manual, con formato y sin repetirse.
+  if v_operacion is null then
     raise exception 'operacion_requerida' using hint = 'Escribe el número de operación del voucher.';
   end if;
   if v_operacion is not null and v_operacion !~ '^[A-Z0-9]{4,30}$' then

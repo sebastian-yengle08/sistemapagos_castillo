@@ -1430,7 +1430,7 @@ test('lectura automática del voucher: guarda el resultado y rechaza valores inv
   assert.equal((await como(db, G, `select verificacion_ocr from pagos where id=$1`, [sinOcr.rows[0].id])).rows[0].verificacion_ocr, null)
 })
 
-test('número de operación: obligatorio salvo efectivo, normalizado y sin repetirse', async () => {
+test('número de operación: obligatorio (también en efectivo), normalizado y sin repetirse', async () => {
   const db = await nuevaBase()
   const r1 = await nuevoRecibo(db)
   falla(await como(db, A, `select public.registrar_pago($1,0,$2::date,'Yape',$3,$4)`, [r1, hoy, await subir(db, A), huella()]), /operacion_requerida/)
@@ -1440,6 +1440,6 @@ test('número de operación: obligatorio salvo efectivo, normalizado y sin repet
   assert.equal((await como(db, G, 'select numero_operacion from pagos where id=$1', [ok.rows[0].id])).rows[0].numero_operacion, '07766554')
   const r2 = await nuevoRecibo(db)
   falla(await pagar(db, r2, { operacion: '07766554' }), /operacion_repetida/)
-  const efectivo = await como(db, A, `select public.registrar_pago($1,0,$2::date,'Efectivo',$3,$4) as id`, [r2, hoy, await subir(db, A), huella()])
-  exito(efectivo)
+  falla(await como(db, A, `select public.registrar_pago($1,0,$2::date,'Efectivo',$3,$4) as id`, [r2, hoy, await subir(db, A), huella()]), /operacion_requerida/)
+  exito(await pagar(db, r2, { medio: 'Efectivo', operacion: 'AG-552211' }))
 })
