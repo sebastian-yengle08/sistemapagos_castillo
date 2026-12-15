@@ -56,7 +56,7 @@ export function crearOperaciones(cliente) {
   async function crearPrestamo(d) { return resultado(await cliente.rpc('crear_prestamo', { p_entidad: d.entidad, p_titular: d.titular, p_num_cuotas: d.numCuotas, p_monto_cuota: d.montoCuota, p_primera_fecha: d.primeraFecha })) }
   async function editarPrestamo(id, d) { return resultado(await cliente.rpc('editar_prestamo', { p_id: id, p_entidad: d.entidad, p_titular: d.titular, p_monto_cuota: d.montoCuota, p_fecha_pendiente: d.primeraFecha })) }
   async function cancelarPrestamo(id, motivo) { return resultado(await cliente.rpc('cancelar_prestamo', { p_id: id, p_motivo: motivo })) }
-  async function registrar(id, d) { return resultado(await cliente.rpc('registrar_pago', { p_recibo_id: id, p_interes: d.interes || 0, p_fecha: d.fecha, p_medio: d.medio, p_comprobante_path: d.fotoPath, p_comprobante_hash: d.fotoHash, p_verificacion_ocr: d.verificacionOcr ?? null })) }
+  async function registrar(id, d) { return resultado(await cliente.rpc('registrar_pago', { p_recibo_id: id, p_interes: d.interes || 0, p_fecha: d.fecha, p_medio: d.medio, p_comprobante_path: d.fotoPath, p_comprobante_hash: d.fotoHash, p_verificacion_ocr: d.verificacionOcr ?? null, p_numero_operacion: d.numeroOperacion || null })) }
   async function corregir(id, d) { return resultado(await cliente.rpc('corregir_pago', { p_pago_id: id, p_fecha: d.fecha, p_medio: d.medio, p_comprobante_path: d.fotoPath, p_comprobante_hash: d.fotoHash, p_motivo: d.motivo || null })) }
   async function subir(blob) {
     const ext = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[blob.type]

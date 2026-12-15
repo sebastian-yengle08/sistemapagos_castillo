@@ -15,7 +15,7 @@ import { formatoSoles, leerMonto } from '../utils/dinero'
 import { soloMontoCuota } from '../utils/validacion'
 import { interesDePago } from '../utils/prestamos'
 import { textoCuota, validarPago } from '../utils/pago'
-import { compararVoucher } from '../utils/voucher'
+import { compararVoucher, extraerOperacion } from '../utils/voucher'
 import { leerTextoVoucher } from '../utils/leerVoucher'
 
 const NOMBRE_POR_TIPO = { Servicio: 'Servicio', Proveedor: 'Proveedor', Impuesto: 'Impuesto' }
@@ -46,8 +46,7 @@ function LecturaVoucher({ lectura, comparacion, esperado }) {
               <span className="voucher-ocr-state">{TEXTO_LECTURA[estado]}</span>
             </li>
           ))}
-          {comparacion.operacion && <li className="voucher-ocr-row"><span aria-hidden="true" className="voucher-ocr-icon">#</span><span className="text-suave">N.° de operación <b className="text-tinta">{comparacion.operacion}</b></span><span /></li>}
-        </ul>
+          </ul>
       )}
     </section>
   )
@@ -79,6 +78,11 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
     return anterior && anterior <= hoyISO() ? anterior : hoyISO()
   })
   const [medio, setMedio] = useState(previo?.medio ?? ultimo)
+  // N.° de operación del voucher: se prellena con la lectura automática; el asistente puede corregirlo.
+  const [operacion, setOperacion] = useState('')
+  const operacionEditada = useRef(false)
+  const operacionNormalizada = operacion.toUpperCase().replace(/[\s-]/g, '')
+  const pideOperacion = !corrigiendo && medio !== 'Efectivo'
   
   const [errores, setErrores] = useState({})
   const [listo, setListo] = useState(false)
@@ -126,7 +130,11 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
       setRevisadoManual(false)
       setLectura({ hash, estado: 'leyendo', texto: '' })
       leerTextoVoucher(archivo)
-        .then((texto) => setLectura((l) => (l?.hash === hash ? { hash, estado: 'listo', texto } : l)))
+        .then((texto) => {
+          setLectura((l) => (l?.hash === hash ? { hash, estado: 'listo', texto } : l))
+          const leida = extraerOperacion(texto)
+          if (leida && !operacionEditada.current) setOperacion(leida)
+        })
         .catch(() => setLectura((l) => (l?.hash === hash ? { hash, estado: 'error', texto: '' } : l)))
       setFotoRechazada(false)
       setErrores((x) => ({ ...x, foto: undefined }))
@@ -158,7 +166,12 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
   // Al corregir sin foto nueva, la verificación muestra la foto ya guardada.
   const guardado = useComprobanteGuardado(paso === 'verificacion' && !fotoNueva && fotoGuardada ? fotoGuardada.path : undefined)
 
-  const validar = () => validarPago({ totalPagado, montoBase, corrigiendo, esCuota, agregarInteres, interesTexto, interesNum, fecha, hoy, medio, tieneFoto: !!(fotoNueva || fotoGuardada) })
+  const validar = () => {
+    const e = validarPago({ totalPagado, montoBase, corrigiendo, esCuota, agregarInteres, interesTexto, interesNum, fecha, hoy, medio, tieneFoto: !!(fotoNueva || fotoGuardada) })
+    if (pideOperacion && !operacionNormalizada) e.operacion = 'Escribe el número de operación que aparece en el voucher.'
+    else if (pideOperacion && !/^[A-Z0-9]{4,30}$/.test(operacionNormalizada)) e.operacion = 'El número de operación debe tener de 4 a 30 letras o números.'
+    return e
+  }
 
   // "Revisar pago": solo pasa a la verificación si los datos son válidos. No sube ni registra nada.
   function revisar() {
@@ -212,12 +225,20 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
       return
     }
     const fotoHash = fotoNueva ? fotoNueva.hash : (previo?.fotoHash ?? null)
-    const datos = { interes: interesValido ? interesNum : 0, fecha, medio, fotoPath: path, fotoHash, motivo: 'Corrección manual', verificacionOcr }
+    const datos = { interes: interesValido ? interesNum : 0, fecha, medio, fotoPath: path, fotoHash, motivo: 'Corrección manual', verificacionOcr, numeroOperacion: pideOperacion ? operacionNormalizada : null }
     try {
       if (corrigiendo) await operaciones.corregir(previo.id, datos)
       else await operaciones.registrar(recibo.id, datos)
       await refrescarDatos({ silencioso: true })
-    } catch {
+    } catch (err) {
+      // Número de operación repetido o inválido: el servidor lo rechazó, no hay nada incierto. Se vuelve al campo.
+      if (/^operacion_/.test(err?.message ?? '')) {
+        setErrores({ operacion: err.hint || 'Revisa el número de operación.' })
+        setPaso('formulario')
+        enviando.current = false
+        setGuardando(false)
+        return
+      }
       setErrores({ general: 'No se pudo confirmar el pago. Actualiza la obligación y verifica su estado antes de intentar otra vez.' })
       setIncierto(true)
       enviando.current = false
@@ -399,6 +420,27 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
           )}
         </div>
 
+        {/* N.° de operación del voucher (obligatorio salvo efectivo; no puede repetirse) */}
+        {pideOperacion && (
+          <Campo
+            etiqueta="N.° de operación"
+            id="pago-operacion"
+            error={errores.operacion}
+            ayuda={lecturaActual?.estado === 'leyendo' ? 'Leyendo el voucher para completarlo…' : 'Aparece en el voucher. Se completa solo al leerlo; corrígelo si no coincide.'}
+          >
+            <input
+              id="pago-operacion"
+              inputMode="text"
+              autoComplete="off"
+              maxLength={40}
+              placeholder="Ej. 07766554"
+              value={operacion}
+              onChange={(e) => { operacionEditada.current = true; setOperacion(e.target.value.toUpperCase().replace(/[^A-Z0-9\s-]/g, '')) }}
+              className={claseInput(errores.operacion)}
+            />
+          </Campo>
+        )}
+
         {errores.general && (
           <p role="alert" className="rounded-xl border border-venc-bd bg-venc-bg px-4 py-3 font-semibold text-venc-tx">
             {errores.general}
@@ -454,6 +496,7 @@ export default function RegistrarPagoModal({ recibo, modo = 'registrar', onCerra
             {mora > 0 && <Dato etiqueta="Mora o interés">{formatoSoles(mora)}</Dato>}
             <Dato etiqueta="Fecha de pago">{formatoFecha(fecha)}</Dato>
             <Dato etiqueta="Medio de pago">{medio}</Dato>
+            {pideOperacion && <Dato etiqueta="N.° de operación">{operacionNormalizada}</Dato>}
             <Dato etiqueta="Total a registrar" destacado>{formatoSoles(totalPagado)}</Dato>
           </dl>
           <LecturaVoucher lectura={lecturaActual} comparacion={comparacion} esperado={esperado} />
