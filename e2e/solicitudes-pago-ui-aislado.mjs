@@ -86,6 +86,6 @@ try {
   await page.goto(`${origin}/prueba-solicitud?asistente`)
   const exito=page.getByRole('button',{name:'Pago realizado con éxito'})
   await exito.waitFor()
-  assert.ok(await exito.isDisabled())
+  assert.equal(await exito.getAttribute('aria-disabled'),'true')
   console.log(`Recorrido asistente y gerente verificado en ${process.env.PLAYWRIGHT_DIRECT_ENGINE || 'chromium'}`)
 } finally {await browser.close();await server.close()}

@@ -58,7 +58,7 @@ export function SolicitudDetalle({ recibo, perfil }) {
   }
   const disponible=recibo.estado!=='Pagado' && !recibo.transaccion && estadoServidor.solicitudes_habilitadas
   let boton=null
-  if (exito) boton=<Boton variante="primario" disabled>Pago realizado con éxito</Boton>
+  if (exito) boton=<Boton variante="primario" className="btn-exito" aria-disabled="true" tabIndex={-1}>Pago realizado con éxito</Boton>
   else if (ocupado || abierta) boton=<Boton variante="primario" disabled aria-busy="true">Procesando pago</Boton>
   else if (fallida && fallaVista!==claveFalla) boton=<Boton variante="destructive" disabled>Ocurrió una falla al realizar el pago</Boton>
   else if (disponible) boton=<Boton variante="primario" onClick={enviar}>Pagar</Boton>
