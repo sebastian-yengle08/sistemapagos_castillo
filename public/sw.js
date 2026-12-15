@@ -21,6 +21,8 @@ self.addEventListener('push', (e) => {
       badge: '/icon-192.png',
       lang: 'es-PE',
       tag: typeof d.tag === 'string' ? d.tag.slice(0, 120) : 'pagos-castillo',
+      // Aviso repetido cada 10 min: reemplaza al anterior (misma etiqueta) pero vuelve a avisar con sonido/vibración
+      renotify: d.repetir === true,
       data: { url: rutaSegura(d.url) },
     }),
   )
