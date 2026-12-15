@@ -11,6 +11,8 @@ import { Boton, EncabezadoPagina, Interruptor, claseInput } from '../components/
 import { sumarMontos } from '../data/dashboard'
 import { useTema } from '../components/useTema'
 import AvisosDispositivo from '../components/AvisosDispositivo'
+import { configDirecto } from '../pagoDirecto/cliente'
+import { SolicitudesGerente } from '../pagoDirecto/Solicitudes'
 import { HORA_AVISO_PUSH } from '../config/constantes'
 import './operaciones.css'
 
@@ -189,6 +191,8 @@ export function ConfiguracionPage() {
                 ))}
               </div>
               <p className="settings-footnote">«Sistema» sigue la configuración de claro u oscuro del dispositivo.</p>
+              {/* Solo gerente: aparece únicamente cuando un asistente pulsó Pagar y hay solicitudes abiertas. */}
+              {esGerente && configDirecto.ok && <SolicitudesGerente />}
             </>}
 
             {seccion === 'seguridad' && <>

@@ -9,39 +9,52 @@ import { configDirecto, pagoDirecto, useEstadoDirecto } from './cliente'
 const BrickTarjeta = lazy(() => import('./BrickTarjeta'))
 const etiquetas = { pendiente:'Pendiente de aprobación', procesando:'Pago en proceso', incierta:'Resultado por verificar', confirmada:'Pago confirmado', rechazada:'Solicitud rechazada', rechazada_pago:'Pago rechazado', cancelada:'Solicitud cerrada' }
 
-export function SolicitudDetalle({ recibo, perfil, proveedor }) {
+const ESTADOS_ABIERTOS=['pendiente','procesando','incierta']
+const ESTADOS_FALLIDOS=['rechazada','rechazada_pago','cancelada']
+const INTERVALO_CONSULTA=10000
+
+export function SolicitudDetalle({ recibo, perfil }) {
   const estadoServidor=useEstadoDirecto()
   const [solicitud,setSolicitud]=useState(null)
-  const [error,setError]=useState('')
+  const [falla,setFalla]=useState(false)
   const [ocupado,setOcupado]=useState(false)
-  const [confirmar,setConfirmar]=useState(false)
   const bloqueo=useRef(false)
   const visible=perfil==='asistente' && recibo.tipo==='Proveedor' && recibo.proveedorId===configDirecto.proveedorId && !recibo.prestamoId
-  const elegible=visible && recibo.estado!=='Pagado'
   const cargar=useCallback(async()=>{
     const r=await pagoDirecto.listarSolicitudes(recibo.id)
     if (r.ok) setSolicitud(r.datos[0] ?? null)
-    else setError(mensajeError(r.codigo))
     await refrescarDatos({silencioso:true})
   },[recibo.id])
-  useEffect(()=>{ if (configDirecto.ok && perfil==='asistente' && estadoServidor?.modalidad_inmediata) cargar() },[cargar,perfil,estadoServidor?.modalidad_inmediata])
+  const activo=configDirecto.ok && perfil==='asistente' && Boolean(estadoServidor?.modalidad_inmediata)
+  useEffect(()=>{ if (activo) cargar() },[cargar,activo])
+  const abierta=Boolean(solicitud && ESTADOS_ABIERTOS.includes(solicitud.estado))
+  // Mientras la solicitud está abierta se consulta su estado para reflejar el resultado sin recargar.
+  useEffect(()=>{
+    if (!activo || !abierta) return undefined
+    const id=setInterval(cargar,INTERVALO_CONSULTA)
+    return ()=>clearInterval(id)
+  },[activo,abierta,cargar])
   if (!visible || !estadoServidor?.modalidad_inmediata) return null
-  const abierta=solicitud && ['pendiente','procesando','incierta'].includes(solicitud.estado)
   async function enviar() {
     if (bloqueo.current) return
-    bloqueo.current=true; setOcupado(true); setError(''); setConfirmar(false)
+    bloqueo.current=true; setOcupado(true); setFalla(false)
     try {
       const r=await pagoDirecto.solicitarAutorizacion(recibo.id)
-      if (!r.ok) setError(r.incierto ? 'Resultado por verificar. Actualiza el estado antes de volver a solicitar.' : mensajeError(r.codigo))
+      if (!r.ok && !r.incierto) setFalla(true)
       await cargar()
-    } finally { bloqueo.current=false; setOcupado(false) }
+    } catch { setFalla(true) }
+    finally { bloqueo.current=false; setOcupado(false) }
   }
-  return <section className="detail-section" aria-label="Solicitud de pago">
-    {solicitud && <p role="status"><strong>{etiquetas[solicitud.estado] ?? 'Estado por verificar'}</strong></p>}
-    {error && <p role="alert">{error}</p>}
-    {confirmar ? <div><p>Beneficiario {proveedor?.nombre ?? recibo.empresa} · Importe {formatoSoles(recibo.monto)}</p><p>La obligación seguirá pendiente mientras el gerente revisa la solicitud.</p><div className="detail-action-row"><Boton disabled={ocupado} onClick={()=>setConfirmar(false)}>Volver</Boton><Boton variante="primario" disabled={ocupado} onClick={enviar}>Solicitar autorización de pago</Boton></div></div> : elegible && !abierta && !recibo.transaccion && estadoServidor.solicitudes_habilitadas && <Boton variante="primario" disabled={ocupado} onClick={()=>setConfirmar(true)}>Pagar</Boton>}
-    {solicitud && <Boton className="btn-compact" disabled={ocupado} onClick={cargar}>Actualizar estado</Boton>}
-  </section>
+  const exito=solicitud?.estado==='confirmada'
+  const fallida=!ocupado && !abierta && !exito && (falla || ESTADOS_FALLIDOS.includes(solicitud?.estado))
+  const disponible=recibo.estado!=='Pagado' && !recibo.transaccion && estadoServidor.solicitudes_habilitadas
+  let boton=null
+  if (exito) boton=<Boton variante="primario" disabled>Pago realizado con éxito</Boton>
+  else if (ocupado || abierta) boton=<Boton variante="primario" disabled aria-busy="true">Procesando pago</Boton>
+  else if (fallida) boton=<Boton variante="destructive" disabled={!disponible} title="Volver a intentar" onClick={enviar}>Ocurrió una falla al realizar el pago</Boton>
+  else if (disponible) boton=<Boton variante="primario" onClick={enviar}>Pagar</Boton>
+  if (!boton) return null
+  return <section className="detail-section" aria-label="Pago" aria-live="polite">{boton}</section>
 }
 
 export function SolicitudesGerente() {
@@ -55,8 +68,18 @@ export function SolicitudesGerente() {
   const [brick,setBrick]=useState('cargando')
   const bloqueo=useRef(false)
   const cargar=useCallback(async()=>{ const r=await pagoDirecto.listarSolicitudes(); if(r.ok) setLista(r.datos); else setMensaje(mensajeError(r.codigo)) },[])
-  useEffect(()=>{ if(configDirecto.ok && estadoServidor?.modalidad_inmediata) cargar() },[cargar,estadoServidor?.modalidad_inmediata])
-  if (!estadoServidor?.modalidad_inmediata) return null
+  const activo=configDirecto.ok && Boolean(estadoServidor?.modalidad_inmediata)
+  useEffect(()=>{
+    if(!activo) return undefined
+    cargar()
+    // Consulta periódica: el panel aparece en cuanto un asistente pulsa Pagar.
+    const id=setInterval(cargar,INTERVALO_CONSULTA)
+    return ()=>clearInterval(id)
+  },[cargar,activo])
+  if (!activo) return null
+  const abiertas=(lista ?? []).filter(s=>ESTADOS_ABIERTOS.includes(s.estado))
+  // Sin solicitudes abiertas no se muestra nada (salvo el resultado de la operación recién hecha).
+  if (!abiertas.length && !seleccion && !mensaje) return null
   const reciboDe=(s)=>recibos.find(r=>r.id===s.recibo_id)
   const nombre=(r)=>proveedores.find(p=>p.id===r?.proveedorId)?.nombre ?? r?.empresa ?? 'Proveedor'
   async function rechazar(s) {
@@ -86,7 +109,7 @@ export function SolicitudesGerente() {
     <h2 id="solicitudes-titulo">Solicitudes pendientes</h2>
     {mensaje && <p role="status" className="direct-message">{mensaje}</p>}
     <Boton className="btn-compact" disabled={ocupado} onClick={cargar}>Actualizar</Boton>
-    {lista===null ? <p>Consultando solicitudes…</p> : !lista.length ? <p>No hay solicitudes.</p> : <ul className="direct-list">{lista.map(s=>{ const r=reciboDe(s); return <li className="direct-item is-stacked" key={s.id}>
+    {abiertas.length>0 && <ul className="direct-list">{abiertas.map(s=>{ const r=reciboDe(s); return <li className="direct-item is-stacked" key={s.id}>
       <div className="direct-item-text"><strong>{nombre(r)}</strong><small>{r?.concepto || r?.codigo || s.recibo_id}</small><strong>{formatoSoles(s.monto)}</strong><p>{etiquetas[s.estado] ?? 'Estado por verificar'}</p></div>
       <div className="detail-action-row">{s.estado==='pendiente' && r && <><Boton variante="primario" disabled={ocupado || !estadoServidor.solicitudes_habilitadas} onClick={()=>{setSeleccion(s);setConsentimiento(false);setBrick('cargando');setMensaje('')}}>Aprobar y pagar</Boton><Boton variante="destructive" disabled={ocupado} onClick={()=>rechazar(s)}>Rechazar solicitud</Boton></>}{['incierta','procesando'].includes(s.estado) && s.transaccion_id && <Boton disabled={ocupado} onClick={()=>conciliar(s)}>Conciliar</Boton>}</div>
     </li> })}</ul>}
