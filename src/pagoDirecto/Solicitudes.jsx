@@ -1,8 +1,10 @@
 ﻿import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { Boton, Ventana } from '../components/ui'
 import { useDatos } from '../data/useDatos'
 import { refrescarDatos } from '../data/datosReales'
 import { formatoSoles } from '../utils/dinero'
+import { formatoFecha } from '../utils/fechas'
 import { construirTarjeta, mensajeError } from './fases'
 import { configDirecto, pagoDirecto, useEstadoDirecto } from './cliente'
 
@@ -14,8 +16,44 @@ const ESTADOS_FALLIDOS=['rechazada','rechazada_pago','cancelada']
 const INTERVALO_CONSULTA=10000
 const DURACION_FALLA=4000
 
+function Dato({ etiqueta, children, destacado=false }) {
+  return (
+    <div className={`flex items-baseline justify-between gap-4 border-b border-borde py-2.5 ${destacado ? 'border-b-0 pt-3' : ''}`}>
+      <dt className={destacado ? 'font-semibold text-tinta' : 'text-sm text-suave'}>{etiqueta}</dt>
+      <dd className={`min-w-0 break-words text-right font-semibold text-tinta ${destacado ? 'text-xl text-brand' : ''}`}>{children}</dd>
+    </div>
+  )
+}
+
+// Antes de enviar la solicitud al gerente, el asistente revisa los datos registrados de la obligación.
+function RevisarPagoProveedor({ recibo, proveedor, onVolver, onConfirmar }) {
+  return (
+    <Ventana abierta onCerrar={onVolver} titulo="Revisar pago">
+      <h2 className="text-2xl font-bold text-tinta">Revisar pago</h2>
+      <p className="mt-1 mb-4 text-suave">Revisa que los datos de la obligación sean correctos antes de confirmar.</p>
+      <dl className="rounded-2xl border border-borde bg-sup px-4 py-1">
+        <Dato etiqueta="Tipo de obligación">Proveedor</Dato>
+        <Dato etiqueta="Proveedor">{recibo.empresa || proveedor?.nombre || '—'}</Dato>
+        {proveedor?.documento && <Dato etiqueta="RUC o documento">{proveedor.documento}</Dato>}
+        {recibo.titular && <Dato etiqueta="Titular">{recibo.titular}</Dato>}
+        {recibo.concepto && <Dato etiqueta="Concepto">{recibo.concepto}</Dato>}
+        {recibo.codigo && <Dato etiqueta="Código">{recibo.codigo}</Dato>}
+        <Dato etiqueta="Fecha de vencimiento">{formatoFecha(recibo.fechaLimite)}</Dato>
+        <Dato etiqueta="Monto">{formatoSoles(recibo.monto)}</Dato>
+        <Dato etiqueta="Total a pagar" destacado>{formatoSoles(recibo.monto)}</Dato>
+      </dl>
+      <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+        <Boton onClick={onVolver}><ArrowLeft size={18} aria-hidden="true" /> Volver y corregir</Boton>
+        <Boton variante="primario" grande onClick={onConfirmar}>Confirmar pago</Boton>
+      </div>
+    </Ventana>
+  )
+}
+
 export function SolicitudDetalle({ recibo, perfil }) {
   const estadoServidor=useEstadoDirecto()
+  const { proveedores=[] }=useDatos() ?? {}
+  const [revisando,setRevisando]=useState(false)
   const [solicitud,setSolicitud]=useState(null)
   const [falla,setFalla]=useState(false)
   const [ocupado,setOcupado]=useState(false)
@@ -48,6 +86,7 @@ export function SolicitudDetalle({ recibo, perfil }) {
   if (!visible || !estadoServidor?.modalidad_inmediata) return null
   async function enviar() {
     if (bloqueo.current) return
+    setRevisando(false)
     bloqueo.current=true; setOcupado(true); setFalla(false)
     try {
       const r=await pagoDirecto.solicitarAutorizacion(recibo.id)
@@ -61,9 +100,12 @@ export function SolicitudDetalle({ recibo, perfil }) {
   if (exito) boton=<Boton variante="primario" className="btn-exito" aria-disabled="true" tabIndex={-1}>Pago realizado con éxito</Boton>
   else if (ocupado || abierta) boton=<Boton variante="primario" disabled aria-busy="true">Procesando pago</Boton>
   else if (fallida && fallaVista!==claveFalla) boton=<Boton variante="destructive" disabled>Ocurrió una falla al realizar el pago</Boton>
-  else if (disponible) boton=<Boton variante="primario" onClick={enviar}>Pagar</Boton>
+  else if (disponible) boton=<Boton variante="primario" onClick={()=>setRevisando(true)}>Pagar</Boton>
   if (!boton) return null
-  return <section className="detail-section" aria-label="Pago" aria-live="polite">{boton}</section>
+  const proveedor=proveedores.find(p=>p.id===recibo.proveedorId)
+  return <section className="detail-section" aria-label="Pago" aria-live="polite">{boton}
+    {revisando && disponible && !ocupado && !abierta && <RevisarPagoProveedor recibo={recibo} proveedor={proveedor} onVolver={()=>setRevisando(false)} onConfirmar={enviar} />}
+  </section>
 }
 
 export function SolicitudesGerente() {
