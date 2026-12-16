@@ -29,7 +29,8 @@ function Dato({ etiqueta, children, destacado=false }) {
 function RevisarPagoProveedor({ recibo, proveedor, onVolver, onConfirmar }) {
   return (
     <Ventana abierta onCerrar={onVolver} titulo="Revisar pago">
-      <p className="-mt-2 mb-4 text-sm text-suave">Revisa que los datos de la obligación sean correctos antes de confirmar.</p>
+      <h2 className="text-2xl font-bold text-tinta">Revisar pago</h2>
+      <p className="mt-1 mb-4 text-suave">Revisa que los datos de la obligación sean correctos antes de confirmar.</p>
       <dl className="rounded-2xl border border-borde bg-sup px-4 py-1">
         <Dato etiqueta="Tipo de obligación">Proveedor</Dato>
         <Dato etiqueta="Proveedor">{recibo.empresa || proveedor?.nombre || '—'}</Dato>
